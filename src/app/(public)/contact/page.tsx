@@ -1,0 +1,166 @@
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import {
+  Mail,
+  MapPin,
+  Phone,
+  Clock,
+  Globe,
+} from "lucide-react";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TwitterXIcon,
+  YoutubeIcon,
+} from "@/components/brand/SocialIcons";
+import { getSiteSettings } from "@/lib/data/public-queries";
+import { PageBanner } from "@/components/layout/PageBanner";
+import { ContactFormClient } from "@/components/contact/ContactFormClient";
+import { SectionSkeleton } from "@/components/ui/StateBlocks";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+
+export const metadata: Metadata = {
+  title: "যোগাযোগ",
+  description:
+    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাথে সরাসরি যোগাযোগ করুন।",
+};
+
+async function ContactInfoPanel() {
+  const { data: settings } = await getSiteSettings();
+
+  const email = settings?.email || "ncpbak@gmail.com";
+  const website = settings?.website || "ncp-bakalia.com";
+  const address =
+    settings?.office_address_bn ||
+    "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চট্টগ্রাম মহানগর, বাংলাদেশ";
+  const phone = settings?.phone;
+  const hours = settings?.office_hours_bn;
+
+  const socials = [
+    { name: "Facebook", url: settings?.facebook_url, icon: FacebookIcon },
+    { name: "YouTube", url: settings?.youtube_url, icon: YoutubeIcon },
+    { name: "X / Twitter", url: settings?.twitter_url, icon: TwitterXIcon },
+    { name: "Instagram", url: settings?.instagram_url, icon: InstagramIcon },
+  ].filter((s) => Boolean(s.url));
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-[#006A4E]/20 bg-gradient-to-br from-[#004D38] to-[#006A4E] p-6 text-white shadow-md sm:p-8">
+        <h2 className="text-xl font-bold sm:text-2xl">
+          দাপ্তরিক যোগাযোগের তথ্য
+        </h2>
+        <p className="mt-1.5 text-sm text-emerald-100/90">
+          National Citizen Party (NCP) — Bakalia Thana Committee, Chattogram
+          Metropolitan
+        </p>
+
+        <div className="mt-6 space-y-4 text-sm">
+          <div className="flex items-start gap-3">
+            <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
+            <div>
+              <div className="font-bold text-emerald-200">কার্যালয়ের ঠিকানা</div>
+              <div className="mt-0.5 text-white/95">{address}</div>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <Mail className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
+            <div>
+              <div className="font-bold text-emerald-200">ইমেইল</div>
+              <a
+                href={`mailto:${email}`}
+                className="mt-0.5 inline-block text-white underline-offset-4 hover:underline"
+              >
+                {email}
+              </a>
+            </div>
+          </div>
+
+          {phone && (
+            <div className="flex items-start gap-3">
+              <Phone className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
+              <div>
+                <div className="font-bold text-emerald-200">ফোন নম্বর</div>
+                <a
+                  href={`tel:${phone}`}
+                  className="mt-0.5 inline-block text-white hover:underline"
+                >
+                  {phone}
+                </a>
+              </div>
+            </div>
+          )}
+
+          {hours && (
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
+              <div>
+                <div className="font-bold text-emerald-200">কার্যালয় সময়</div>
+                <div className="mt-0.5 text-white/95">{hours}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-start gap-3">
+            <Globe className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
+            <div>
+              <div className="font-bold text-emerald-200">ওয়েবসাইট</div>
+              <div className="mt-0.5 text-white/95">{website}</div>
+            </div>
+          </div>
+        </div>
+
+        {socials.length > 0 && (
+          <div className="mt-6 border-t border-white/15 pt-5">
+            <div className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-200">
+              সামাজিক যোগাযোগ মাধ্যম
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              {socials.map((s) => {
+                const Icon = s.icon;
+                return (
+                  <a
+                    key={s.name}
+                    href={s.url!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#E63946]"
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{s.name}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function ContactPage() {
+  return (
+    <>
+      <PageViewTracker pagePath="/contact" pageTitle="যোগাযোগ" />
+      <PageBanner
+        badge="জনসংযোগ ও সহায়তা"
+        title="যোগাযোগ করুন"
+        subtitle="বাকলিয়া থানা কমিটির সাথে সরাসরি যোগাযোগ, পরামর্শ প্রদান কিংবা সাংগঠনিক বার্তা পাঠান"
+        breadcrumbLabel="যোগাযোগ"
+      />
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <Suspense fallback={<SectionSkeleton cards={1} />}>
+              <ContactInfoPanel />
+            </Suspense>
+          </div>
+          <div className="lg:col-span-7">
+            <ContactFormClient />
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

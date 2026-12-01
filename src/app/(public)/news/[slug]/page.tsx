@@ -1,0 +1,238 @@
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  Calendar,
+  Clock,
+  Eye,
+  User,
+  Newspaper,
+} from "lucide-react";
+import { getNewsBySlug, getPublishedNews } from "@/lib/data/public-queries";
+import {
+  estimateReadingTimeBn,
+  formatBengaliDate,
+  getCategoryStyle,
+  toBengaliDigits,
+} from "@/lib/utils/bengali";
+import { SmartImage } from "@/components/ui/SmartImage";
+import { ShareButtons } from "@/components/news/ShareButtons";
+import { NewsCard } from "@/components/news/NewsCard";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import {
+  ErrorStateCard,
+  SectionSkeleton,
+  SetupRequiredBanner,
+} from "@/components/ui/StateBlocks";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  try {
+    const { slug } = await params;
+    const res = await getNewsBySlug(slug);
+    if (res.data) {
+      return {
+        title: res.data.title,
+        description: res.data.excerpt,
+        openGraph: {
+          title: res.data.title,
+          description: res.data.excerpt,
+          type: "article",
+          publishedTime: res.data.published_at ?? res.data.created_at,
+          images: res.data.thumbnail_url ? [res.data.thumbnail_url] : undefined,
+        },
+      };
+    }
+  } catch {
+    // Fallback metadata
+  }
+
+  return {
+    title: "সংবাদ বিস্তারিত",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির সংবাদ বিস্তারিত।",
+  };
+}
+
+async function NewsArticleDetail({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const articleRes = await getNewsBySlug(slug);
+
+  if (!articleRes.isConfigured) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <SetupRequiredBanner context="সংবাদ বিস্তারিত" />
+      </div>
+    );
+  }
+
+  if (articleRes.error) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <ErrorStateCard message={articleRes.error} />
+      </div>
+    );
+  }
+
+  const article = articleRes.data;
+  if (!article) {
+    notFound();
+  }
+
+  const relatedRes = await getPublishedNews({
+    category: article.category,
+    limit: 4,
+  });
+  const related = relatedRes.data
+    .filter((item) => item.id !== article.id)
+    .slice(0, 3);
+
+  const catStyle = getCategoryStyle(article.category);
+  const paragraphs = article.content
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  return (
+    <article className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      <PageViewTracker
+        pagePath={`/news/${encodeURIComponent(article.slug)}`}
+        pageTitle={article.title}
+        newsId={article.id}
+      />
+
+      {/* Back Link */}
+      <div className="mb-6">
+        <Link
+          href="/news"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-1.5 text-xs font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white sm:text-sm"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>সকল সংবাদে ফিরে যান</span>
+        </Link>
+      </div>
+
+      {/* Article Header */}
+      <header className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href={`/news?category=${encodeURIComponent(article.category)}`}
+            className={`rounded-full border px-3 py-1 text-xs font-bold ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}
+          >
+            {article.category}
+          </Link>
+          <span className="inline-flex items-center gap-1 text-xs text-slate-500 sm:text-sm">
+            <Calendar className="h-4 w-4 text-[#006A4E]" />
+            {formatBengaliDate(article.published_at || article.created_at, {
+              includeWeekday: true,
+            })}
+          </span>
+        </div>
+
+        <h1 className="text-2xl font-bold leading-snug text-[#0D1B16] sm:text-4xl">
+          {article.title}
+        </h1>
+
+        <p className="border-l-4 border-[#006A4E] bg-[#F4F8F6] px-4 py-3 text-base font-medium leading-relaxed text-slate-700 sm:text-lg">
+          {article.excerpt}
+        </p>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 py-3.5 text-xs text-slate-600 sm:text-sm">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0D1B16]">
+              <User className="h-4 w-4 text-[#006A4E]" />
+              {article.author_name}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="h-4 w-4 text-[#006A4E]" />
+              {estimateReadingTimeBn(article.content)}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Eye className="h-4 w-4 text-[#006A4E]" />
+              {toBengaliDigits(article.views_count)} বার পঠিত
+            </span>
+          </div>
+
+          <ShareButtons title={article.title} />
+        </div>
+      </header>
+
+      {/* Featured Image */}
+      {article.thumbnail_url ? (
+        <div className="relative mt-7 aspect-[16/9] w-full overflow-hidden rounded-3xl border border-[#DBE7E1] bg-slate-100 shadow-sm">
+          <SmartImage
+            src={article.thumbnail_url}
+            alt={article.title}
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 960px"
+            className="object-cover"
+          />
+        </div>
+      ) : (
+        <div className="ncp-civic-pattern mt-7 flex h-44 items-center justify-center rounded-3xl bg-gradient-to-r from-[#004D38] to-[#006A4E] text-white">
+          <div className="flex items-center gap-3">
+            <Newspaper className="h-8 w-8 opacity-80" />
+            <span className="text-base font-bold">
+              জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা সংবাদ
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Article Body */}
+      <div className="mt-8 space-y-5 text-base leading-[1.85] text-[#1A2823] sm:text-[17px]">
+        {paragraphs.length > 0 ? (
+          paragraphs.map((para, idx) => (
+            <p key={idx} className="whitespace-pre-line">
+              {para}
+            </p>
+          ))
+        ) : (
+          <p className="whitespace-pre-line">{article.content}</p>
+        )}
+      </div>
+
+      {/* Related Articles */}
+      {related.length > 0 && (
+        <section className="mt-16 border-t border-[#DBE7E1] pt-10">
+          <h2 className="mb-6 text-xl font-bold text-[#0D1B16] sm:text-2xl">
+            সম্পর্কিত আরও সংবাদ
+          </h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {related.map((item) => (
+              <NewsCard key={item.id} article={item} />
+            ))}
+          </div>
+        </section>
+      )}
+    </article>
+  );
+}
+
+export default function NewsDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+          <SectionSkeleton cards={1} />
+        </div>
+      }
+    >
+      <NewsArticleDetail params={params} />
+    </Suspense>
+  );
+}

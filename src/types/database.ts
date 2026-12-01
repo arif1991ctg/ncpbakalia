@@ -1,0 +1,223 @@
+export type AdminRole = "super_admin" | "admin" | "editor";
+
+export type NewsCategory =
+  | "জাতীয় রাজনীতি"
+  | "এনসিপি সংবাদ"
+  | "চট্টগ্রাম সংবাদ"
+  | "বাকলিয়া সংবাদ"
+  | "সাংগঠনিক কার্যক্রম";
+
+export const NEWS_CATEGORIES: NewsCategory[] = [
+  "জাতীয় রাজনীতি",
+  "এনসিপি সংবাদ",
+  "চট্টগ্রাম সংবাদ",
+  "বাকলিয়া সংবাদ",
+  "সাংগঠনিক কার্যক্রম",
+];
+
+export type NoticePriority = "normal" | "important" | "urgent";
+export type ProgramStatus = "upcoming" | "ongoing" | "completed";
+export type ContactMessageStatus = "unread" | "read" | "replied";
+
+export interface AdminProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  role: AdminRole;
+  designation: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CoreValueItem {
+  title: string;
+  description: string;
+}
+
+export interface CommitteeUnitItem {
+  name: string;
+  focus: string;
+  status: string;
+}
+
+export interface SiteSettings {
+  id: number;
+  organization_name_bn: string;
+  organization_name_en: string;
+  committee_name_bn: string;
+  committee_name_en: string;
+  location_bn: string;
+  location_en: string;
+  email: string;
+  website: string;
+  phone: string | null;
+  office_address_bn: string | null;
+  office_hours_bn: string | null;
+  facebook_url: string | null;
+  youtube_url: string | null;
+  twitter_url: string | null;
+  instagram_url: string | null;
+  about_title_bn: string | null;
+  about_subtitle_bn: string | null;
+  about_content_bn: string | null;
+  mission_bn: string | null;
+  vision_bn: string | null;
+  core_values: CoreValueItem[];
+  committee_intro_title_bn: string | null;
+  committee_intro_content_bn: string | null;
+  committee_units: CommitteeUnitItem[];
+  updated_at: string;
+  updated_by: string | null;
+}
+
+export interface HeroSettings {
+  id: string;
+  badge_text: string | null;
+  title: string;
+  subtitle: string | null;
+  description: string | null;
+  background_image_url: string | null;
+  overlay_opacity: number;
+  cta_about_label: string;
+  cta_news_label: string;
+  cta_contact_label: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+export interface TickerMessage {
+  id: string;
+  text: string;
+  tag: string;
+  link_url: string | null;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  category: NewsCategory;
+  thumbnail_url: string | null;
+  is_featured: boolean;
+  is_published: boolean;
+  published_at: string | null;
+  author_name: string;
+  author_id: string | null;
+  views_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommitteeMember {
+  id: string;
+  full_name: string;
+  designation: string;
+  designation_group: string;
+  unit_name: string | null;
+  photo_url: string | null;
+  bio: string | null;
+  phone: string | null;
+  email: string | null;
+  facebook_url: string | null;
+  display_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoticeItem {
+  id: string;
+  notice_number: string | null;
+  title: string;
+  summary: string | null;
+  content: string;
+  category: string;
+  priority: NoticePriority;
+  attachment_url: string | null;
+  published_at: string;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProgramItem {
+  id: string;
+  title: string;
+  description: string;
+  program_date: string;
+  time_label: string | null;
+  venue: string;
+  category: string;
+  status: ProgramStatus;
+  image_url: string | null;
+  organizer: string | null;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GalleryImage {
+  id: string;
+  title: string;
+  caption: string | null;
+  category: string;
+  image_url: string;
+  event_date: string | null;
+  display_order: number;
+  is_published: boolean;
+  created_at: string;
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  subject: string;
+  message: string;
+  status: ContactMessageStatus;
+  created_at: string;
+}
+
+export interface AnalyticsSummary {
+  totalViews: number;
+  recent7DaysViews: number;
+  totalNews: number;
+  publishedNews: number;
+  totalMembers: number;
+  totalNotices: number;
+  totalPrograms: number;
+  totalGallery: number;
+  unreadMessages: number;
+  topNews: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    category: string;
+    views_count: number;
+    published_at: string | null;
+  }>;
+  topPages: Array<{
+    page_path: string;
+    count: number;
+  }>;
+  categoryCounts: Array<{
+    category: string;
+    count: number;
+  }>;
+}
+
+export interface QueryResult<T> {
+  data: T;
+  error: string | null;
+  isConfigured: boolean;
+}

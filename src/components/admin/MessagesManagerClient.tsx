@@ -1,0 +1,197 @@
+"use client";
+
+import React, { useState, useTransition } from "react";
+import { Mail, Phone, CheckCircle2, Trash2, Clock } from "lucide-react";
+import type { ContactMessage, ContactMessageStatus } from "@/types/database";
+import {
+  deleteContactMessageAction,
+  updateMessageStatusAction,
+} from "@/app/actions/admin";
+import { formatBengaliDate } from "@/lib/utils/bengali";
+
+export function MessagesManagerClient({
+  messages,
+  canDelete,
+}: {
+  messages: ContactMessage[];
+  canDelete: boolean;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [filter, setFilter] = useState<string>("all");
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
+    null
+  );
+
+  const filtered = messages.filter(
+    (m) => filter === "all" || m.status === filter
+  );
+
+  const handleStatus = (id: string, status: ContactMessageStatus) => {
+    startTransition(async () => {
+      const res = await updateMessageStatusAction(id, status);
+      setFeedback({ ok: res.success, msg: res.message });
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
+          নাগরিক বার্তা ও যোগাযোগ ইনবক্স
+        </h2>
+        <p className="text-xs text-slate-600 sm:text-sm">
+          ওয়েবসাইটের যোগাযোগ পাতা থেকে প্রেরিত নাগরিক ও কর্মীদের বার্তাসমূহ
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "all", label: `সকল (${messages.length})` },
+          {
+            id: "unread",
+            label: `অপঠিত (${messages.filter((m) => m.status === "unread").length})`,
+          },
+          { id: "read", label: "পঠিত" },
+          { id: "replied", label: "উত্তর প্রদান করা হয়েছে" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setFilter(tab.id)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              filter === tab.id
+                ? "bg-[#006A4E] text-white"
+                : "border border-[#DBE7E1] bg-white text-slate-700"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            feedback.ok
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-[#E63946]/30 bg-red-50 text-red-900"
+          }`}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      <div className="space-y-4">
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-10 text-center text-sm text-slate-500">
+            কোনো বার্তা পাওয়া যায়নি।
+          </div>
+        ) : (
+          filtered.map((msg) => (
+            <div
+              key={msg.id}
+              className={`rounded-2xl border bg-white p-5 shadow-xs ${
+                msg.status === "unread"
+                  ? "border-l-4 border-[#DBE7E1] border-l-[#E63946]"
+                  : "border-[#DBE7E1]"
+              }`}
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base font-bold text-[#0D1B16]">
+                      {msg.name}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        msg.status === "unread"
+                          ? "bg-[#E63946] text-white"
+                          : msg.status === "replied"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {msg.status === "unread"
+                        ? "অপঠিত"
+                        : msg.status === "replied"
+                        ? "উত্তরকৃত"
+                        : "পঠিত"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                      <Clock className="h-3.5 w-3.5" />
+                      {formatBengaliDate(msg.created_at)}
+                    </span>
+                  </div>
+
+                  <div className="text-sm font-bold text-[#006A4E]">
+                    বিষয়: {msg.subject}
+                  </div>
+
+                  <div className="flex flex-wrap gap-4 text-xs text-slate-600">
+                    {msg.phone && (
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="h-3.5 w-3.5" />
+                        {msg.phone}
+                      </span>
+                    )}
+                    {msg.email && (
+                      <span className="inline-flex items-center gap-1">
+                        <Mail className="h-3.5 w-3.5" />
+                        {msg.email}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {msg.status !== "read" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatus(msg.id, "read")}
+                      className="rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                    >
+                      পঠিত চিহ্নিত করুন
+                    </button>
+                  )}
+                  {msg.status !== "replied" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleStatus(msg.id, "replied")}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>উত্তরকৃত</span>
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => {
+                        if (!window.confirm("বার্তাটি মুছে ফেলতে চান?")) return;
+                        startTransition(async () => {
+                          const res = await deleteContactMessageAction(msg.id);
+                          setFeedback({ ok: res.success, msg: res.message });
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>মুছুন</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <p className="mt-3 whitespace-pre-line rounded-xl bg-[#F4F8F6] p-3.5 text-sm text-slate-700">
+                {msg.message}
+              </p>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

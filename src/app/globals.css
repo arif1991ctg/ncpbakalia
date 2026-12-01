@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #111c18;
+  --ncp-green: #006a4e;
+  --ncp-green-dark: #004d38;
+  --ncp-green-deep: #003325;
+  --ncp-red: #e63946;
+  --ncp-red-dark: #c81e2b;
+  --ncp-surface: #f4f8f6;
+  --ncp-border: #dbe7e1;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-ncp-green: var(--ncp-green);
+  --color-ncp-green-dark: var(--ncp-green-dark);
+  --color-ncp-green-deep: var(--ncp-green-deep);
+  --color-ncp-red: var(--ncp-red);
+  --color-ncp-red-dark: var(--ncp-red-dark);
+  --color-ncp-surface: var(--ncp-surface);
+  --color-ncp-border: var(--ncp-border);
+  --font-sans: var(--font-hind-siliguri), var(--font-noto-bengali), var(--font-plus-jakarta), sans-serif;
+  --font-display: var(--font-hind-siliguri), var(--font-noto-bengali), sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-hind-siliguri), var(--font-noto-bengali), var(--font-plus-jakarta), system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* Smooth continuous LEFT-TO-RIGHT scrolling announcement bar */
+@keyframes ticker-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.ticker-track-ltr {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: ticker-ltr 38s linear infinite;
+}
+
+.ticker-wrapper:hover .ticker-track-ltr,
+.ticker-wrapper:focus-within .ticker-track-ltr {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track-ltr {
+    animation: none;
+  }
+}
+
+@keyframes fade-up-soft {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up-soft 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle civic grid pattern for dark green NCP banners */
+.ncp-civic-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}

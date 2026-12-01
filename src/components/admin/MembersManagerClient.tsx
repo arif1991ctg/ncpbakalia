@@ -1,0 +1,468 @@
+"use client";
+
+import React, { useState, useTransition } from "react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Users,
+  X,
+  Loader2,
+} from "lucide-react";
+import type { CommitteeMember } from "@/types/database";
+import {
+  deleteMemberAction,
+  reorderMemberOrderAction,
+  upsertMemberAction,
+} from "@/app/actions/admin";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { SmartImage } from "@/components/ui/SmartImage";
+import { toBengaliDigits } from "@/lib/utils/bengali";
+
+interface MemberFormState {
+  id?: string;
+  full_name: string;
+  designation: string;
+  designation_group: string;
+  unit_name: string;
+  photo_url: string;
+  bio: string;
+  phone: string;
+  email: string;
+  facebook_url: string;
+  display_order: number;
+  is_active: boolean;
+}
+
+const EMPTY_MEMBER = (nextOrder: number): MemberFormState => ({
+  full_name: "",
+  designation: "",
+  designation_group: "কার্যনির্বাহী কমিটি",
+  unit_name: "",
+  photo_url: "",
+  bio: "",
+  phone: "",
+  email: "",
+  facebook_url: "",
+  display_order: nextOrder,
+  is_active: true,
+});
+
+export function MembersManagerClient({
+  members,
+}: {
+  members: CommitteeMember[];
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState<MemberFormState>(() =>
+    EMPTY_MEMBER(members.length + 1)
+  );
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
+    null
+  );
+
+  const openCreate = () => {
+    setForm(EMPTY_MEMBER(members.length + 1));
+    setFeedback(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (m: CommitteeMember) => {
+    setForm({
+      id: m.id,
+      full_name: m.full_name,
+      designation: m.designation,
+      designation_group: m.designation_group,
+      unit_name: m.unit_name ?? "",
+      photo_url: m.photo_url ?? "",
+      bio: m.bio ?? "",
+      phone: m.phone ?? "",
+      email: m.email ?? "",
+      facebook_url: m.facebook_url ?? "",
+      display_order: m.display_order,
+      is_active: m.is_active,
+    });
+    setFeedback(null);
+    setModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await upsertMemberAction(form);
+      setFeedback({ ok: res.success, msg: res.message });
+      if (res.success) setModalOpen(false);
+    });
+  };
+
+  const handleMove = (index: number, direction: -1 | 1) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= members.length) return;
+    const reordered = [...members];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIndex, 0, moved);
+
+    startTransition(async () => {
+      const res = await reorderMemberOrderAction(reordered.map((m) => m.id));
+      setFeedback({ ok: res.success, msg: res.message });
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!window.confirm("এই সদস্যকে তালিকা থেকে অপসারণ করতে চান?")) return;
+    startTransition(async () => {
+      const res = await deleteMemberAction(id);
+      setFeedback({ ok: res.success, msg: res.message });
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
+            কমিটি সদস্য ও নেতৃত্ব ব্যবস্থাপনা
+          </h2>
+          <p className="text-xs text-slate-600 sm:text-sm">
+            মোট সদস্য: {toBengaliDigits(members.length)} জন • তীর বাটনে ক্লিক করে
+            ক্রম পরিবর্তন করুন
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>নতুন সদস্য যোগ করুন</span>
+        </button>
+      </div>
+
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            feedback.ok
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-[#E63946]/30 bg-red-50 text-red-900"
+          }`}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
+        {members.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            কোনো কমিটি সদস্য যুক্ত করা হয়নি।
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {members.map((member, index) => (
+              <div
+                key={member.id}
+                className="flex flex-col gap-4 p-4 transition hover:bg-[#F4F8F6]/60 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      disabled={isPending || index === 0}
+                      onClick={() => handleMove(index, -1)}
+                      aria-label="উপরে নিন"
+                      className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending || index === members.length - 1}
+                      onClick={() => handleMove(index, 1)}
+                      aria-label="নিচে নিন"
+                      className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#DBE7E1] bg-[#F4F8F6]">
+                    {member.photo_url ? (
+                      <SmartImage
+                        src={member.photo_url}
+                        alt={member.full_name}
+                        fill
+                        sizes="56px"
+                        className="object-cover object-top"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[#006A4E]">
+                        <Users className="h-6 w-6" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-slate-400">
+                        #{toBengaliDigits(index + 1)}
+                      </span>
+                      <h3 className="text-base font-bold text-[#0D1B16]">
+                        {member.full_name}
+                      </h3>
+                      {!member.is_active && (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          নিষ্ক্রিয়
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-[#E63946]">
+                        {member.designation}
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-[#006A4E]">
+                        {member.designation_group}
+                      </span>
+                      {member.unit_name && (
+                        <>
+                          <span className="text-slate-400">•</span>
+                          <span className="text-slate-600">
+                            {member.unit_name}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(member)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>সম্পাদনা</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleDelete(member.id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>মুছুন</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {modalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+              <h3 className="text-xl font-bold text-[#0D1B16]">
+                {form.id ? "সদস্যের তথ্য সম্পাদনা" : "নতুন কমিটি সদস্য যোগ"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg bg-slate-100 p-2 text-slate-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    পূর্ণ নাম <span className="text-[#E63946]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.full_name}
+                    onChange={(e) =>
+                      setForm({ ...form, full_name: e.target.value })
+                    }
+                    placeholder="সদস্যের পূর্ণ নাম"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    পদবি <span className="text-[#E63946]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.designation}
+                    onChange={(e) =>
+                      setForm({ ...form, designation: e.target.value })
+                    }
+                    placeholder="যেমন: আহ্বায়ক / যুগ্ম আহ্বায়ক / সদস্য সচিব"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    সাংগঠনিক স্তর
+                  </label>
+                  <input
+                    type="text"
+                    value={form.designation_group}
+                    onChange={(e) =>
+                      setForm({ ...form, designation_group: e.target.value })
+                    }
+                    placeholder="শীর্ষ নেতৃত্ব / কার্যনির্বাহী কমিটি"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    ওয়ার্ড / ইউনিট
+                  </label>
+                  <input
+                    type="text"
+                    value={form.unit_name}
+                    onChange={(e) =>
+                      setForm({ ...form, unit_name: e.target.value })
+                    }
+                    placeholder="যেমন: ১৮নং পূর্ব বাকলিয়া"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    ক্রম নম্বর (Order)
+                  </label>
+                  <input
+                    type="number"
+                    value={form.display_order}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        display_order: Number(e.target.value) || 0,
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <ImageUploadField
+                label="সদস্যের ছবি"
+                folder="members"
+                value={form.photo_url}
+                onChange={(url) => setForm({ ...form, photo_url: url })}
+              />
+
+              <div>
+                <label className="mb-1 block text-xs font-bold sm:text-sm">
+                  সংক্ষিপ্ত পরিচিতি (ঐচ্ছিক)
+                </label>
+                <textarea
+                  rows={3}
+                  value={form.bio}
+                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    মোবাইল নম্বর (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.phone}
+                    onChange={(e) =>
+                      setForm({ ...form, phone: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    ইমেইল (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) =>
+                      setForm({ ...form, email: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold sm:text-sm">
+                    ফেসবুক প্রোফাইল URL
+                  </label>
+                  <input
+                    type="url"
+                    value={form.facebook_url}
+                    onChange={(e) =>
+                      setForm({ ...form, facebook_url: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={form.is_active}
+                  onChange={(e) =>
+                    setForm({ ...form, is_active: e.target.checked })
+                  }
+                  className="h-4 w-4 accent-[#006A4E]"
+                />
+                <span>ওয়েবসাইটে সক্রিয় সদস্য হিসেবে প্রদর্শন করুন</span>
+              </label>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#004D38]"
+                >
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>সংরক্ষণ করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

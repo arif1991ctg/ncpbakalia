@@ -1,0 +1,230 @@
+import React from "react";
+import Link from "next/link";
+import {
+  Mail,
+  Globe,
+  MapPin,
+  Phone,
+  ArrowUpRight,
+} from "lucide-react";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TwitterXIcon,
+  YoutubeIcon,
+} from "@/components/brand/SocialIcons";
+import { getSiteSettings } from "@/lib/data/public-queries";
+import { NcpLogo } from "@/components/brand/NcpLogo";
+
+export async function SiteFooter() {
+  const { data: settings } = await getSiteSettings();
+
+  const orgEn = settings?.organization_name_en || "National Citizen Party (NCP)";
+  const committeeEn = settings?.committee_name_en || "Bakalia Thana Committee";
+  const locationEn =
+    settings?.location_en || "Chattogram Metropolitan, Bangladesh";
+  const email = settings?.email || "ncpbak@gmail.com";
+  const website = settings?.website || "ncp-bakalia.com";
+  const phone = settings?.phone || null;
+  const addressBn =
+    settings?.office_address_bn || "বাকলিয়া থানা, চট্টগ্রাম মহানগর, বাংলাদেশ";
+
+  const socialLinks = [
+    {
+      label: "Facebook",
+      url: settings?.facebook_url,
+      icon: FacebookIcon,
+    },
+    {
+      label: "YouTube",
+      url: settings?.youtube_url,
+      icon: YoutubeIcon,
+    },
+    {
+      label: "X (Twitter)",
+      url: settings?.twitter_url,
+      icon: TwitterXIcon,
+    },
+    {
+      label: "Instagram",
+      url: settings?.instagram_url,
+      icon: InstagramIcon,
+    },
+  ].filter((item) => Boolean(item.url));
+
+  return (
+    <footer className="mt-auto border-t-4 border-[#E63946] bg-[#003325] text-emerald-50">
+      <div className="ncp-civic-pattern">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
+            {/* Column 1: Official Identity */}
+            <div className="space-y-4 lg:col-span-5">
+              <NcpLogo variant="light" />
+              <div className="space-y-1 text-sm text-emerald-100/90">
+                <p className="font-semibold text-white">{orgEn}</p>
+                <p>{committeeEn}</p>
+                <p>{locationEn}</p>
+              </div>
+              <p className="max-w-md text-xs leading-relaxed text-emerald-200/80 sm:text-sm">
+                জনগণের নাগরিক অধিকার, সামাজিক ন্যায়বিচার ও স্বচ্ছ গণতান্ত্রিক নেতৃত্ব
+                প্রতিষ্ঠায় চট্টগ্রাম মহানগরের বাকলিয়া থানা পর্যায়ে নিবেদিত সাংগঠনিক
+                প্ল্যাটফর্ম।
+              </p>
+
+              {/* Social Links */}
+              {socialLinks.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  {socialLinks.map((social) => {
+                    const Icon = social.icon;
+                    return (
+                      <a
+                        key={social.label}
+                        href={social.url!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={social.label}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white transition hover:border-[#E63946] hover:bg-[#E63946]"
+                      >
+                        <Icon className="h-4 w-4" />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Column 2: Quick Pages */}
+            <div className="lg:col-span-3">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
+                <span className="h-4 w-1 rounded-full bg-[#E63946]" />
+                গুরুত্বপূর্ণ পাতা
+              </h3>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-emerald-100/90 md:grid-cols-1">
+                <li>
+                  <Link href="/" className="transition hover:text-white">
+                    হোম
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about" className="transition hover:text-white">
+                    আমাদের সম্পর্কে
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/committee" className="transition hover:text-white">
+                    কমিটি পরিচিতি
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/leaders" className="transition hover:text-white">
+                    নেতৃবৃন্দ
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/news" className="transition hover:text-white">
+                    সংবাদ ও আপডেট
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Resources & Contact */}
+            <div className="lg:col-span-4">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
+                <span className="h-4 w-1 rounded-full bg-[#E63946]" />
+                কার্যক্রম ও যোগাযোগ
+              </h3>
+              <ul className="mb-5 flex flex-wrap gap-2 text-xs">
+                <li>
+                  <Link
+                    href="/programs"
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    কর্মসূচি
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/notices"
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    নোটিশ বোর্ড
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/gallery"
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    ফটো গ্যালারি
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/contact"
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    যোগাযোগ
+                  </Link>
+                </li>
+              </ul>
+
+              <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#00281D]/80 p-4 text-sm">
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
+                  <span className="text-emerald-100/90">{addressBn}</span>
+                </div>
+                {phone && (
+                  <div className="flex items-center gap-2.5">
+                    <Phone className="h-4 w-4 shrink-0 text-emerald-300" />
+                    <a
+                      href={`tel:${phone}`}
+                      className="text-emerald-100 transition hover:text-white"
+                    >
+                      {phone}
+                    </a>
+                  </div>
+                )}
+                <div className="flex items-center gap-2.5">
+                  <Mail className="h-4 w-4 shrink-0 text-emerald-300" />
+                  <a
+                    href={`mailto:${email}`}
+                    className="font-medium text-white underline-offset-4 hover:underline"
+                  >
+                    {email}
+                  </a>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <Globe className="h-4 w-4 shrink-0 text-emerald-300" />
+                  <a
+                    href={`https://${website.replace(/^https?:\/\//, "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-white underline-offset-4 hover:underline"
+                  >
+                    <span>{website}</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-xs text-emerald-200/80 sm:flex-row">
+            <p>
+              © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম
+              মহানগর। সর্বস্বত্ব সংরক্ষিত।
+            </p>
+            <div className="flex items-center gap-4">
+              <Link href="/admin" className="transition hover:text-white">
+                এডমিন ড্যাশবোর্ড
+              </Link>
+              <span>•</span>
+              <span>{website}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

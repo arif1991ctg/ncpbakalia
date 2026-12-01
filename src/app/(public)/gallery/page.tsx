@@ -1,0 +1,47 @@
+import React, { Suspense } from "react";
+import type { Metadata } from "next";
+import { getGalleryImages } from "@/lib/data/public-queries";
+import { PageBanner } from "@/components/layout/PageBanner";
+import { GalleryDirectoryClient } from "@/components/gallery/GalleryDirectoryClient";
+import {
+  ErrorStateCard,
+  SectionSkeleton,
+  SetupRequiredBanner,
+} from "@/components/ui/StateBlocks";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+
+export const metadata: Metadata = {
+  title: "ফটো গ্যালারি",
+  description:
+    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির সভা, সমাবেশ ও গণসংযোগের স্থিরচিত্র।",
+};
+
+async function GalleryContent() {
+  const res = await getGalleryImages();
+  if (!res.isConfigured) {
+    return <SetupRequiredBanner context="ফটো গ্যালারি" />;
+  }
+  if (res.error) {
+    return <ErrorStateCard message={res.error} />;
+  }
+  return <GalleryDirectoryClient images={res.data} />;
+}
+
+export default function GalleryPage() {
+  return (
+    <>
+      <PageViewTracker pagePath="/gallery" pageTitle="ফটো গ্যালারি" />
+      <PageBanner
+        badge="আলোকচিত্র সংগ্রহ"
+        title="ফটো গ্যালারি"
+        subtitle="বাকলিয়া থানা কমিটির বিভিন্ন জনসভা, কর্মী সম্মেলন ও জনসেবামূলক কার্যক্রমের স্থিরচিত্র"
+        breadcrumbLabel="ফটো গ্যালারি"
+      />
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <Suspense fallback={<SectionSkeleton cards={6} />}>
+          <GalleryContent />
+        </Suspense>
+      </div>
+    </>
+  );
+}

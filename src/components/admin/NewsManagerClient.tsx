@@ -1,0 +1,429 @@
+"use client";
+
+import React, { useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Eye,
+  EyeOff,
+  Star,
+  Search,
+  ExternalLink,
+  X,
+  Loader2,
+} from "lucide-react";
+import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
+import {
+  deleteNewsAction,
+  toggleNewsPublishAction,
+  upsertNewsAction,
+} from "@/app/actions/admin";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+
+interface NewsFormState {
+  id?: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string;
+  category: NewsCategory;
+  thumbnail_url: string;
+  is_featured: boolean;
+  is_published: boolean;
+  author_name: string;
+}
+
+const EMPTY_FORM = (defaultAuthor: string): NewsFormState => ({
+  title: "",
+  slug: "",
+  excerpt: "",
+  content: "",
+  category: "বাকলিয়া সংবাদ",
+  thumbnail_url: "",
+  is_featured: false,
+  is_published: true,
+  author_name: defaultAuthor,
+});
+
+export function NewsManagerClient({
+  articles,
+  defaultAuthor,
+}: {
+  articles: NewsArticle[];
+  defaultAuthor: string;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [editingOpen, setEditingOpen] = useState(false);
+  const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
+    null
+  );
+  const [search, setSearch] = useState("");
+
+  const openCreate = () => {
+    setForm(EMPTY_FORM(defaultAuthor));
+    setFeedback(null);
+    setEditingOpen(true);
+  };
+
+  const openEdit = (article: NewsArticle) => {
+    setForm({
+      id: article.id,
+      title: article.title,
+      slug: article.slug,
+      excerpt: article.excerpt,
+      content: article.content,
+      category: article.category,
+      thumbnail_url: article.thumbnail_url ?? "",
+      is_featured: article.is_featured,
+      is_published: article.is_published,
+      author_name: article.author_name,
+    });
+    setFeedback(null);
+    setEditingOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await upsertNewsAction(form);
+      setFeedback({ ok: res.success, msg: res.message });
+      if (res.success) {
+        setEditingOpen(false);
+      }
+    });
+  };
+
+  const handleTogglePublish = (article: NewsArticle) => {
+    startTransition(async () => {
+      const res = await toggleNewsPublishAction(article.id, !article.is_published);
+      setFeedback({ ok: res.success, msg: res.message });
+    });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!window.confirm("আপনি কি নিশ্চিতভাবে এই সংবাদটি মুছে ফেলতে চান?")) return;
+    startTransition(async () => {
+      const res = await deleteNewsAction(id);
+      setFeedback({ ok: res.success, msg: res.message });
+    });
+  };
+
+  const filtered = articles.filter((a) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      a.title.toLowerCase().includes(q) || a.category.toLowerCase().includes(q)
+    );
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
+            সংবাদ ও আপডেট ব্যবস্থাপনা
+          </h2>
+          <p className="text-xs text-slate-600 sm:text-sm">
+            মোট সংবাদ: {toBengaliDigits(articles.length)} টি
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>নতুন সংবাদ যোগ করুন</span>
+        </button>
+      </div>
+
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+            feedback.ok
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-[#E63946]/30 bg-red-50 text-red-900"
+          }`}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      {/* Search */}
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="শিরোনাম বা বিভাগ দিয়ে খুঁজুন..."
+          className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2.5 pl-10 pr-4 text-sm focus:border-[#006A4E] focus:outline-hidden"
+        />
+      </div>
+
+      {/* Articles Table / List */}
+      <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
+        {filtered.length === 0 ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            কোনো সংবাদ পাওয়া যায়নি। উপরে &ldquo;নতুন সংবাদ যোগ করুন&rdquo; বাটনে ক্লিক করুন।
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filtered.map((article) => (
+              <div
+                key={article.id}
+                className="flex flex-col gap-4 p-4 transition hover:bg-[#F4F8F6]/60 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 font-bold text-[#006A4E]">
+                      {article.category}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-bold ${
+                        article.is_published
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {article.is_published ? "প্রকাশিত" : "খসড়া"}
+                    </span>
+                    {article.is_featured && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E63946] px-2 py-0.5 font-bold text-white">
+                        <Star className="h-3 w-3 fill-current" />
+                        প্রধান
+                      </span>
+                    )}
+                    <span className="text-slate-500">
+                      {formatBengaliDate(article.published_at || article.created_at)}
+                    </span>
+                  </div>
+
+                  <h3 className="truncate text-base font-bold text-[#0D1B16]">
+                    {article.title}
+                  </h3>
+                  <p className="line-clamp-1 text-xs text-slate-500">
+                    {article.excerpt}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {article.is_published && (
+                    <Link
+                      href={`/news/${encodeURIComponent(article.slug)}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>দেখুন</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleTogglePublish(article)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-[#004D38] hover:bg-[#006A4E]/10"
+                  >
+                    {article.is_published ? (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" />
+                        <span>অপ্রকাশিত করুন</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>প্রকাশ করুন</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openEdit(article)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>সম্পাদনা</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleDelete(article.id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>মুছুন</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Create / Edit Modal */}
+      {editingOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
+              <h3 className="text-xl font-bold text-[#0D1B16]">
+                {form.id ? "সংবাদ সম্পাদনা করুন" : "নতুন সংবাদ তৈরি করুন"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingOpen(false)}
+                className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                  সংবাদের শিরোনাম <span className="text-[#E63946]">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  placeholder="সংবাদের আকর্ষণীয় শিরোনাম লিখুন"
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                    বিভাগ (Category)
+                  </label>
+                  <select
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        category: e.target.value as NewsCategory,
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  >
+                    {NEWS_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                    প্রতিবেদক / লেখক
+                  </label>
+                  <input
+                    type="text"
+                    value={form.author_name}
+                    onChange={(e) =>
+                      setForm({ ...form, author_name: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <ImageUploadField
+                label="থাম্বনেইল ছবি"
+                folder="news"
+                value={form.thumbnail_url}
+                onChange={(url) => setForm({ ...form, thumbnail_url: url })}
+              />
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                  সংক্ষিপ্ত সারমর্ম (Excerpt) <span className="text-[#E63946]">*</span>
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={form.excerpt}
+                  onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
+                  placeholder="সংবাদ কার্ডে প্রদর্শিত সংক্ষিপ্ত বিবরণ..."
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                  বিস্তারিত সংবাদ <span className="text-[#E63946]">*</span>
+                </label>
+                <textarea
+                  rows={7}
+                  required
+                  value={form.content}
+                  onChange={(e) => setForm({ ...form, content: e.target.value })}
+                  placeholder="সম্পূর্ণ সংবাদ এখানে লিখুন..."
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-6 rounded-xl bg-[#F4F8F6] p-3.5">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
+                  <input
+                    type="checkbox"
+                    checked={form.is_published}
+                    onChange={(e) =>
+                      setForm({ ...form, is_published: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#006A4E]"
+                  />
+                  <span>ওয়েবসাইটে প্রকাশ করুন</span>
+                </label>
+
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
+                  <input
+                    type="checkbox"
+                    checked={form.is_featured}
+                    onChange={(e) =>
+                      setForm({ ...form, is_featured: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#E63946]"
+                  />
+                  <span>প্রধান সংবাদ (Featured) হিসেবে চিহ্নিত করুন</span>
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] disabled:opacity-60"
+                >
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>সংরক্ষণ করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
