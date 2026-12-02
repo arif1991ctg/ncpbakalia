@@ -16,8 +16,10 @@ export function getFirebaseBrowserApp(): FirebaseApp | null {
           apiKey: cfg.apiKey,
           authDomain: cfg.authDomain,
           projectId: cfg.projectId,
+          storageBucket: cfg.storageBucket || undefined,
           appId: cfg.appId || undefined,
           messagingSenderId: cfg.messagingSenderId || undefined,
+          measurementId: cfg.measurementId || undefined,
         });
   return cachedApp;
 }
