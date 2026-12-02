@@ -49,7 +49,7 @@ export function GalleryManagerClient({ images }: { images: GalleryImage[] }) {
           ফটো গ্যালারি ব্যবস্থাপনা
         </h2>
         <p className="text-xs text-slate-600 sm:text-sm">
-          সভা, সমাবেশ ও সাংগঠনিক কার্যক্রমের ছবি Supabase Storage-এ আপলোড করুন
+          সভা, সমাবেশ ও সাংগঠনিক কার্যক্রমের ছবি Cloudinary-তে আপলোড করুন
         </p>
       </div>
 

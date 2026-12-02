@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { cache } from "react";
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createPublicSupabaseClient } from "@/lib/supabase/public";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import type {
   CommitteeMember,
   GalleryImage,
@@ -22,67 +22,86 @@ function unconfiguredResult<T>(fallback: T): QueryResult<T> {
   };
 }
 
+function sortDescDate(a: string | null | undefined, b: string | null | undefined) {
+  return (b ?? "").localeCompare(a ?? "");
+}
+
 export async function getSiteSettings(): Promise<QueryResult<SiteSettings | null>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult(null);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult(null);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult(null);
-
-  const { data, error } = await supabase
-    .from("site_settings")
-    .select("*")
-    .eq("id", 1)
-    .maybeSingle();
-
-  if (error) {
-    return { data: null, error: error.message, isConfigured: true };
+  try {
+    const snap = await db.collection("site_settings").doc("main").get();
+    if (!snap.exists) {
+      return { data: null, error: null, isConfigured: true };
+    }
+    return {
+      data: { id: snap.id, ...(snap.data() as Omit<SiteSettings, "id">) },
+      error: null,
+      isConfigured: true,
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  return { data: (data as SiteSettings | null) ?? null, error: null, isConfigured: true };
 }
 
 export async function getHeroSettings(): Promise<QueryResult<HeroSettings | null>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult(null);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult(null);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult(null);
+  try {
+    const snap = await db.collection("hero_settings").get();
+    const active = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<HeroSettings, "id">) }))
+      .filter((h) => h.is_active)
+      .sort((a, b) => sortDescDate(a.updated_at, b.updated_at));
 
-  const { data, error } = await supabase
-    .from("hero_settings")
-    .select("*")
-    .eq("is_active", true)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    return { data: null, error: error.message, isConfigured: true };
+    return {
+      data: active[0] ?? null,
+      error: null,
+      isConfigured: true,
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  return { data: (data as HeroSettings | null) ?? null, error: null, isConfigured: true };
 }
 
 export async function getTickerMessages(): Promise<QueryResult<TickerMessage[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
-
-  const { data, error } = await supabase
-    .from("ticker_messages")
-    .select("*")
-    .eq("is_active", true)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
+  try {
+    const snap = await db.collection("ticker_messages").get();
+    const items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<TickerMessage, "id">) }))
+      .filter((t) => t.is_active)
+      .sort(
+        (a, b) =>
+          (a.display_order ?? 0) - (b.display_order ?? 0) ||
+          sortDescDate(a.created_at, b.created_at)
+      );
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  return { data: (data as TickerMessage[]) ?? [], error: null, isConfigured: true };
 }
 
 export async function getPublishedNews(options?: {
@@ -92,62 +111,77 @@ export async function getPublishedNews(options?: {
   featuredOnly?: boolean;
 }): Promise<QueryResult<NewsArticle[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
+  try {
+    const snap = await db.collection("news_articles").get();
+    let items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
+      .filter((n) => n.is_published);
 
-  let query = supabase
-    .from("news_articles")
-    .select("*")
-    .eq("is_published", true)
-    .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
+    if (options?.category && options.category !== "all") {
+      items = items.filter((n) => n.category === options.category);
+    }
+    if (options?.featuredOnly) {
+      items = items.filter((n) => n.is_featured);
+    }
+    if (options?.search && options.search.trim()) {
+      const q = options.search.trim().toLowerCase();
+      items = items.filter(
+        (n) =>
+          n.title.toLowerCase().includes(q) ||
+          n.excerpt.toLowerCase().includes(q) ||
+          n.content.toLowerCase().includes(q)
+      );
+    }
 
-  if (options?.category && options.category !== "all") {
-    query = query.eq("category", options.category);
-  }
-  if (options?.featuredOnly) {
-    query = query.eq("is_featured", true);
-  }
-  if (options?.search && options.search.trim()) {
-    const q = options.search.trim();
-    query = query.or(`title.ilike.%${q}%,excerpt.ilike.%${q}%,content.ilike.%${q}%`);
-  }
-  if (options?.limit) {
-    query = query.limit(options.limit);
-  }
+    items.sort((a, b) =>
+      sortDescDate(a.published_at || a.created_at, b.published_at || b.created_at)
+    );
 
-  const { data, error } = await query;
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
+    if (options?.limit) {
+      items = items.slice(0, options.limit);
+    }
+
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  return { data: (data as NewsArticle[]) ?? [], error: null, isConfigured: true };
 }
 
 export const getNewsBySlug = cache(
   async (slug: string): Promise<QueryResult<NewsArticle | null>> => {
     await connection();
-    const { isConfigured } = getSupabaseConfig();
-    if (!isConfigured) return unconfiguredResult(null);
+    if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+    const db = getAdminFirestore();
+    if (!db) return unconfiguredResult(null);
 
-    const supabase = createPublicSupabaseClient();
-    if (!supabase) return unconfiguredResult(null);
+    try {
+      const decodedSlug = decodeURIComponent(slug);
+      const snap = await db
+        .collection("news_articles")
+        .where("slug", "==", decodedSlug)
+        .limit(5)
+        .get();
 
-    const decodedSlug = decodeURIComponent(slug);
+      const match = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
+        .find((n) => n.is_published);
 
-    const { data, error } = await supabase
-      .from("news_articles")
-      .select("*")
-      .eq("slug", decodedSlug)
-      .eq("is_published", true)
-      .maybeSingle();
-
-    if (error) {
-      return { data: null, error: error.message, isConfigured: true };
+      return { data: match ?? null, error: null, isConfigured: true };
+    } catch (err) {
+      return {
+        data: null,
+        error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+        isConfigured: true,
+      };
     }
-    return { data: (data as NewsArticle | null) ?? null, error: null, isConfigured: true };
   }
 );
 
@@ -157,37 +191,47 @@ export async function getCommitteeMembers(options?: {
   limit?: number;
 }): Promise<QueryResult<CommitteeMember[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
+  try {
+    const snap = await db.collection("committee_members").get();
+    let items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<CommitteeMember, "id">) }))
+      .filter((m) => m.is_active);
 
-  let query = supabase
-    .from("committee_members")
-    .select("*")
-    .eq("is_active", true)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: true });
+    if (options?.group && options.group !== "all") {
+      items = items.filter((m) => m.designation_group === options.group);
+    }
+    if (options?.search && options.search.trim()) {
+      const q = options.search.trim().toLowerCase();
+      items = items.filter(
+        (m) =>
+          m.full_name.toLowerCase().includes(q) ||
+          m.designation.toLowerCase().includes(q) ||
+          (m.unit_name ?? "").toLowerCase().includes(q)
+      );
+    }
 
-  if (options?.group && options.group !== "all") {
-    query = query.eq("designation_group", options.group);
-  }
-  if (options?.search && options.search.trim()) {
-    const q = options.search.trim();
-    query = query.or(
-      `full_name.ilike.%${q}%,designation.ilike.%${q}%,unit_name.ilike.%${q}%`
+    items.sort(
+      (a, b) =>
+        (a.display_order ?? 0) - (b.display_order ?? 0) ||
+        (a.created_at ?? "").localeCompare(b.created_at ?? "")
     );
-  }
-  if (options?.limit) {
-    query = query.limit(options.limit);
-  }
 
-  const { data, error } = await query;
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
+    if (options?.limit) {
+      items = items.slice(0, options.limit);
+    }
+
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  return { data: (data as CommitteeMember[]) ?? [], error: null, isConfigured: true };
 }
 
 export async function getPublishedNotices(options?: {
@@ -195,30 +239,34 @@ export async function getPublishedNotices(options?: {
   priority?: string;
 }): Promise<QueryResult<NoticeItem[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
+  try {
+    const snap = await db.collection("notices").get();
+    let items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<NoticeItem, "id">) }))
+      .filter((n) => n.is_published);
 
-  let query = supabase
-    .from("notices")
-    .select("*")
-    .eq("is_published", true)
-    .order("published_at", { ascending: false });
+    if (options?.priority && options.priority !== "all") {
+      items = items.filter((n) => n.priority === options.priority);
+    }
 
-  if (options?.priority && options.priority !== "all") {
-    query = query.eq("priority", options.priority);
+    items.sort((a, b) => sortDescDate(a.published_at, b.published_at));
+
+    if (options?.limit) {
+      items = items.slice(0, options.limit);
+    }
+
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  if (options?.limit) {
-    query = query.limit(options.limit);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
-  }
-  return { data: (data as NoticeItem[]) ?? [], error: null, isConfigured: true };
 }
 
 export async function getPublishedPrograms(options?: {
@@ -226,30 +274,34 @@ export async function getPublishedPrograms(options?: {
   status?: string;
 }): Promise<QueryResult<ProgramItem[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
+  try {
+    const snap = await db.collection("programs").get();
+    let items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ProgramItem, "id">) }))
+      .filter((p) => p.is_published);
 
-  let query = supabase
-    .from("programs")
-    .select("*")
-    .eq("is_published", true)
-    .order("program_date", { ascending: false });
+    if (options?.status && options.status !== "all") {
+      items = items.filter((p) => p.status === options.status);
+    }
 
-  if (options?.status && options.status !== "all") {
-    query = query.eq("status", options.status);
+    items.sort((a, b) => sortDescDate(a.program_date, b.program_date));
+
+    if (options?.limit) {
+      items = items.slice(0, options.limit);
+    }
+
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  if (options?.limit) {
-    query = query.limit(options.limit);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
-  }
-  return { data: (data as ProgramItem[]) ?? [], error: null, isConfigured: true };
 }
 
 export async function getGalleryImages(options?: {
@@ -257,31 +309,38 @@ export async function getGalleryImages(options?: {
   limit?: number;
 }): Promise<QueryResult<GalleryImage[]>> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) return unconfiguredResult([]);
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult([]);
+  const db = getAdminFirestore();
+  if (!db) return unconfiguredResult([]);
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return unconfiguredResult([]);
+  try {
+    const snap = await db.collection("gallery_images").get();
+    let items = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<GalleryImage, "id">) }))
+      .filter((g) => g.is_published);
 
-  let query = supabase
-    .from("gallery_images")
-    .select("*")
-    .eq("is_published", true)
-    .order("display_order", { ascending: true })
-    .order("created_at", { ascending: false });
+    if (options?.category && options.category !== "all") {
+      items = items.filter((g) => g.category === options.category);
+    }
 
-  if (options?.category && options.category !== "all") {
-    query = query.eq("category", options.category);
+    items.sort(
+      (a, b) =>
+        (a.display_order ?? 0) - (b.display_order ?? 0) ||
+        sortDescDate(a.created_at, b.created_at)
+    );
+
+    if (options?.limit) {
+      items = items.slice(0, options.limit);
+    }
+
+    return { data: items, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
   }
-  if (options?.limit) {
-    query = query.limit(options.limit);
-  }
-
-  const { data, error } = await query;
-  if (error) {
-    return { data: [], error: error.message, isConfigured: true };
-  }
-  return { data: (data as GalleryImage[]) ?? [], error: null, isConfigured: true };
 }
 
 export async function getOrganizationStats(): Promise<{
@@ -291,39 +350,29 @@ export async function getOrganizationStats(): Promise<{
   programsCount: number;
 }> {
   await connection();
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) {
+  if (!getFirebaseAdminConfig().isConfigured) {
+    return { newsCount: 0, membersCount: 0, noticesCount: 0, programsCount: 0 };
+  }
+  const db = getAdminFirestore();
+  if (!db) {
     return { newsCount: 0, membersCount: 0, noticesCount: 0, programsCount: 0 };
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
+  try {
+    const [newsRes, membersRes, noticesRes, programsRes] = await Promise.all([
+      db.collection("news_articles").where("is_published", "==", true).count().get(),
+      db.collection("committee_members").where("is_active", "==", true).count().get(),
+      db.collection("notices").where("is_published", "==", true).count().get(),
+      db.collection("programs").where("is_published", "==", true).count().get(),
+    ]);
+
+    return {
+      newsCount: newsRes.data().count,
+      membersCount: membersRes.data().count,
+      noticesCount: noticesRes.data().count,
+      programsCount: programsRes.data().count,
+    };
+  } catch {
     return { newsCount: 0, membersCount: 0, noticesCount: 0, programsCount: 0 };
   }
-
-  const [newsRes, membersRes, noticesRes, programsRes] = await Promise.all([
-    supabase
-      .from("news_articles")
-      .select("id", { count: "exact", head: true })
-      .eq("is_published", true),
-    supabase
-      .from("committee_members")
-      .select("id", { count: "exact", head: true })
-      .eq("is_active", true),
-    supabase
-      .from("notices")
-      .select("id", { count: "exact", head: true })
-      .eq("is_published", true),
-    supabase
-      .from("programs")
-      .select("id", { count: "exact", head: true })
-      .eq("is_published", true),
-  ]);
-
-  return {
-    newsCount: newsRes.count ?? 0,
-    membersCount: membersRes.count ?? 0,
-    noticesCount: noticesRes.count ?? 0,
-    programsCount: programsRes.count ?? 0,
-  };
 }

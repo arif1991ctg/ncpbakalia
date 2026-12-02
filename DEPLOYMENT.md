@@ -1,56 +1,68 @@
-# Deployment Guide: Vercel + GitHub + Supabase ($0/month Stack)
+# Deployment Guide: Vercel + GitHub + Firebase Firestore + Cloudinary
 
-This guide walks through deploying the **National Citizen Party (NCP) – Bakalia Thana Committee** portal using **GitHub**, **Supabase (Free Tier)**, and **Vercel (Hobby Plan)**.
-
----
-
-## Step 1: Set Up Supabase (Database, Auth & Storage)
-
-1. Go to [supabase.com](https://supabase.com), sign in, and click **New Project**.
-   - Recommended Region: **Singapore (`ap-southeast-1`)** or **Mumbai (`ap-south-1`)** for fast latency in Bangladesh.
-2. Open **SQL Editor** -> **New Query**, paste the full contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**.
-   - This creates all 11 tables, RLS policies, the `ncp-media` public storage bucket, and `increment_news_views` RPC.
-3. *(Optional)* Run [`supabase/seed.sql`](supabase/seed.sql) in the SQL Editor to populate initial organization info (`site_settings`) and starter hero banner config (`hero_settings`).
-4. Create your first Super Admin user:
-   - Go to **Authentication -> Users -> Add user -> Create new user** (e.g., `ncpbak@gmail.com` with a strong password, and check **Auto Confirm User**).
-   - Copy the created user's **UUID** and run this SQL in the SQL Editor:
-     ```sql
-     insert into public.admin_profiles (id, full_name, email, role, is_active)
-     values ('PASTE-USER-UUID-HERE', 'সুপার এডমিন', 'ncpbak@gmail.com', 'super_admin', true);
-     ```
-5. Copy your API keys from **Project Settings -> Data API / API Keys**:
-   - `Project URL` -> `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon public` key -> `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+This guide walks through deploying the **National Citizen Party (NCP) – Bakalia Thana Committee** portal using **GitHub**, **Firebase (Spark Plan — $0/mo)**, **Cloudinary (Free Plan — $0/mo)**, and **Vercel (Hobby Plan — $0/mo)**.
 
 ---
 
-## Step 2: Push Code to GitHub
+## Step 1: Set Up Firebase (Firestore Database & Authentication)
 
-A local Git repository has been prepared in this workspace. Create a new empty repository on [github.com/new](https://github.com/new) (e.g., `ncp-bakalia-web`), then run:
-
-```bash
-git remote add origin https://github.com/YOUR-USERNAME/ncp-bakalia-web.git
-git push -u origin main
-```
+1. Go to [console.firebase.google.com](https://console.firebase.google.com) and create a new project (e.g., `ncp-bakalia`).
+2. Enable **Authentication**:
+   - Open **Build -> Authentication -> Get started**.
+   - Under **Sign-in method**, enable **Email/Password**.
+   - Go to **Users -> Add user** and create your admin account (e.g., `ncpbak@gmail.com`).
+3. Enable **Cloud Firestore**:
+   - Open **Build -> Firestore Database -> Create database**.
+   - Choose a nearby location (e.g., `asia-south1` Mumbai or `asia-southeast1` Singapore) and start in **Production mode**.
+   - Optional: apply [`firebase/firestore.rules`](firebase/firestore.rules) (locks down direct client Firestore reads/writes since all data goes securely through `firebase-admin` on the Next.js server).
+4. Register your Admin profile in Firestore (choose Option A or Option B):
+   - **Option A (Automatic First-Time Bootstrap):** Set `ADMIN_BOOTSTRAP_EMAIL=ncpbak@gmail.com` in `.env.local` / Vercel env vars. The very first time that email signs in at `/admin/login`, their `super_admin` document is created automatically in `admin_profiles`.
+   - **Option B (Manual in Console):** In Firestore, create collection `admin_profiles`, set Document ID = the **User UID** from Firebase Authentication, and add fields:
+     - `full_name` (string): `"সুপার এডমিন"`
+     - `email` (string): `"ncpbak@gmail.com"`
+     - `role` (string): `"super_admin"` *(or `"admin"` / `"editor"`)*
+     - `is_active` (boolean): `true`
+     - `created_at` (string): `"2026-12-02T00:00:00.000Z"`
+     - `updated_at` (string): `"2026-12-02T00:00:00.000Z"`
+5. Collect Firebase Credentials:
+   - **Web App Config (`NEXT_PUBLIC_FIREBASE_*`)**: **Project Settings -> General -> Your apps -> Web (`</>`)** -> copy `apiKey`, `authDomain`, `projectId`, `appId`, `messagingSenderId`.
+   - **Service Account (`FIREBASE_*`)**: **Project Settings -> Service accounts -> Generate new private key** -> from the downloaded JSON file, copy `project_id`, `client_email`, and `private_key`.
 
 ---
 
-## Step 3: Deploy to Vercel
+## Step 2: Set Up Cloudinary (Image & PDF Storage)
 
-1. Go to [vercel.com/new](https://vercel.com/new) and import your `ncp-bakalia-web` GitHub repository.
-2. Under **Environment Variables**, add:
-   - `NEXT_PUBLIC_SUPABASE_URL` = your Supabase Project URL
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = your Supabase anon key
-   - `NEXT_PUBLIC_SITE_URL` = `https://ncp-bakalia.com` (or your `.vercel.app` URL until custom domain is linked)
-3. Click **Deploy**.
-4. Once deployed:
-   - Add your custom domain (`ncp-bakalia.com` and `www.ncp-bakalia.com`) in **Vercel Project Settings -> Domains**.
-   - In **Supabase -> Authentication -> URL Configuration**, set **Site URL** to `https://ncp-bakalia.com` and add your Vercel domain under **Redirect URLs** (`https://ncp-bakalia.com/**`).
+1. Sign up / log in at [cloudinary.com](https://cloudinary.com).
+2. From the **Cloudinary Dashboard** (or **Settings -> API Keys**), copy:
+   - `Cloud Name` -> `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`
+   - `API Key` -> `CLOUDINARY_API_KEY`
+   - `API Secret` -> `CLOUDINARY_API_SECRET`
+3. Uploads are automatically signed on your Next.js server (`/api/cloudinary/sign` — requires authenticated admin session) and organized under `ncp-bakalia/{news,members,gallery,hero,notices}`.
 
 ---
 
-## Built-in Cost-Saving Protections
+## Step 3: Push Code to GitHub & Deploy on Vercel
 
-- **Supabase Keep-Alive Cron (`vercel.json` -> `/api/health`)**: Runs every 3 days (`0 6 */3 * *`) to keep Supabase Free tier from auto-pausing after 7 days of inactivity.
-- **Automatic Client-Side WebP Compression (`ImageUploadField.tsx`)**: Compresses uploaded photos in the browser before uploading to `ncp-media` (1-year cache-control header), keeping you well within Supabase Free tier's **1 GB storage** and **5 GB/month bandwidth**.
-- **Security Headers (`next.config.ts`)**: Configured with `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and `Permissions-Policy`.
+1. Push to your GitHub repository:
+   ```bash
+   git push -u origin main
+   ```
+2. Go to [vercel.com/new](https://vercel.com/new) and import `ncpbakalia/ncpbakalia`.
+3. Add these **Environment Variables** in Vercel:
+   - `NEXT_PUBLIC_FIREBASE_API_KEY`
+   - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+   - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+   - `NEXT_PUBLIC_FIREBASE_APP_ID`
+   - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+   - `FIREBASE_PROJECT_ID`
+   - `FIREBASE_CLIENT_EMAIL`
+   - `FIREBASE_PRIVATE_KEY` *(paste the full private key including `-----BEGIN PRIVATE KEY-----` ... `-----END PRIVATE KEY-----`)*
+   - `ADMIN_BOOTSTRAP_EMAIL` *(optional for automatic first `super_admin` creation)*
+   - `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`
+   - `CLOUDINARY_API_KEY`
+   - `CLOUDINARY_API_SECRET`
+   - `NEXT_PUBLIC_SITE_URL` (`https://ncp-bakalia.com`)
+4. Deploy!
+5. After deployment:
+   - In **Firebase Console -> Authentication -> Settings -> Authorized domains**, add your Vercel domain (`your-app.vercel.app`) and custom domain (`ncp-bakalia.com`).
+   - Sign in at `/admin/login`, go to **সাইট সেটিংস ও ভূমিকা** (`/admin/settings`), and click **"প্রাথমিক সাংগঠনিক তথ্য সেটআপ করুন"** (or enter your custom details directly).

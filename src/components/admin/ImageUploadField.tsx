@@ -2,15 +2,14 @@
 
 import React, { useState } from "react";
 import { Upload, Loader2, X, Image as ImageIcon, CheckCircle2 } from "lucide-react";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { SUPABASE_MEDIA_BUCKET } from "@/lib/supabase/config";
 import { SmartImage } from "@/components/ui/SmartImage";
 
-async function compressImageFile(file: File): Promise<{ blob: Blob; ext: string; mime: string }> {
+async function compressImageFile(
+  file: File
+): Promise<{ blob: Blob; filename: string }> {
   const compressibleTypes = ["image/jpeg", "image/png", "image/webp"];
   if (!compressibleTypes.includes(file.type) || file.size <= 180 * 1024) {
-    const fallbackExt = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    return { blob: file, ext: fallbackExt, mime: file.type };
+    return { blob: file, filename: file.name };
   }
 
   const imageUrl = URL.createObjectURL(file);
@@ -32,8 +31,7 @@ async function compressImageFile(file: File): Promise<{ blob: Blob; ext: string;
     canvas.height = targetH;
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      return { blob: file, ext, mime: file.type };
+      return { blob: file, filename: file.name };
     }
 
     ctx.drawImage(img, 0, 0, targetW, targetH);
@@ -43,11 +41,11 @@ async function compressImageFile(file: File): Promise<{ blob: Blob; ext: string;
     );
 
     if (compressed && compressed.size < file.size) {
-      return { blob: compressed, ext: "webp", mime: "image/webp" };
+      const base = file.name.replace(/\.[^.]+$/, "");
+      return { blob: compressed, filename: `${base}.webp` };
     }
 
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-    return { blob: file, ext, mime: file.type };
+    return { blob: file, filename: file.name };
   } finally {
     URL.revokeObjectURL(imageUrl);
   }
@@ -79,53 +77,72 @@ export function ImageUploadField({
     setError(null);
     setUploadedInfo(null);
 
-    if (file.size > 8 * 1024 * 1024) {
-      setError("ফাইলের সাইজ সর্বোচ্চ ৮ মেগাবাইট হতে পারবে।");
-      return;
-    }
-
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-      setError("Supabase কনফিগার করা হয়নি।");
+    if (file.size > 10 * 1024 * 1024) {
+      setError("ফাইলের সাইজ সর্বোচ্চ ১০ মেগাবাইট হতে পারবে।");
       return;
     }
 
     setUploading(true);
     try {
-      const { blob, ext, mime } = await compressImageFile(file);
-      if (blob.size > 5 * 1024 * 1024) {
-        setError("সংকুচিত ফাইলের সাইজ ৫ মেগাবাইটের বেশি হয়েছে। অনুগ্রহ করে ছোট ফাইল দিন।");
+      const { blob, filename } = await compressImageFile(file);
+
+      const signRes = await fetch("/api/cloudinary/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folder }),
+      });
+
+      const signData = (await signRes.json()) as {
+        signature?: string;
+        timestamp?: number;
+        folder?: string;
+        cloudName?: string;
+        apiKey?: string;
+        error?: string;
+      };
+
+      if (!signRes.ok || !signData.signature || !signData.cloudName || !signData.apiKey) {
+        setError(signData.error || "Cloudinary স্বাক্ষর তৈরি করা যায়নি।");
         return;
       }
 
-      const safeName = `${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}.${ext}`;
-      const path = `${folder}/${safeName}`;
+      const formData = new FormData();
+      formData.append("file", blob, filename);
+      formData.append("api_key", signData.apiKey);
+      formData.append("timestamp", String(signData.timestamp));
+      formData.append("signature", signData.signature);
+      if (signData.folder) {
+        formData.append("folder", signData.folder);
+      }
 
-      const { error: uploadError } = await supabase.storage
-        .from(SUPABASE_MEDIA_BUCKET)
-        .upload(path, blob, {
-          contentType: mime || undefined,
-          cacheControl: "31536000",
-          upsert: false,
-        });
+      const uploadRes = await fetch(
+        `https://api.cloudinary.com/v1_1/${signData.cloudName}/auto/upload`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
 
-      if (uploadError) {
-        setError(`আপলোড ব্যর্থ হয়েছে: ${uploadError.message}`);
+      const uploadJson = (await uploadRes.json()) as {
+        secure_url?: string;
+        error?: { message?: string };
+      };
+
+      if (!uploadRes.ok || !uploadJson.secure_url) {
+        setError(
+          uploadJson.error?.message || "Cloudinary-তে ফাইল আপলোড ব্যর্থ হয়েছে।"
+        );
         return;
       }
 
-      const { data } = supabase.storage
-        .from(SUPABASE_MEDIA_BUCKET)
-        .getPublicUrl(path);
-
-      onChange(data.publicUrl);
+      onChange(uploadJson.secure_url);
       const kb = Math.max(1, Math.round(blob.size / 1024));
-      setUploadedInfo(`Supabase Storage-এ আপলোড হয়েছে (${kb} KB)`);
+      setUploadedInfo(`Cloudinary-তে সফলভাবে আপলোড হয়েছে (${kb} KB)`);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "ফাইল আপলোডে অপ্রত্যাশিত ত্রুটি হয়েছে।"
+        err instanceof Error
+          ? err.message
+          : "ফাইল আপলোডে অপ্রত্যাশিত ত্রুটি হয়েছে।"
       );
     } finally {
       setUploading(false);
@@ -205,7 +222,9 @@ export function ImageUploadField({
       {!value && (
         <div className="flex items-center gap-2 text-[11px] text-slate-500">
           <ImageIcon className="h-3.5 w-3.5" />
-          <span>বড় ছবি স্বয়ংক্রিয়ভাবে WebP ফরম্যাটে কম্প্রেস হয়ে আপলোড হবে (সর্বোচ্চ ৫ এমবি)</span>
+          <span>
+            ছবি স্বয়ংক্রিয়ভাবে WebP ফরম্যাটে কম্প্রেস হয়ে Cloudinary-তে সংরক্ষিত হবে
+          </span>
         </div>
       )}
     </div>

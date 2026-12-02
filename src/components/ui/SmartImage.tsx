@@ -18,10 +18,7 @@ function isOptimizedHost(src: string): boolean {
   if (src.startsWith("/")) return true;
   try {
     const parsed = new URL(src);
-    return (
-      parsed.hostname.endsWith(".supabase.co") ||
-      parsed.hostname.endsWith(".supabase.in")
-    );
+    return parsed.hostname === "res.cloudinary.com";
   } catch {
     return false;
   }

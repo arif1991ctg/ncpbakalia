@@ -1,6 +1,11 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  ADMIN_SESSION_COOKIE,
+  getFirebaseAdminConfig,
+  getFirebaseClientConfig,
+} from "@/lib/firebase/config";
 import type { AdminProfile, AdminRole } from "@/types/database";
 
 export interface AdminSession {
@@ -14,55 +19,68 @@ export async function getAdminSession(): Promise<{
   isConfigured: boolean;
   reason: "ok" | "unconfigured" | "unauthenticated" | "not_admin" | "inactive";
 }> {
-  const { isConfigured } = getSupabaseConfig();
+  const isConfigured =
+    getFirebaseAdminConfig().isConfigured &&
+    getFirebaseClientConfig().isConfigured;
+
   if (!isConfigured) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) {
+  const adminAuth = getAdminAuth();
+  const db = getAdminFirestore();
+  if (!adminAuth || !db) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
   }
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!sessionCookie) {
     return { session: null, isConfigured: true, reason: "unauthenticated" };
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("admin_profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  try {
+    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+    const snap = await db.collection("admin_profiles").doc(decoded.uid).get();
 
-  if (profileError || !profile) {
-    return { session: null, isConfigured: true, reason: "not_admin" };
+    if (!snap.exists) {
+      return { session: null, isConfigured: true, reason: "not_admin" };
+    }
+
+    const data = snap.data() as Omit<AdminProfile, "id">;
+    const profile: AdminProfile = {
+      id: snap.id,
+      ...data,
+    };
+
+    if (!profile.is_active) {
+      return { session: null, isConfigured: true, reason: "inactive" };
+    }
+
+    return {
+      session: {
+        userId: decoded.uid,
+        email: decoded.email ?? profile.email,
+        profile,
+      },
+      isConfigured: true,
+      reason: "ok",
+    };
+  } catch {
+    return { session: null, isConfigured: true, reason: "unauthenticated" };
   }
-
-  const typedProfile = profile as AdminProfile;
-  if (!typedProfile.is_active) {
-    return { session: null, isConfigured: true, reason: "inactive" };
-  }
-
-  return {
-    session: {
-      userId: user.id,
-      email: user.email ?? typedProfile.email,
-      profile: typedProfile,
-    },
-    isConfigured: true,
-    reason: "ok",
-  };
 }
 
-export async function requireAdmin(allowedRoles?: AdminRole[]): Promise<AdminSession> {
+export async function requireAdmin(
+  allowedRoles?: AdminRole[]
+): Promise<AdminSession> {
   const result = await getAdminSession();
   if (!result.isConfigured || !result.session) {
-    redirect("/admin/login");
+    const reasonParam =
+      result.reason === "not_admin" || result.reason === "inactive"
+        ? `?reason=${result.reason}`
+        : "";
+    redirect(`/admin/login${reasonParam}`);
   }
   if (allowedRoles && !allowedRoles.includes(result.session.profile.role)) {
     redirect("/admin?error=forbidden");

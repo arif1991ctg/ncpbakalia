@@ -116,16 +116,17 @@ export function SetupRequiredBanner({ context }: { context?: string }) {
         </div>
         <div className="space-y-1.5">
           <h3 className="text-sm font-bold sm:text-base">
-            ডাটাবেস সংযোগ (Supabase) এখনো কনফিগার করা হয়নি
+            Firebase Firestore ও Cloudinary এখনো কনফিগার করা হয়নি
           </h3>
           <p className="text-xs leading-relaxed text-amber-900/90 sm:text-sm">
             {context
               ? `${context} ডায়নামিকভাবে লোড করতে `
               : "এই অংশের সকল তথ্য ডায়নামিকভাবে লোড করতে "}
-            প্রজেক্ট রুটে <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">.env.local</code> ফাইলে{" "}
-            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">NEXT_PUBLIC_SUPABASE_URL</code> ও{" "}
-            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> সেট করুন এবং{" "}
-            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">supabase/schema.sql</code> চালান।
+            প্রজেক্ট রুটে <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">.env.local</code> (বা Vercel Environment Variables) এ{" "}
+            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_PROJECT_ID</code>,{" "}
+            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_CLIENT_EMAIL</code>,{" "}
+            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_PRIVATE_KEY</code> এবং{" "}
+            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME</code> সেট করুন।
           </p>
         </div>
       </div>

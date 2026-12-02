@@ -1,52 +1,59 @@
 import { connection, NextResponse } from "next/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createPublicSupabaseClient } from "@/lib/supabase/public";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  getFirebaseAdminConfig,
+  getFirebaseClientConfig,
+} from "@/lib/firebase/config";
+import { getCloudinaryConfig } from "@/lib/cloudinary/config";
 
-/**
- * Lightweight health check & Supabase keep-alive endpoint.
- * Triggered periodically by Vercel Cron to prevent Supabase Free tier 7-day auto-pause.
- */
 export async function GET() {
   await connection();
 
-  const { isConfigured } = getSupabaseConfig();
-  if (!isConfigured) {
+  const fbAdmin = getFirebaseAdminConfig();
+  const fbClient = getFirebaseClientConfig();
+  const cloudinary = getCloudinaryConfig();
+
+  if (!fbAdmin.isConfigured) {
     return NextResponse.json(
       {
         ok: true,
-        supabase: "unconfigured",
+        firestore: "unconfigured",
+        firebaseAuthClient: fbClient.isConfigured ? "configured" : "unconfigured",
+        cloudinary: cloudinary.isConfigured ? "configured" : "unconfigured",
         timestamp: new Date().toISOString(),
       },
       { status: 200 }
     );
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
+  const db = getAdminFirestore();
+  if (!db) {
     return NextResponse.json(
-      { ok: false, supabase: "client_unavailable" },
+      { ok: false, firestore: "client_unavailable" },
       { status: 500 }
     );
   }
 
-  const { error } = await supabase
-    .from("site_settings")
-    .select("id", { count: "exact", head: true })
-    .limit(1);
-
-  if (error) {
+  try {
+    await db.collection("site_settings").doc("main").get();
     return NextResponse.json(
-      { ok: false, supabase: "error", message: error.message },
+      {
+        ok: true,
+        firestore: "connected",
+        firebaseAuthClient: fbClient.isConfigured ? "configured" : "unconfigured",
+        cloudinary: cloudinary.isConfigured ? "configured" : "unconfigured",
+        timestamp: new Date().toISOString(),
+      },
+      { status: 200 }
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        ok: false,
+        firestore: "error",
+        message: err instanceof Error ? err.message : "Unknown error",
+      },
       { status: 503 }
     );
   }
-
-  return NextResponse.json(
-    {
-      ok: true,
-      supabase: "connected",
-      timestamp: new Date().toISOString(),
-    },
-    { status: 200 }
-  );
 }

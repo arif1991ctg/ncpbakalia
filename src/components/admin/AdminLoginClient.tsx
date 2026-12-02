@@ -11,7 +11,8 @@ import {
   ArrowLeft,
   ShieldCheck,
 } from "lucide-react";
-import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { getFirebaseBrowserAuth } from "@/lib/firebase/client";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { SetupRequiredBanner } from "@/components/ui/StateBlocks";
 
@@ -40,28 +41,40 @@ export function AdminLoginClient({
     e.preventDefault();
     setError(null);
 
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-      setError("Supabase কনফিগার করা হয়নি।");
+    const auth = getFirebaseBrowserAuth();
+    if (!auth) {
+      setError("Firebase Authentication কনফিগার করা হয়নি।");
       return;
     }
 
     setLoading(true);
     try {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const credential = await signInWithEmailAndPassword(
+        auth,
+        email.trim(),
+        password
+      );
+      const idToken = await credential.user.getIdToken(true);
+
+      const sessionRes = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
       });
 
-      if (signInError) {
-        setError("ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।");
+      const data = (await sessionRes.json()) as { ok?: boolean; error?: string };
+      if (!sessionRes.ok || !data.ok) {
+        setError(
+          data.error ||
+            "এডমিন সেশন যাচাই করা যায়নি। অনুগ্রহ করে admin_profiles পরীক্ষা করুন।"
+        );
         return;
       }
 
       router.push("/admin");
       router.refresh();
     } catch {
-      setError("লগইন করতে সমস্যা হয়েছে।");
+      setError("ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।");
     } finally {
       setLoading(false);
     }

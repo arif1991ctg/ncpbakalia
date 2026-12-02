@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Save, Loader2, Shield } from "lucide-react";
+import { Save, Loader2, Shield, Sparkles } from "lucide-react";
 import type { AdminProfile, AdminRole, SiteSettings } from "@/types/database";
 import {
+  initializeDefaultOrgDataAction,
   saveSiteSettingsAction,
   updateAdminUserAction,
 } from "@/app/actions/admin";
@@ -67,14 +68,33 @@ export function SettingsManagerClient({
 
   return (
     <div className="space-y-8">
-      <div>
-        <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-          ওয়েবসাইট সেটিংস, যোগাযোগ ও পরিচিতি
-        </h2>
-        <p className="text-xs text-slate-600 sm:text-sm">
-          সংগঠনের যোগাযোগের তথ্য, সামাজিক লিঙ্ক, আমাদের সম্পর্কে এবং কমিটি
-          পরিচিতি এখান থেকে হালনাগাদ করুন
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
+            ওয়েবসাইট সেটিংস, যোগাযোগ ও পরিচিতি
+          </h2>
+          <p className="text-xs text-slate-600 sm:text-sm">
+            সংগঠনের যোগাযোগের তথ্য, সামাজিক লিঙ্ক, আমাদের সম্পর্কে এবং কমিটি
+            পরিচিতি এখান থেকে হালনাগাদ করুন
+          </p>
+        </div>
+
+        {!settings && (
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() =>
+              startTransition(async () => {
+                const res = await initializeDefaultOrgDataAction();
+                setFeedback({ ok: res.success, msg: res.message });
+              })
+            }
+            className="inline-flex items-center gap-2 rounded-xl border border-[#006A4E] bg-[#006A4E]/10 px-4 py-2 text-xs font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>প্রাথমিক সাংগঠনিক তথ্য সেটআপ করুন</span>
+          </button>
+        )}
       </div>
 
       {feedback && (

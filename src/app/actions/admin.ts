@@ -1,8 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { ADMIN_SESSION_COOKIE } from "@/lib/firebase/config";
 import {
   canManageMembers,
   canManageSiteConfig,
@@ -24,10 +26,8 @@ export interface ActionResult {
 }
 
 export async function signOutAdminAction(): Promise<void> {
-  const supabase = await createServerSupabaseClient();
-  if (supabase) {
-    await supabase.auth.signOut();
-  }
+  const cookieStore = await cookies();
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
   redirect("/admin/login");
 }
 
@@ -41,6 +41,10 @@ function revalidatePublicSite() {
   revalidatePath("/notices");
   revalidatePath("/gallery");
   revalidatePath("/contact");
+}
+
+function errMsg(err: unknown, fallback = "ত্রুটি"): string {
+  return err instanceof Error ? err.message : fallback;
 }
 
 /* ============================================================================
@@ -63,14 +67,15 @@ export async function saveHeroBannerAction(payload: {
     return { success: false, message: "এই পরিবর্তনের জন্য এডমিন অনুমতি প্রয়োজন।" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase কনফিগার করা হয়নি।" };
 
   const title = payload.title.trim();
   if (!title) {
     return { success: false, message: "হিরো ব্যানারের মূল শিরোনাম আবশ্যক।" };
   }
 
+  const now = new Date().toISOString();
   const record = {
     badge_text: payload.badge_text.trim() || null,
     title,
@@ -82,20 +87,25 @@ export async function saveHeroBannerAction(payload: {
     cta_news_label: payload.cta_news_label.trim() || "সর্বশেষ সংবাদ",
     cta_contact_label: payload.cta_contact_label.trim() || "যোগাযোগ করুন",
     is_active: true,
+    updated_at: now,
     updated_by: session.userId,
   };
 
-  const { error } = payload.id
-    ? await supabase.from("hero_settings").update(record).eq("id", payload.id)
-    : await supabase.from("hero_settings").insert(record);
-
-  if (error) {
-    return { success: false, message: `সংরক্ষণ ব্যর্থ হয়েছে: ${error.message}` };
+  try {
+    if (payload.id) {
+      await db.collection("hero_settings").doc(payload.id).update(record);
+    } else {
+      await db.collection("hero_settings").doc("main").set({
+        ...record,
+        created_at: now,
+      });
+    }
+    revalidatePath("/");
+    revalidatePath("/admin/hero");
+    return { success: true, message: "হিরো ব্যানার সফলভাবে সংরক্ষণ করা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: `সংরক্ষণ ব্যর্থ হয়েছে: ${errMsg(err)}` };
   }
-
-  revalidatePath("/");
-  revalidatePath("/admin/hero");
-  return { success: true, message: "হিরো ব্যানার সফলভাবে সংরক্ষণ করা হয়েছে।" };
 }
 
 /* ============================================================================
@@ -110,33 +120,39 @@ export async function upsertTickerAction(payload: {
   display_order: number;
 }): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   const text = payload.text.trim();
   if (!text) {
     return { success: false, message: "ঘোষণার টেক্সট লিখুন।" };
   }
 
+  const now = new Date().toISOString();
   const record = {
     text,
     tag: payload.tag.trim() || "ঘোষণা",
     link_url: payload.link_url.trim() || null,
     is_active: payload.is_active,
     display_order: Number(payload.display_order) || 0,
+    updated_at: now,
   };
 
-  const { error } = payload.id
-    ? await supabase.from("ticker_messages").update(record).eq("id", payload.id)
-    : await supabase.from("ticker_messages").insert(record);
-
-  if (error) {
-    return { success: false, message: `ত্রুটি: ${error.message}` };
+  try {
+    if (payload.id) {
+      await db.collection("ticker_messages").doc(payload.id).update(record);
+    } else {
+      await db.collection("ticker_messages").add({
+        ...record,
+        created_at: now,
+      });
+    }
+    revalidatePublicSite();
+    revalidatePath("/admin/ticker");
+    return { success: true, message: "টিকার ঘোষণা সংরক্ষিত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
   }
-
-  revalidatePublicSite();
-  revalidatePath("/admin/ticker");
-  return { success: true, message: "টিকার ঘোষণা সংরক্ষিত হয়েছে।" };
 }
 
 export async function toggleTickerAction(
@@ -144,31 +160,35 @@ export async function toggleTickerAction(
   is_active: boolean
 ): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("ticker_messages")
-    .update({ is_active })
-    .eq("id", id);
-
-  if (error) return { success: false, message: error.message };
-  revalidatePublicSite();
-  revalidatePath("/admin/ticker");
-  return { success: true, message: "টিকার স্ট্যাটাস আপডেট হয়েছে।" };
+  try {
+    await db.collection("ticker_messages").doc(id).update({
+      is_active,
+      updated_at: new Date().toISOString(),
+    });
+    revalidatePublicSite();
+    revalidatePath("/admin/ticker");
+    return { success: true, message: "টিকার স্ট্যাটাস আপডেট হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteTickerAction(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase.from("ticker_messages").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-
-  revalidatePublicSite();
-  revalidatePath("/admin/ticker");
-  return { success: true, message: "টিকার বার্তা মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("ticker_messages").doc(id).delete();
+    revalidatePublicSite();
+    revalidatePath("/admin/ticker");
+    return { success: true, message: "টিকার বার্তা মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -187,8 +207,8 @@ export async function upsertNewsAction(payload: {
   author_name: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   const title = payload.title.trim();
   const excerpt = payload.excerpt.trim();
@@ -205,49 +225,50 @@ export async function upsertNewsAction(payload: {
       ? payload.slug.trim()
       : createSlug(title);
 
-  const record = {
-    title,
-    slug,
-    excerpt,
-    content,
-    category: payload.category,
-    thumbnail_url: payload.thumbnail_url.trim() || null,
-    is_featured: payload.is_featured,
-    is_published: payload.is_published,
-    published_at: payload.is_published ? new Date().toISOString() : null,
-    author_name: payload.author_name.trim() || session.profile.full_name,
-    author_id: session.userId,
-  };
+  const now = new Date().toISOString();
 
-  const { error } = payload.id
-    ? await supabase
-        .from("news_articles")
-        .update({
-          title: record.title,
-          excerpt: record.excerpt,
-          content: record.content,
-          category: record.category,
-          thumbnail_url: record.thumbnail_url,
-          is_featured: record.is_featured,
-          is_published: record.is_published,
-          author_name: record.author_name,
-          ...(payload.is_published
-            ? { published_at: new Date().toISOString() }
-            : {}),
-        })
-        .eq("id", payload.id)
-    : await supabase.from("news_articles").insert(record);
+  try {
+    if (payload.id) {
+      await db.collection("news_articles").doc(payload.id).update({
+        title,
+        excerpt,
+        content,
+        category: payload.category,
+        thumbnail_url: payload.thumbnail_url.trim() || null,
+        is_featured: payload.is_featured,
+        is_published: payload.is_published,
+        author_name: payload.author_name.trim() || session.profile.full_name,
+        updated_at: now,
+        ...(payload.is_published ? { published_at: now } : {}),
+      });
+    } else {
+      await db.collection("news_articles").add({
+        title,
+        slug,
+        excerpt,
+        content,
+        category: payload.category,
+        thumbnail_url: payload.thumbnail_url.trim() || null,
+        is_featured: payload.is_featured,
+        is_published: payload.is_published,
+        published_at: payload.is_published ? now : null,
+        author_name: payload.author_name.trim() || session.profile.full_name,
+        author_id: session.userId,
+        views_count: 0,
+        created_at: now,
+        updated_at: now,
+      });
+    }
 
-  if (error) {
-    return { success: false, message: `সংবাদ সংরক্ষণ ব্যর্থ: ${error.message}` };
+    revalidatePath("/");
+    revalidatePath("/news");
+    revalidatePath(`/news/${encodeURIComponent(slug)}`);
+    revalidatePath("/admin/news");
+    revalidatePath("/admin");
+    return { success: true, message: "সংবাদটি সফলভাবে সংরক্ষণ করা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: `সংবাদ সংরক্ষণ ব্যর্থ: ${errMsg(err)}` };
   }
-
-  revalidatePath("/");
-  revalidatePath("/news");
-  revalidatePath(`/news/${encodeURIComponent(slug)}`);
-  revalidatePath("/admin/news");
-  revalidatePath("/admin");
-  return { success: true, message: "সংবাদটি সফলভাবে সংরক্ষণ করা হয়েছে।" };
 }
 
 export async function toggleNewsPublishAction(
@@ -255,43 +276,46 @@ export async function toggleNewsPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("news_articles")
-    .update({
+  const now = new Date().toISOString();
+  try {
+    await db.collection("news_articles").doc(id).update({
       is_published,
-      published_at: is_published ? new Date().toISOString() : null,
-    })
-    .eq("id", id);
-
-  if (error) return { success: false, message: error.message };
-  revalidatePath("/");
-  revalidatePath("/news");
-  revalidatePath("/admin/news");
-  revalidatePath("/admin");
-  return {
-    success: true,
-    message: is_published
-      ? "সংবাদটি প্রকাশ করা হয়েছে।"
-      : "সংবাদটি খসড়া হিসেবে সংরক্ষিত হয়েছে।",
-  };
+      published_at: is_published ? now : null,
+      updated_at: now,
+    });
+    revalidatePath("/");
+    revalidatePath("/news");
+    revalidatePath("/admin/news");
+    revalidatePath("/admin");
+    return {
+      success: true,
+      message: is_published
+        ? "সংবাদটি প্রকাশ করা হয়েছে।"
+        : "সংবাদটি খসড়া হিসেবে সংরক্ষিত হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteNewsAction(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase.from("news_articles").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/news");
-  revalidatePath("/admin/news");
-  revalidatePath("/admin");
-  return { success: true, message: "সংবাদটি মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("news_articles").doc(id).delete();
+    revalidatePath("/");
+    revalidatePath("/news");
+    revalidatePath("/admin/news");
+    revalidatePath("/admin");
+    return { success: true, message: "সংবাদটি মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -316,13 +340,14 @@ export async function upsertMemberAction(payload: {
     return { success: false, message: "কমিটি সদস্য ব্যবস্থাপনার অনুমতি নেই।" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   if (!payload.full_name.trim() || !payload.designation.trim()) {
     return { success: false, message: "সদস্যের নাম ও পদবি আবশ্যক।" };
   }
 
+  const now = new Date().toISOString();
   const record = {
     full_name: payload.full_name.trim(),
     designation: payload.designation.trim(),
@@ -335,23 +360,28 @@ export async function upsertMemberAction(payload: {
     facebook_url: payload.facebook_url.trim() || null,
     display_order: Number(payload.display_order) || 0,
     is_active: payload.is_active,
+    updated_at: now,
   };
 
-  const { error } = payload.id
-    ? await supabase
-        .from("committee_members")
-        .update(record)
-        .eq("id", payload.id)
-    : await supabase.from("committee_members").insert(record);
+  try {
+    if (payload.id) {
+      await db.collection("committee_members").doc(payload.id).update(record);
+    } else {
+      await db.collection("committee_members").add({
+        ...record,
+        created_at: now,
+      });
+    }
 
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/committee");
-  revalidatePath("/leaders");
-  revalidatePath("/admin/members");
-  revalidatePath("/admin");
-  return { success: true, message: "কমিটি সদস্যের তথ্য সংরক্ষিত হয়েছে।" };
+    revalidatePath("/");
+    revalidatePath("/committee");
+    revalidatePath("/leaders");
+    revalidatePath("/admin/members");
+    revalidatePath("/admin");
+    return { success: true, message: "কমিটি সদস্যের তথ্য সংরক্ষিত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function reorderMemberOrderAction(
@@ -362,17 +392,16 @@ export async function reorderMemberOrderAction(
     return { success: false, message: "অনুমতি নেই।" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  await Promise.all(
-    orderedIds.map((id, idx) =>
-      supabase
-        .from("committee_members")
-        .update({ display_order: idx + 1 })
-        .eq("id", id)
-    )
-  );
+  const batch = db.batch();
+  const now = new Date().toISOString();
+  orderedIds.forEach((id, idx) => {
+    const ref = db.collection("committee_members").doc(id);
+    batch.update(ref, { display_order: idx + 1, updated_at: now });
+  });
+  await batch.commit();
 
   revalidatePath("/");
   revalidatePath("/committee");
@@ -386,21 +415,21 @@ export async function deleteMemberAction(id: string): Promise<ActionResult> {
   if (!canManageMembers(session.profile.role)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("committee_members")
-    .delete()
-    .eq("id", id);
-  if (error) return { success: false, message: error.message };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  revalidatePath("/");
-  revalidatePath("/committee");
-  revalidatePath("/leaders");
-  revalidatePath("/admin/members");
-  revalidatePath("/admin");
-  return { success: true, message: "কমিটি সদস্য অপসারণ করা হয়েছে।" };
+  try {
+    await db.collection("committee_members").doc(id).delete();
+    revalidatePath("/");
+    revalidatePath("/committee");
+    revalidatePath("/leaders");
+    revalidatePath("/admin/members");
+    revalidatePath("/admin");
+    return { success: true, message: "কমিটি সদস্য অপসারণ করা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -418,13 +447,14 @@ export async function upsertNoticeAction(payload: {
   is_published: boolean;
 }): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   if (!payload.title.trim() || !payload.content.trim()) {
     return { success: false, message: "নোটিশের শিরোনাম ও বিবরণ লিখুন।" };
   }
 
+  const now = new Date().toISOString();
   const record = {
     notice_number: payload.notice_number.trim() || null,
     title: payload.title.trim(),
@@ -434,34 +464,40 @@ export async function upsertNoticeAction(payload: {
     priority: payload.priority,
     attachment_url: payload.attachment_url.trim() || null,
     is_published: payload.is_published,
-    published_at: new Date().toISOString(),
+    published_at: now,
+    updated_at: now,
   };
 
-  const { error } = payload.id
-    ? await supabase.from("notices").update(record).eq("id", payload.id)
-    : await supabase.from("notices").insert(record);
-
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/notices");
-  revalidatePath("/admin/notices");
-  revalidatePath("/admin");
-  return { success: true, message: "নোটিশ সংরক্ষিত হয়েছে।" };
+  try {
+    if (payload.id) {
+      await db.collection("notices").doc(payload.id).update(record);
+    } else {
+      await db.collection("notices").add({ ...record, created_at: now });
+    }
+    revalidatePath("/");
+    revalidatePath("/notices");
+    revalidatePath("/admin/notices");
+    revalidatePath("/admin");
+    return { success: true, message: "নোটিশ সংরক্ষিত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteNoticeAction(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase.from("notices").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/notices");
-  revalidatePath("/admin/notices");
-  return { success: true, message: "নোটিশ মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("notices").doc(id).delete();
+    revalidatePath("/");
+    revalidatePath("/notices");
+    revalidatePath("/admin/notices");
+    return { success: true, message: "নোটিশ মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function upsertProgramAction(payload: {
@@ -478,8 +514,8 @@ export async function upsertProgramAction(payload: {
   is_published: boolean;
 }): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   if (!payload.title.trim() || !payload.venue.trim() || !payload.program_date) {
     return {
@@ -488,6 +524,7 @@ export async function upsertProgramAction(payload: {
     };
   }
 
+  const now = new Date().toISOString();
   const record = {
     title: payload.title.trim(),
     description: payload.description.trim() || payload.title.trim(),
@@ -499,32 +536,38 @@ export async function upsertProgramAction(payload: {
     image_url: payload.image_url.trim() || null,
     organizer: payload.organizer.trim() || "এনসিপি বাকলিয়া থানা কমিটি",
     is_published: payload.is_published,
+    updated_at: now,
   };
 
-  const { error } = payload.id
-    ? await supabase.from("programs").update(record).eq("id", payload.id)
-    : await supabase.from("programs").insert(record);
-
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/programs");
-  revalidatePath("/admin/notices");
-  return { success: true, message: "কর্মসূচি সংরক্ষিত হয়েছে।" };
+  try {
+    if (payload.id) {
+      await db.collection("programs").doc(payload.id).update(record);
+    } else {
+      await db.collection("programs").add({ ...record, created_at: now });
+    }
+    revalidatePath("/");
+    revalidatePath("/programs");
+    revalidatePath("/admin/notices");
+    return { success: true, message: "কর্মসূচি সংরক্ষিত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteProgramAction(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase.from("programs").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/programs");
-  revalidatePath("/admin/notices");
-  return { success: true, message: "কর্মসূচি মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("programs").doc(id).delete();
+    revalidatePath("/");
+    revalidatePath("/programs");
+    revalidatePath("/admin/notices");
+    return { success: true, message: "কর্মসূচি মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -538,28 +581,32 @@ export async function createGalleryImageAction(payload: {
   event_date: string;
 }): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   if (!payload.title.trim() || !payload.image_url.trim()) {
     return { success: false, message: "ছবির শিরোনাম ও ছবি আপলোড আবশ্যক।" };
   }
 
-  const { error } = await supabase.from("gallery_images").insert({
-    title: payload.title.trim(),
-    caption: payload.caption.trim() || null,
-    category: payload.category.trim() || "সাংগঠনিক কার্যক্রম",
-    image_url: payload.image_url.trim(),
-    event_date: payload.event_date || null,
-    is_published: true,
-  });
+  try {
+    await db.collection("gallery_images").add({
+      title: payload.title.trim(),
+      caption: payload.caption.trim() || null,
+      category: payload.category.trim() || "সাংগঠনিক কার্যক্রম",
+      image_url: payload.image_url.trim(),
+      event_date: payload.event_date || null,
+      display_order: 0,
+      is_published: true,
+      created_at: new Date().toISOString(),
+    });
 
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/gallery");
-  revalidatePath("/admin/gallery");
-  return { success: true, message: "গ্যালারিতে ছবি যুক্ত হয়েছে।" };
+    revalidatePath("/");
+    revalidatePath("/gallery");
+    revalidatePath("/admin/gallery");
+    return { success: true, message: "গ্যালারিতে ছবি যুক্ত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function toggleGalleryPublishAction(
@@ -567,33 +614,34 @@ export async function toggleGalleryPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("gallery_images")
-    .update({ is_published })
-    .eq("id", id);
-
-  if (error) return { success: false, message: error.message };
-  revalidatePath("/");
-  revalidatePath("/gallery");
-  revalidatePath("/admin/gallery");
-  return { success: true, message: "গ্যালারি স্ট্যাটাস আপডেট হয়েছে।" };
+  try {
+    await db.collection("gallery_images").doc(id).update({ is_published });
+    revalidatePath("/");
+    revalidatePath("/gallery");
+    revalidatePath("/admin/gallery");
+    return { success: true, message: "গ্যালারি স্ট্যাটাস আপডেট হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteGalleryImageAction(id: string): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase.from("gallery_images").delete().eq("id", id);
-  if (error) return { success: false, message: error.message };
-
-  revalidatePath("/");
-  revalidatePath("/gallery");
-  revalidatePath("/admin/gallery");
-  return { success: true, message: "ছবি মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("gallery_images").doc(id).delete();
+    revalidatePath("/");
+    revalidatePath("/gallery");
+    revalidatePath("/admin/gallery");
+    return { success: true, message: "ছবি মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -630,8 +678,8 @@ export async function saveSiteSettingsAction(payload: {
     return { success: false, message: "সেটিংস পরিবর্তনের অনুমতি নেই।" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   let coreValues: unknown = [];
   let committeeUnits: unknown = [];
@@ -649,68 +697,75 @@ export async function saveSiteSettingsAction(payload: {
     };
   }
 
-  const { error } = await supabase.from("site_settings").upsert({
-    id: 1,
-    organization_name_bn:
-      payload.organization_name_bn.trim() || "জাতীয় নাগরিক পার্টি (এনসিপি)",
-    organization_name_en:
-      payload.organization_name_en.trim() || "National Citizen Party (NCP)",
-    committee_name_bn:
-      payload.committee_name_bn.trim() || "বাকলিয়া থানা কমিটি",
-    committee_name_en:
-      payload.committee_name_en.trim() || "Bakalia Thana Committee",
-    location_bn:
-      payload.location_bn.trim() || "চট্টগ্রাম মহানগর, বাংলাদেশ",
-    location_en:
-      payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
-    email: payload.email.trim() || "ncpbak@gmail.com",
-    website: payload.website.trim() || "ncp-bakalia.com",
-    phone: payload.phone.trim() || null,
-    office_address_bn: payload.office_address_bn.trim() || null,
-    office_hours_bn: payload.office_hours_bn.trim() || null,
-    facebook_url: payload.facebook_url.trim() || null,
-    youtube_url: payload.youtube_url.trim() || null,
-    twitter_url: payload.twitter_url.trim() || null,
-    instagram_url: payload.instagram_url.trim() || null,
-    about_title_bn: payload.about_title_bn.trim() || null,
-    about_subtitle_bn: payload.about_subtitle_bn.trim() || null,
-    about_content_bn: payload.about_content_bn.trim() || null,
-    mission_bn: payload.mission_bn.trim() || null,
-    vision_bn: payload.vision_bn.trim() || null,
-    core_values: coreValues,
-    committee_intro_title_bn: payload.committee_intro_title_bn.trim() || null,
-    committee_intro_content_bn: payload.committee_intro_content_bn.trim() || null,
-    committee_units: committeeUnits,
-    updated_by: session.userId,
-  });
+  try {
+    await db
+      .collection("site_settings")
+      .doc("main")
+      .set(
+        {
+          organization_name_bn:
+            payload.organization_name_bn.trim() || "জাতীয় নাগরিক পার্টি (এনসিপি)",
+          organization_name_en:
+            payload.organization_name_en.trim() || "National Citizen Party (NCP)",
+          committee_name_bn:
+            payload.committee_name_bn.trim() || "বাকলিয়া থানা কমিটি",
+          committee_name_en:
+            payload.committee_name_en.trim() || "Bakalia Thana Committee",
+          location_bn:
+            payload.location_bn.trim() || "চট্টগ্রাম মহানগর, বাংলাদেশ",
+          location_en:
+            payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
+          email: payload.email.trim() || "ncpbak@gmail.com",
+          website: payload.website.trim() || "ncp-bakalia.com",
+          phone: payload.phone.trim() || null,
+          office_address_bn: payload.office_address_bn.trim() || null,
+          office_hours_bn: payload.office_hours_bn.trim() || null,
+          facebook_url: payload.facebook_url.trim() || null,
+          youtube_url: payload.youtube_url.trim() || null,
+          twitter_url: payload.twitter_url.trim() || null,
+          instagram_url: payload.instagram_url.trim() || null,
+          about_title_bn: payload.about_title_bn.trim() || null,
+          about_subtitle_bn: payload.about_subtitle_bn.trim() || null,
+          about_content_bn: payload.about_content_bn.trim() || null,
+          mission_bn: payload.mission_bn.trim() || null,
+          vision_bn: payload.vision_bn.trim() || null,
+          core_values: coreValues,
+          committee_intro_title_bn: payload.committee_intro_title_bn.trim() || null,
+          committee_intro_content_bn: payload.committee_intro_content_bn.trim() || null,
+          committee_units: committeeUnits,
+          updated_at: new Date().toISOString(),
+          updated_by: session.userId,
+        },
+        { merge: true }
+      );
 
-  if (error) return { success: false, message: error.message };
-
-  revalidatePublicSite();
-  revalidatePath("/admin/settings");
-  return { success: true, message: "ওয়েবসাইট সেটিংস সফলভাবে সংরক্ষিত হয়েছে।" };
+    revalidatePublicSite();
+    revalidatePath("/admin/settings");
+    return { success: true, message: "ওয়েবসাইট সেটিংস সফলভাবে সংরক্ষিত হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
- * 8. CONTACT MESSAGES & ADMIN USERS
+ * 8. CONTACT MESSAGES, ADMIN USERS & INITIAL DEFAULTS SETUP
  * ========================================================================== */
 export async function updateMessageStatusAction(
   id: string,
   status: ContactMessageStatus
 ): Promise<ActionResult> {
   await requireAdmin();
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("contact_messages")
-    .update({ status })
-    .eq("id", id);
-
-  if (error) return { success: false, message: error.message };
-  revalidatePath("/admin/messages");
-  revalidatePath("/admin");
-  return { success: true, message: "বার্তার স্ট্যাটাস হালনাগাদ হয়েছে।" };
+  try {
+    await db.collection("contact_messages").doc(id).update({ status });
+    revalidatePath("/admin/messages");
+    revalidatePath("/admin");
+    return { success: true, message: "বার্তার স্ট্যাটাস হালনাগাদ হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function deleteContactMessageAction(
@@ -720,18 +775,18 @@ export async function deleteContactMessageAction(
   if (!canManageSiteConfig(session.profile.role)) {
     return { success: false, message: "বার্তা মুছে ফেলার অনুমতি নেই।" };
   }
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("contact_messages")
-    .delete()
-    .eq("id", id);
-  if (error) return { success: false, message: error.message };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  revalidatePath("/admin/messages");
-  revalidatePath("/admin");
-  return { success: true, message: "বার্তাটি মুছে ফেলা হয়েছে।" };
+  try {
+    await db.collection("contact_messages").doc(id).delete();
+    revalidatePath("/admin/messages");
+    revalidatePath("/admin");
+    return { success: true, message: "বার্তাটি মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 export async function updateAdminUserAction(payload: {
@@ -744,18 +799,139 @@ export async function updateAdminUserAction(payload: {
     return { success: false, message: "শুধুমাত্র সুপার এডমিন ভূমিকা পরিবর্তন করতে পারেন।" };
   }
 
-  const supabase = await createServerSupabaseClient();
-  if (!supabase) return { success: false, message: "Supabase সংযুক্ত নয়।" };
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const { error } = await supabase
-    .from("admin_profiles")
-    .update({
+  try {
+    await db.collection("admin_profiles").doc(payload.id).update({
       role: payload.role,
       is_active: payload.is_active,
-    })
-    .eq("id", payload.id);
+      updated_at: new Date().toISOString(),
+    });
+    revalidatePath("/admin/settings");
+    return { success: true, message: "এডমিন ব্যবহারকারীর ভূমিকা আপডেট হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
 
-  if (error) return { success: false, message: error.message };
-  revalidatePath("/admin/settings");
-  return { success: true, message: "এডমিন ব্যবহারকারীর ভূমিকা আপডেট হয়েছে।" };
+export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canManageSiteConfig(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const now = new Date().toISOString();
+
+  try {
+    const siteRef = db.collection("site_settings").doc("main");
+    const siteSnap = await siteRef.get();
+    if (!siteSnap.exists) {
+      await siteRef.set({
+        organization_name_bn: "জাতীয় নাগরিক পার্টি (এনসিপি)",
+        organization_name_en: "National Citizen Party (NCP)",
+        committee_name_bn: "বাকলিয়া থানা কমিটি",
+        committee_name_en: "Bakalia Thana Committee",
+        location_bn: "চট্টগ্রাম মহানগর, বাংলাদেশ",
+        location_en: "Chattogram Metropolitan, Bangladesh",
+        email: "ncpbak@gmail.com",
+        website: "ncp-bakalia.com",
+        phone: null,
+        office_address_bn:
+          "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চাক্তাই-বাকলিয়া রোড, চট্টগ্রাম মহানগর",
+        office_hours_bn: "শনিবার – বৃহস্পতিবার, বিকাল ৪:০০ টা – রাত ৯:০০ টা",
+        facebook_url: null,
+        youtube_url: null,
+        twitter_url: null,
+        instagram_url: null,
+        about_title_bn: "জাতীয় নাগরিক পার্টি (এনসিপি) সম্পর্কে",
+        about_subtitle_bn:
+          "নাগরিক মর্যাদা, ন্যায়বিচার ও জবাবদিহিমূলক গণতন্ত্র প্রতিষ্ঠার প্রত্যয়",
+        about_content_bn:
+          "জাতীয় নাগরিক পার্টি (এনসিপি) বাংলাদেশের জনগণের আকাঙ্ক্ষা, সাম্য, মানবিক মর্যাদা ও সামাজিক ন্যায়বিচার প্রতিষ্ঠার লক্ষ্যে গঠিত একটি জনমুখী রাজনৈতিক সংগঠন। চট্টগ্রাম মহানগরের অন্যতম গুরুত্বপূর্ণ এলাকা বাকলিয়া থানার প্রতিটি ওয়ার্ড, মহল্লা ও নাগরিক সমাজের প্রতিনিধিত্ব নিয়ে এনসিপি বাকলিয়া থানা কমিটি তৃণমূল পর্যায়ে গণতান্ত্রিক চর্চা ও জনকল্যাণমূলক রাজনীতি এগিয়ে নিতে কাজ করে যাচ্ছে।",
+        mission_bn:
+          "বাকলিয়া থানার প্রতিটি নাগরিকের মৌলিক অধিকার, নিরাপদ বসবাস, জবাবদিহিমূলক স্থানীয় প্রশাসন এবং তরুণ প্রজন্মের সৃজনশীল নেতৃত্ব বিকাশে কার্যকর ভূমিকা রাখা।",
+        vision_bn:
+          "দুর্নীতিমুক্ত, বৈষম্যহীন, গণতান্ত্রিক ও সমৃদ্ধ বাংলাদেশ গঠনে বাকলিয়া থানাকে একটি আদর্শ নাগরিক ও সাংগঠনিক ইউনিট হিসেবে গড়ে তোলা।",
+        core_values: [
+          {
+            title: "সাম্য ও মানবিক মর্যাদা",
+            description:
+              "দল-মত-শ্রেণি নির্বিশেষে প্রতিটি নাগরিকের সমান সম্মান ও অধিকার নিশ্চিত করা।",
+          },
+          {
+            title: "জবাবদিহিমূলক নেতৃত্ব",
+            description:
+              "সাংগঠনিক সকল স্তরে স্বচ্ছতা, শৃঙ্খলা এবং জনগণের নিকট দায়বদ্ধতা বজায় রাখা।",
+          },
+          {
+            title: "সামাজিক ন্যায়বিচার",
+            description:
+              "বাকলিয়ার স্থানীয় জনস্বার্থ, শিক্ষা, স্বাস্থ্য ও নাগরিক সেবার উন্নয়নে সোচ্চার থাকা।",
+          },
+          {
+            title: "তারুণ্য ও জনসম্পৃক্ততা",
+            description:
+              "ছাত্র, যুব, শ্রমজীবী ও পেশাজীবীদের সমন্বয়ে সক্রিয় গণভিত্তি গড়ে তোলা।",
+          },
+        ],
+        committee_intro_title_bn: "বাকলিয়া থানা সাংগঠনিক কাঠামো ও পরিচিতি",
+        committee_intro_content_bn:
+          "চট্টগ্রাম মহানগরীর বাকলিয়া থানার আওতাধীন সকল ওয়ার্ড ও সাংগঠনিক ইউনিটের সমন্বয়ে বাকলিয়া থানা কমিটি পরিচালিত হয়।",
+        committee_units: [
+          {
+            name: "১৭নং পশ্চিম বাকলিয়া ওয়ার্ড ইউনিট",
+            focus: "নাগরিক অধিকার, জলাবদ্ধতা নিরসন ও জনসংযোগ কার্যক্রম",
+            status: "সক্রিয় ইউনিট",
+          },
+          {
+            name: "১৮নং পূর্ব বাকলিয়া ওয়ার্ড ইউনিট",
+            focus: "সাংগঠনিক বিস্তার, যুব নেতৃত্ব উন্নয়ন ও গণসচেতনতা",
+            status: "সক্রিয় ইউনিট",
+          },
+          {
+            name: "১৯নং দক্ষিণ বাকলিয়া ওয়ার্ড ইউনিট",
+            focus: "শ্রমজীবী ও ব্যবসায়ীদের ন্যায্য অধিকার এবং সামাজিক সহায়তা",
+            status: "সক্রিয় ইউনিট",
+          },
+        ],
+        updated_at: now,
+        updated_by: session.userId,
+      });
+    }
+
+    const heroRef = db.collection("hero_settings").doc("main");
+    const heroSnap = await heroRef.get();
+    if (!heroSnap.exists) {
+      await heroRef.set({
+        badge_text: "জাতীয় নাগরিক পার্টি (এনসিপি) • চট্টগ্রাম মহানগর",
+        title: "নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার",
+        subtitle: "বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর",
+        description:
+          "জনগণের ভোটাধিকার, স্বচ্ছ স্থানীয় নেতৃত্ব এবং বাকলিয়ার প্রতিটি ওয়ার্ডে নাগরিক অধিকার প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।",
+        background_image_url: "/images/ncp-hero-bg.jpg",
+        overlay_opacity: 0.78,
+        cta_about_label: "আমাদের সম্পর্কে",
+        cta_news_label: "সর্বশেষ সংবাদ",
+        cta_contact_label: "যোগাযোগ করুন",
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+        updated_by: session.userId,
+      });
+    }
+
+    revalidatePublicSite();
+    revalidatePath("/admin/settings");
+    revalidatePath("/admin/hero");
+    return {
+      success: true,
+      message: "প্রাথমিক সাংগঠনিক তথ্য ও হিরো ব্যানার Firestore-এ সংরক্ষিত হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }

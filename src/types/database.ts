@@ -42,7 +42,7 @@ export interface CommitteeUnitItem {
 }
 
 export interface SiteSettings {
-  id: number;
+  id: string;
   organization_name_bn: string;
   organization_name_en: string;
   committee_name_bn: string;

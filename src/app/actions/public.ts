@@ -1,7 +1,8 @@
 "use server";
 
-import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createPublicSupabaseClient } from "@/lib/supabase/public";
+import { FieldValue } from "firebase-admin/firestore";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 
 export interface ContactFormState {
   success: boolean;
@@ -12,7 +13,7 @@ export async function submitContactMessage(
   _prevState: ContactFormState,
   formData: FormData
 ): Promise<ContactFormState> {
-  if (!getSupabaseConfig().isConfigured) {
+  if (!getFirebaseAdminConfig().isConfigured) {
     return {
       success: false,
       message: "ডাটাবেস সংযোগ কনফিগার করা হয়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
@@ -41,31 +42,33 @@ export async function submitContactMessage(
     return { success: false, message: "সঠিক ইমেইল ঠিকানা প্রদান করুন।" };
   }
 
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) {
+  const db = getAdminFirestore();
+  if (!db) {
     return { success: false, message: "সার্ভার সংযোগে সমস্যা হয়েছে।" };
   }
 
-  const { error } = await supabase.from("contact_messages").insert({
-    name,
-    phone: phone || null,
-    email: email || null,
-    subject,
-    message,
-  });
+  try {
+    await db.collection("contact_messages").add({
+      name,
+      phone: phone || null,
+      email: email || null,
+      subject,
+      message,
+      status: "unread",
+      created_at: new Date().toISOString(),
+    });
 
-  if (error) {
+    return {
+      success: true,
+      message:
+        "আপনার বার্তা সফলভাবে এনসিপি বাকলিয়া থানা কমিটির নিকট পৌঁছেছে। আমরা শীঘ্রই যোগাযোগ করব।",
+    };
+  } catch {
     return {
       success: false,
       message: "বার্তা পাঠাতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
     };
   }
-
-  return {
-    success: true,
-    message:
-      "আপনার বার্তা সফলভাবে এনসিপি বাকলিয়া থানা কমিটির নিকট পৌঁছেছে। আমরা শীঘ্রই যোগাযোগ করব।",
-  };
 }
 
 export async function trackPageView(payload: {
@@ -73,22 +76,46 @@ export async function trackPageView(payload: {
   pageTitle?: string;
   newsId?: string;
 }): Promise<void> {
-  if (!getSupabaseConfig().isConfigured) return;
-  const supabase = createPublicSupabaseClient();
-  if (!supabase) return;
+  if (!getFirebaseAdminConfig().isConfigured) return;
+  const db = getAdminFirestore();
+  if (!db) return;
 
   const pagePath = payload.pagePath.slice(0, 200);
   if (!pagePath) return;
 
-  await supabase.from("analytics_events").insert({
-    page_path: pagePath,
-    page_title: payload.pageTitle?.slice(0, 160) ?? null,
-    news_id: payload.newsId ?? null,
-  });
+  const today = new Date().toISOString().slice(0, 10);
+  const pageKey = encodeURIComponent(pagePath).replace(/%/g, "_").slice(0, 180) || "root";
 
-  if (payload.newsId) {
-    await supabase.rpc("increment_news_views", {
-      article_id: payload.newsId,
-    });
+  try {
+    const writes: Promise<unknown>[] = [
+      db
+        .collection("analytics_meta")
+        .doc("totals")
+        .set({ total_views: FieldValue.increment(1) }, { merge: true }),
+      db
+        .collection("analytics_daily")
+        .doc(today)
+        .set({ date: today, views: FieldValue.increment(1) }, { merge: true }),
+      db
+        .collection("analytics_pages")
+        .doc(pageKey)
+        .set(
+          { page_path: pagePath, count: FieldValue.increment(1) },
+          { merge: true }
+        ),
+    ];
+
+    if (payload.newsId) {
+      writes.push(
+        db
+          .collection("news_articles")
+          .doc(payload.newsId)
+          .update({ views_count: FieldValue.increment(1) })
+      );
+    }
+
+    await Promise.all(writes);
+  } catch {
+    // Non-fatal analytics failure
   }
 }

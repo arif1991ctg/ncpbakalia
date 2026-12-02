@@ -1,47 +1,25 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import {
+  ADMIN_SESSION_COOKIE,
+  getFirebaseAdminConfig,
+  getFirebaseClientConfig,
+} from "@/lib/firebase/config";
 
-export async function proxy(request: NextRequest) {
-  const { url, anonKey, isConfigured } = getSupabaseConfig();
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+export function proxy(request: NextRequest) {
+  const isConfigured =
+    getFirebaseAdminConfig().isConfigured &&
+    getFirebaseClientConfig().isConfigured;
 
   if (!isConfigured) {
-    return response;
+    return NextResponse.next();
   }
 
-  const supabase = createServerClient(url, anonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        response = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const pathname = request.nextUrl.pathname;
+  const sessionCookie = request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
 
-  // Optimistic auth check for /admin routes (authoritative RBAC runs in server components & actions)
+  // Authoritative cryptographic verification & RBAC run in requireAdmin()
   if (pathname.startsWith("/admin") && !pathname.startsWith("/admin/login")) {
-    if (!user) {
+    if (!sessionCookie) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/admin/login";
       loginUrl.searchParams.set("next", pathname);
@@ -49,17 +27,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (pathname === "/admin/login" && user) {
-    const adminUrl = request.nextUrl.clone();
-    adminUrl.pathname = "/admin";
-    return NextResponse.redirect(adminUrl);
-  }
-
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+  matcher: ["/admin/:path*"],
 };
