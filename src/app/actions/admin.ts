@@ -384,6 +384,76 @@ export async function upsertMemberAction(payload: {
   }
 }
 
+export async function bulkImportMembersAction(
+  rows: Array<{
+    full_name: string;
+    designation: string;
+    designation_group?: string;
+    unit_name?: string;
+    phone?: string;
+    display_order?: number;
+  }>
+): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canManageMembers(session.profile.role)) {
+    return { success: false, message: "কমিটি সদস্য ব্যবস্থাপনার অনুমতি নেই।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const validRows = rows.filter(
+    (r) => r.full_name.trim().length > 0 && r.designation.trim().length > 0
+  );
+  if (validRows.length === 0) {
+    return {
+      success: false,
+      message: "কমপক্ষে একজন বৈধ সদস্যের নাম ও পদবি দিন।",
+    };
+  }
+
+  try {
+    const existingCountSnap = await db.collection("committee_members").count().get();
+    const startOrder = existingCountSnap.data().count + 1;
+    const now = new Date().toISOString();
+    const batch = db.batch();
+
+    validRows.forEach((row, idx) => {
+      const ref = db.collection("committee_members").doc();
+      batch.set(ref, {
+        full_name: row.full_name.trim(),
+        designation: row.designation.trim(),
+        designation_group:
+          row.designation_group?.trim() || "সাংগঠনিক ও সম্পাদকীয় মণ্ডলী",
+        unit_name: row.unit_name?.trim() || null,
+        photo_url: null,
+        bio: null,
+        phone: row.phone?.trim() || null,
+        email: null,
+        facebook_url: null,
+        display_order: row.display_order ?? startOrder + idx,
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+    });
+
+    await batch.commit();
+    revalidatePath("/");
+    revalidatePath("/committee");
+    revalidatePath("/leaders");
+    revalidatePath("/admin/members");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: `${validRows.length} জন সদস্য সফলভাবে ইমপোর্ট করা হয়েছে।`,
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
 export async function reorderMemberOrderAction(
   orderedIds: string[]
 ): Promise<ActionResult> {

@@ -66,7 +66,7 @@ export function NcpLogo({ variant = "dark", compact = false }: NcpLogoProps) {
         <div className="flex flex-wrap items-center gap-x-2 text-xs sm:text-[13px] font-semibold">
           <span className={subColor}>বাকলিয়া থানা কমিটি</span>
           {!compact && (
-            <span className={`hidden sm:inline font-medium ${metaColor}`}>
+            <span className={`hidden 2xl:inline font-medium ${metaColor}`}>
               • চট্টগ্রাম মহানগর
             </span>
           )}

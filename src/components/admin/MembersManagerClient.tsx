@@ -10,9 +10,11 @@ import {
   Users,
   X,
   Loader2,
+  Upload,
 } from "lucide-react";
 import type { CommitteeMember } from "@/types/database";
 import {
+  bulkImportMembersAction,
   deleteMemberAction,
   reorderMemberOrderAction,
   upsertMemberAction,
@@ -57,6 +59,8 @@ export function MembersManagerClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState("");
   const [form, setForm] = useState<MemberFormState>(() =>
     EMPTY_MEMBER(members.length + 1)
   );
@@ -132,14 +136,29 @@ export function MembersManagerClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
-        >
-          <Plus className="h-4 w-4" />
-          <span>নতুন সদস্য যোগ করুন</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setBulkText("");
+              setFeedback(null);
+              setBulkOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#006A4E] bg-white px-4 py-2.5 text-sm font-bold text-[#006A4E] transition hover:bg-[#006A4E]/10"
+          >
+            <Upload className="h-4 w-4" />
+            <span>একাধিক সদস্য ইমপোর্ট</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+          >
+            <Plus className="h-4 w-4" />
+            <span>নতুন সদস্য যোগ করুন</span>
+          </button>
+        </div>
       </div>
 
       {feedback && (
@@ -457,6 +476,91 @@ export function MembersManagerClient({
                 >
                   {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                   <span>সংরক্ষণ করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {bulkOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-7">
+            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-bold text-[#0D1B16]">
+                একাধিক সদস্য ইমপোর্ট করুন
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBulkOpen(false)}
+                className="rounded-lg bg-slate-100 p-1.5"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const parsed = bulkText
+                  .split(/\r?\n/)
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .map((line) => {
+                    const parts = line.split("|").map((p) => p.trim());
+                    return {
+                      full_name: parts[0] ?? "",
+                      designation: parts[1] ?? "",
+                      phone: parts[2] ?? "",
+                      unit_name: parts[3] ?? "",
+                      display_order: parts[4] ? Number(parts[4]) || undefined : undefined,
+                    };
+                  });
+
+                startTransition(async () => {
+                  const res = await bulkImportMembersAction(parsed);
+                  setFeedback({ ok: res.success, msg: res.message });
+                  if (res.success) setBulkOpen(false);
+                });
+              }}
+              className="space-y-4"
+            >
+              <p className="text-xs leading-relaxed text-slate-600">
+                প্রতি লাইনে একজন সদস্যের তথ্য লিখুন (ফরম্যাট:{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono">
+                  নাম | পদবি | মোবাইল (ঐচ্ছিক) | ওয়ার্ড (ঐচ্ছিক) | ক্রম (ঐচ্ছিক)
+                </code>
+                ):
+              </p>
+
+              <textarea
+                rows={8}
+                required
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder={"কারিমুল কাওসার | সাংগঠনিক সম্পাদক | | | 21\nআব্দুর রহিম | সদস্য | 018XXXXXXXX | ১৮ নং ওয়ার্ড | 22"}
+                className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
+              />
+
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setBulkOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2 text-sm font-bold text-white"
+                >
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>ইমপোর্ট করুন</span>
                 </button>
               </div>
             </form>
