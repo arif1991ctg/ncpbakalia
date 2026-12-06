@@ -11,8 +11,9 @@ import {
   Newspaper,
   FileText,
   Compass,
-  Phone,
+  PhoneCall,
 } from "lucide-react";
+import { formatTelHref, sortTopPairFirst } from "@/lib/utils/members";
 import {
   getCommitteeMembers,
   getGalleryImages,
@@ -344,7 +345,8 @@ export async function HomeAboutVisionSection() {
 }
 
 export async function HomeLeadersSection() {
-  const res = await getCommitteeMembers({ limit: 4 });
+  const res = await getCommitteeMembers();
+  const topLeaders = sortTopPairFirst(res.data).slice(0, 4);
 
   return (
     <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
@@ -359,7 +361,7 @@ export async function HomeLeadersSection() {
       <div className="mt-8">
         {res.error ? (
           <ErrorStateCard message={res.error} />
-        ) : res.data.length === 0 ? (
+        ) : topLeaders.length === 0 ? (
           <EmptyStateCard
             icon={<Users className="h-6 w-6" />}
             title="কমিটি সদস্যদের তালিকা এখনো যুক্ত হয়নি"
@@ -369,10 +371,10 @@ export async function HomeLeadersSection() {
           />
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {res.data.map((member) => (
+            {topLeaders.map((member) => (
               <div
                 key={member.id}
-                className="group overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs transition hover:-translate-y-1 hover:border-[#006A4E]/40 hover:shadow-lg"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs transition hover:-translate-y-1 hover:border-[#006A4E]/40 hover:shadow-lg"
               >
                 <div className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#F4F8F6]">
                   {member.photo_url ? (
@@ -394,7 +396,7 @@ export async function HomeLeadersSection() {
                     </span>
                   </div>
                 </div>
-                <div className="p-4">
+                <div className="flex flex-1 flex-col p-4">
                   <h3 className="text-base font-bold text-[#0D1B16]">
                     {member.full_name}
                   </h3>
@@ -404,10 +406,20 @@ export async function HomeLeadersSection() {
                     </p>
                   )}
                   {member.phone && (
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-600">
-                      <Phone className="h-3.5 w-3.5 text-[#006A4E]" />
-                      <span>{member.phone}</span>
-                    </p>
+                    <div className="mt-auto pt-3">
+                      <div className="flex flex-col gap-2 rounded-xl border border-[#006A4E]/15 bg-[#F4F8F6] p-2.5">
+                        <span className="text-base font-extrabold tracking-wide text-[#004D38] tabular-nums">
+                          {member.phone}
+                        </span>
+                        <a
+                          href={formatTelHref(member.phone)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
+                        >
+                          <PhoneCall className="h-3.5 w-3.5" />
+                          <span>কল করুন</span>
+                        </a>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>

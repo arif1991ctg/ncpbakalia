@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import {
   Search,
   Users,
-  Phone,
+  PhoneCall,
   Mail,
   MapPin,
   X,
@@ -14,6 +14,19 @@ import type { CommitteeMember } from "@/types/database";
 import { EmptyStateCard } from "@/components/ui/StateBlocks";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import {
+  TOP_LEADERS_GROUP_LABEL,
+  formatTelHref,
+  isTopLeaderDesignation,
+  sortTopPairFirst,
+} from "@/lib/utils/members";
+
+function getDisplayGroupKey(designation: string): string {
+  if (isTopLeaderDesignation(designation)) {
+    return TOP_LEADERS_GROUP_LABEL;
+  }
+  return designation || "কমিটি সদস্য";
+}
 
 export function MembersDirectoryClient({
   members,
@@ -23,40 +36,46 @@ export function MembersDirectoryClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDesignation, setSelectedDesignation] = useState<string>("all");
 
-  // Unique designations preserving display_order appearance
+  // Put আহ্বায়ক and সদস্য সচিব together first; keep all other members unchanged
+  const orderedMembers = useMemo(() => sortTopPairFirst(members), [members]);
+
+  // Unique designation pills preserving order (আহ্বায়ক ও সদস্য সচিব combined, rest unchanged)
   const designations = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];
-    for (const m of members) {
-      if (m.designation && !seen.has(m.designation)) {
-        seen.add(m.designation);
-        list.push(m.designation);
+    for (const m of orderedMembers) {
+      const key = getDisplayGroupKey(m.designation);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        list.push(key);
       }
     }
     return list;
-  }, [members]);
+  }, [orderedMembers]);
 
   const filteredMembers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return members.filter((m) => {
+    return orderedMembers.filter((m) => {
+      const key = getDisplayGroupKey(m.designation);
       const desMatch =
-        selectedDesignation === "all" || m.designation === selectedDesignation;
+        selectedDesignation === "all" || key === selectedDesignation;
       if (!desMatch) return false;
       if (!q) return true;
       return (
         m.full_name.toLowerCase().includes(q) ||
         m.designation.toLowerCase().includes(q) ||
         (m.designation_group ?? "").toLowerCase().includes(q) ||
-        (m.unit_name ?? "").toLowerCase().includes(q)
+        (m.unit_name ?? "").toLowerCase().includes(q) ||
+        (m.phone ?? "").toLowerCase().includes(q)
       );
     });
-  }, [members, searchQuery, selectedDesignation]);
+  }, [orderedMembers, searchQuery, selectedDesignation]);
 
-  // Group filtered members by designation (in committee hierarchy order)
+  // Group filtered members by designation (আহ্বায়ক ও সদস্য সচিব together at top; rest unchanged)
   const groupedByDesignation = useMemo(() => {
     const map = new Map<string, CommitteeMember[]>();
     for (const m of filteredMembers) {
-      const key = m.designation || "কমিটি সদস্য";
+      const key = getDisplayGroupKey(m.designation);
       const current = map.get(key) ?? [];
       current.push(m);
       map.set(key, current);
@@ -75,7 +94,7 @@ export function MembersDirectoryClient({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="নাম, পদবি বা ওয়ার্ড দিয়ে খুঁজুন..."
+              placeholder="নাম, পদবি, মোবাইল বা ওয়ার্ড দিয়ে খুঁজুন..."
               aria-label="কমিটি সদস্য খুঁজুন"
               className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2.5 pl-10 pr-9 text-sm text-[#111C18] placeholder:text-slate-400 focus:border-[#006A4E] focus:outline-hidden focus:ring-2 focus:ring-[#006A4E]/15"
             />
@@ -203,31 +222,38 @@ export function MembersDirectoryClient({
                       )}
 
                       {(member.phone || member.email || member.facebook_url) && (
-                        <div className="mt-auto space-y-1.5 border-t border-slate-100 pt-3.5 text-xs text-slate-600">
+                        <div className="mt-auto space-y-2.5 border-t border-slate-100 pt-3.5">
                           {member.phone && (
-                            <a
-                              href={`tel:${member.phone}`}
-                              className="flex items-center gap-2 transition hover:text-[#006A4E]"
-                            >
-                              <Phone className="h-3.5 w-3.5 text-[#006A4E]" />
-                              <span>{member.phone}</span>
-                            </a>
+                            <div className="flex flex-col gap-2 rounded-xl border border-[#006A4E]/15 bg-[#F4F8F6] p-3">
+                              <div className="text-base font-extrabold tracking-wide text-[#004D38] tabular-nums sm:text-lg">
+                                {member.phone}
+                              </div>
+                              <a
+                                href={formatTelHref(member.phone)}
+                                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:text-sm"
+                              >
+                                <PhoneCall className="h-4 w-4" />
+                                <span>কল করুন</span>
+                              </a>
+                            </div>
                           )}
+
                           {member.email && (
                             <a
                               href={`mailto:${member.email}`}
-                              className="flex items-center gap-2 truncate transition hover:text-[#006A4E]"
+                              className="flex items-center gap-2 truncate text-xs text-slate-600 transition hover:text-[#006A4E]"
                             >
                               <Mail className="h-3.5 w-3.5 shrink-0 text-[#006A4E]" />
                               <span className="truncate">{member.email}</span>
                             </a>
                           )}
+
                           {member.facebook_url && (
                             <a
                               href={member.facebook_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 font-semibold text-[#006A4E] hover:underline"
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#006A4E] hover:underline"
                             >
                               <span>ফেসবুক প্রোফাইল</span>
                               <ExternalLink className="h-3 w-3" />

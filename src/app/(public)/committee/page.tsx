@@ -7,6 +7,7 @@ import {
   getSiteSettings,
 } from "@/lib/data/public-queries";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { sortTopPairFirst } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import {
   EmptyStateCard,
@@ -187,7 +188,9 @@ async function CommitteeContent() {
 
           {/* Top 4 Key Leaders Preview */}
           <div className="grid gap-5 pt-2 sm:grid-cols-2 lg:grid-cols-4">
-            {members.slice(0, 4).map((m) => (
+            {sortTopPairFirst(members)
+              .slice(0, 4)
+              .map((m) => (
               <div
                 key={m.id}
                 className="flex items-center gap-3.5 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs"
