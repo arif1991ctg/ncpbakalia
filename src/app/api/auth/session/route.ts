@@ -77,10 +77,14 @@ export async function POST(request: Request) {
       expiresIn: FIVE_DAYS_MS,
     });
 
+    const isHttps =
+      request.headers.get("x-forwarded-proto") === "https" ||
+      request.url.startsWith("https://");
+
     const cookieStore = await cookies();
     cookieStore.set(ADMIN_SESSION_COOKIE, sessionCookie, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isHttps,
       sameSite: "lax",
       path: "/",
       maxAge: Math.floor(FIVE_DAYS_MS / 1000),
