@@ -28,12 +28,12 @@ const NAV_ITEMS = [
 
 function StaticDesktopNav() {
   return (
-    <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-1 xl:flex">
+    <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-0.5 xl:flex 2xl:gap-1">
       {NAV_ITEMS.map((item) => (
         <Link
           key={item.href}
           href={item.href}
-          className="rounded-lg px-3 py-2 text-[14px] font-semibold text-[#162721] transition hover:bg-[#006A4E]/8 hover:text-[#006A4E]"
+          className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#162721] transition hover:bg-[#006A4E]/8 hover:text-[#006A4E] 2xl:px-3 2xl:text-[14px]"
         >
           {item.label}
         </Link>
@@ -65,7 +65,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
       {/* Desktop Navigation */}
       <nav
         aria-label="প্রধান নেভিগেশন"
-        className="hidden items-center gap-1 xl:flex"
+        className="hidden items-center gap-0.5 xl:flex 2xl:gap-1"
       >
         {NAV_ITEMS.map((item) => {
           const active = isActive(item.href);
@@ -73,7 +73,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`relative rounded-lg px-3 py-2 text-[14px] font-semibold transition ${
+              className={`relative whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition 2xl:px-3 2xl:text-[14px] ${
                 active
                   ? "bg-[#006A4E] text-white shadow-xs"
                   : "text-[#162721] hover:bg-[#006A4E]/8 hover:text-[#006A4E]"
