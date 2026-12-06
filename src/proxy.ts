@@ -2,13 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
   getFirebaseAdminConfig,
-  getFirebaseClientConfig,
 } from "@/lib/firebase/config";
 
 export function proxy(request: NextRequest) {
-  const isConfigured =
-    getFirebaseAdminConfig().isConfigured &&
-    getFirebaseClientConfig().isConfigured;
+  const isConfigured = getFirebaseAdminConfig().isConfigured;
 
   if (!isConfigured) {
     return NextResponse.next();

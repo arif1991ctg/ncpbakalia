@@ -21,6 +21,7 @@ export type ContactMessageStatus = "unread" | "read" | "replied";
 
 export interface AdminProfile {
   id: string;
+  username?: string | null;
   full_name: string;
   email: string;
   role: AdminRole;

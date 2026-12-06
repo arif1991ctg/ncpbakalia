@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Lock,
-  Mail,
+  User,
   Loader2,
   AlertCircle,
   ArrowLeft,
   ShieldCheck,
 } from "lucide-react";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { getFirebaseBrowserAuth } from "@/lib/firebase/client";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { SetupRequiredBanner } from "@/components/ui/StateBlocks";
 
@@ -24,7 +22,7 @@ export function AdminLoginClient({
   reason?: string;
 }) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(() => {
@@ -41,40 +39,32 @@ export function AdminLoginClient({
     e.preventDefault();
     setError(null);
 
-    const auth = getFirebaseBrowserAuth();
-    if (!auth) {
-      setError("Firebase Authentication কনফিগার করা হয়নি।");
+    if (!isConfigured) {
+      setError("Firebase Firestore কনফিগার করা হয়নি।");
       return;
     }
 
     setLoading(true);
     try {
-      const credential = await signInWithEmailAndPassword(
-        auth,
-        email.trim(),
-        password
-      );
-      const idToken = await credential.user.getIdToken(true);
-
-      const sessionRes = await fetch("/api/auth/session", {
+      const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({
+          identifier: identifier.trim(),
+          password,
+        }),
       });
 
-      const data = (await sessionRes.json()) as { ok?: boolean; error?: string };
-      if (!sessionRes.ok || !data.ok) {
-        setError(
-          data.error ||
-            "এডমিন সেশন যাচাই করা যায়নি। অনুগ্রহ করে admin_profiles পরীক্ষা করুন।"
-        );
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setError(data.error || "ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।");
         return;
       }
 
       router.push("/admin");
       router.refresh();
     } catch {
-      setError("ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার চেষ্টা করুন।");
+      setError("লগইন করতে নেটওয়ার্ক সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
     } finally {
       setLoading(false);
     }
@@ -98,7 +88,7 @@ export function AdminLoginClient({
               এডমিন ড্যাশবোর্ড লগইন
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              অনুমোদিত এডমিন বা সম্পাদকের ইমেইল ও পাসওয়ার্ড দিয়ে প্রবেশ করুন
+              অনুমোদিত এডমিনের ইউজারনেম (Case-Sensitive) ও পাসওয়ার্ড দিয়ে প্রবেশ করুন
             </p>
           </div>
 
@@ -112,20 +102,24 @@ export function AdminLoginClient({
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
-                htmlFor="admin-email"
+                htmlFor="admin-username"
                 className="mb-1.5 block text-sm font-semibold text-[#0D1B16]"
               >
-                ইমেইল ঠিকানা
+                ইউজারনেম (অথবা ইমেইল)
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
-                  id="admin-email"
-                  type="email"
+                  id="admin-username"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ncpbak@gmail.com"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="ইউজারনেম লিখুন"
                   className="w-full rounded-xl border border-[#DBE7E1] bg-[#F4F8F6]/60 py-2.5 pl-10 pr-4 text-sm focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
                 />
               </div>
@@ -144,6 +138,7 @@ export function AdminLoginClient({
                   id="admin-password"
                   type="password"
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"

@@ -4,8 +4,8 @@ import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
 import {
   ADMIN_SESSION_COOKIE,
   getFirebaseAdminConfig,
-  getFirebaseClientConfig,
 } from "@/lib/firebase/config";
+import { verifySignedSessionToken } from "@/lib/auth/session";
 import type { AdminProfile, AdminRole } from "@/types/database";
 
 export interface AdminSession {
@@ -19,17 +19,12 @@ export async function getAdminSession(): Promise<{
   isConfigured: boolean;
   reason: "ok" | "unconfigured" | "unauthenticated" | "not_admin" | "inactive";
 }> {
-  const isConfigured =
-    getFirebaseAdminConfig().isConfigured &&
-    getFirebaseClientConfig().isConfigured;
-
-  if (!isConfigured) {
+  if (!getFirebaseAdminConfig().isConfigured) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
   }
 
-  const adminAuth = getAdminAuth();
   const db = getAdminFirestore();
-  if (!adminAuth || !db) {
+  if (!db) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
   }
 
@@ -40,17 +35,45 @@ export async function getAdminSession(): Promise<{
   }
 
   try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
-    const snap = await db.collection("admin_profiles").doc(decoded.uid).get();
+    let uid: string | null = null;
+    let tokenEmail: string | undefined;
 
+    if (sessionCookie.startsWith("v1.")) {
+      const verified = verifySignedSessionToken(sessionCookie);
+      if (verified) {
+        uid = verified.uid;
+      }
+    } else {
+      const adminAuth = getAdminAuth();
+      if (adminAuth) {
+        const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
+        uid = decoded.uid;
+        tokenEmail = decoded.email;
+      }
+    }
+
+    if (!uid) {
+      return { session: null, isConfigured: true, reason: "unauthenticated" };
+    }
+
+    const snap = await db.collection("admin_profiles").doc(uid).get();
     if (!snap.exists) {
       return { session: null, isConfigured: true, reason: "not_admin" };
     }
 
-    const data = snap.data() as Omit<AdminProfile, "id">;
+    const raw = snap.data() as Omit<AdminProfile, "id"> & {
+      password_hash?: string;
+    };
     const profile: AdminProfile = {
       id: snap.id,
-      ...data,
+      username: raw.username ?? null,
+      full_name: raw.full_name,
+      email: raw.email,
+      role: raw.role,
+      designation: raw.designation ?? null,
+      is_active: raw.is_active,
+      created_at: raw.created_at,
+      updated_at: raw.updated_at,
     };
 
     if (!profile.is_active) {
@@ -59,8 +82,8 @@ export async function getAdminSession(): Promise<{
 
     return {
       session: {
-        userId: decoded.uid,
-        email: decoded.email ?? profile.email,
+        userId: snap.id,
+        email: tokenEmail ?? profile.email,
         profile,
       },
       isConfigured: true,

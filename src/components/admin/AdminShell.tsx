@@ -227,7 +227,7 @@ export function AdminShell({
 
           <div className="flex items-center gap-3">
             <span className="hidden rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E] sm:inline-block">
-              {profile.email}
+              {profile.username || profile.email}
             </span>
           </div>
         </header>
