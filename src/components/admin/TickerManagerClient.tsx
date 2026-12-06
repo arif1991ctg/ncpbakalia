@@ -1,18 +1,30 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Plus, Pencil, Trash2, Loader2, X, Megaphone } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Loader2,
+  X,
+  Megaphone,
+  CheckCircle2,
+  Clock,
+} from "lucide-react";
 import type { TickerMessage } from "@/types/database";
 import {
   deleteTickerAction,
+  reviewPendingContentAction,
   toggleTickerAction,
   upsertTickerAction,
 } from "@/app/actions/admin";
 
 export function TickerManagerClient({
   messages,
+  canPublishDirectly = true,
 }: {
   messages: TickerMessage[];
+  canPublishDirectly?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,11 +126,30 @@ export function TickerManagerClient({
                       className={`rounded-full px-2.5 py-0.5 font-bold ${
                         item.is_active
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-200 text-slate-600"
+                          : item.approval_status === "pending"
+                            ? "bg-amber-100 text-amber-900"
+                            : item.approval_status === "rejected"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {item.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
+                      {item.is_active
+                        ? "সক্রিয়"
+                        : item.approval_status === "pending"
+                          ? "অনুমোদনের অপেক্ষায়"
+                          : item.approval_status === "rejected"
+                            ? "প্রত্যাখ্যাত"
+                            : "নিষ্ক্রিয়"}
                     </span>
+                    {item.submitted_by_name && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                        <Clock className="h-3 w-3 text-slate-500" />
+                        প্রেরক: {item.submitted_by_name}
+                        {item.submitted_by_designation
+                          ? ` (${item.submitted_by_designation})`
+                          : ""}
+                      </span>
+                    )}
                     <span className="text-slate-400">
                       ক্রম: {item.display_order}
                     </span>
@@ -128,23 +159,45 @@ export function TickerManagerClient({
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() =>
-                      startTransition(async () => {
-                        const res = await toggleTickerAction(
-                          item.id,
-                          !item.is_active
-                        );
-                        setFeedback({ ok: res.success, msg: res.message });
-                      })
-                    }
-                    className="rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-[#004D38]"
-                  >
-                    {item.is_active ? "বন্ধ করুন" : "চালু করুন"}
-                  </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {canPublishDirectly && item.approval_status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await reviewPendingContentAction(
+                            "ticker_messages",
+                            item.id,
+                            "approve"
+                          );
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>অনুমোদন ও প্রকাশ</span>
+                    </button>
+                  )}
+                  {canPublishDirectly && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await toggleTickerAction(
+                            item.id,
+                            !item.is_active
+                          );
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-[#004D38]"
+                    >
+                      {item.is_active ? "বন্ধ করুন" : "চালু করুন"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => openEdit(item)}
@@ -262,17 +315,23 @@ export function TickerManagerClient({
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={form.is_active}
-                  onChange={(e) =>
-                    setForm({ ...form, is_active: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#006A4E]"
-                />
-                <span>সক্রিয় রাখুন</span>
-              </label>
+              {canPublishDirectly ? (
+                <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(e) =>
+                      setForm({ ...form, is_active: e.target.checked })
+                    }
+                    className="h-4 w-4 accent-[#006A4E]"
+                  />
+                  <span>সক্রিয় রাখুন</span>
+                </label>
+              ) : (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                  সংরক্ষণ করলে বার্তাটি এডমিনের অনুমোদনের পর ওয়েবসাইটে চালু হবে।
+                </div>
+              )}
 
               <div className="flex justify-end gap-3 pt-2">
                 <button

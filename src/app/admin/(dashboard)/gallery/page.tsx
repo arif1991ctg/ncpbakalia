@@ -1,12 +1,22 @@
 import React, { Suspense } from "react";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { canApproveContent, requireAdmin } from "@/lib/data/admin-auth";
 import { getAdminGalleryList } from "@/lib/data/admin-queries";
 import { GalleryManagerClient } from "@/components/admin/GalleryManagerClient";
 
 async function GalleryAdminContent() {
-  await requireAdmin();
+  const session = await requireAdmin([
+    "super_admin",
+    "admin",
+    "press_secretary",
+    "editor",
+  ]);
   const images = await getAdminGalleryList();
-  return <GalleryManagerClient images={images} />;
+  return (
+    <GalleryManagerClient
+      images={images}
+      canPublishDirectly={canApproveContent(session.profile.role)}
+    />
+  );
 }
 
 export default function AdminGalleryPage() {

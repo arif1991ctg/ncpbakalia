@@ -5,11 +5,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { ADMIN_SESSION_COOKIE } from "@/lib/firebase/config";
+import { hashPassword } from "@/lib/auth/session";
 import {
+  canAccessGallery,
+  canAccessMessages,
+  canAccessNews,
+  canAccessNoticesPrograms,
+  canAccessTicker,
+  canApproveContent,
   canManageMembers,
   canManageSiteConfig,
   canManageUsers,
+  getRoleLabelBn,
   requireAdmin,
+  type AdminSession,
 } from "@/lib/data/admin-auth";
 import { createSlug } from "@/lib/utils/bengali";
 import type {
@@ -18,6 +27,7 @@ import type {
   NewsCategory,
   NoticePriority,
   ProgramStatus,
+  ReviewableCollection,
 } from "@/types/database";
 
 export interface ActionResult {
@@ -45,6 +55,117 @@ function revalidatePublicSite() {
 
 function errMsg(err: unknown, fallback = "ত্রুটি"): string {
   return err instanceof Error ? err.message : fallback;
+}
+
+function buildPublishAndApprovalMeta(
+  session: AdminSession,
+  requestedPublish: boolean,
+  now: string
+) {
+  const canPublish = canApproveContent(session.profile.role);
+  const submitterDesignation =
+    session.profile.designation || getRoleLabelBn(session.profile.role);
+
+  if (canPublish) {
+    return {
+      isPublished: requestedPublish,
+      fields: {
+        approval_status: "approved" as const,
+        submitted_by_id: session.userId,
+        submitted_by_name: session.profile.full_name,
+        submitted_by_designation: submitterDesignation,
+        reviewed_by_name: session.profile.full_name,
+        reviewed_at: now,
+      },
+      pendingNotice: "",
+    };
+  }
+
+  return {
+    isPublished: false,
+    fields: {
+      approval_status: "pending" as const,
+      submitted_by_id: session.userId,
+      submitted_by_name: session.profile.full_name,
+      submitted_by_designation: submitterDesignation,
+      reviewed_by_name: null,
+      reviewed_at: null,
+    },
+    pendingNotice:
+      "তথ্যটি সংরক্ষিত হয়েছে এবং এডমিনের চূড়ান্ত অনুমোদনের (Confirm) জন্য পাঠানো হয়েছে।",
+  };
+}
+
+/* ============================================================================
+ * 0. PENDING CONTENT APPROVALS (Admin / Super Admin only)
+ * ========================================================================== */
+const ALLOWED_REVIEW_COLLECTIONS = new Set<ReviewableCollection>([
+  "news_articles",
+  "notices",
+  "programs",
+  "ticker_messages",
+  "gallery_images",
+]);
+
+export async function reviewPendingContentAction(
+  collection: ReviewableCollection,
+  id: string,
+  decision: "approve" | "reject"
+): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canApproveContent(session.profile.role)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র এডমিন বা সুপার এডমিন অনুমোদন করতে পারবেন।",
+    };
+  }
+  if (!ALLOWED_REVIEW_COLLECTIONS.has(collection)) {
+    return { success: false, message: "অবৈধ কন্টেন্ট ধরন।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const now = new Date().toISOString();
+  const isApproved = decision === "approve";
+
+  const updatePayload: Record<string, unknown> = {
+    approval_status: isApproved ? "approved" : "rejected",
+    reviewed_by_name: session.profile.full_name,
+    reviewed_at: now,
+    updated_at: now,
+  };
+
+  if (collection === "ticker_messages") {
+    updatePayload.is_active = isApproved;
+  } else {
+    updatePayload.is_published = isApproved;
+    if (
+      isApproved &&
+      (collection === "news_articles" || collection === "notices")
+    ) {
+      updatePayload.published_at = now;
+    }
+  }
+
+  try {
+    await db.collection(collection).doc(id).update(updatePayload);
+    revalidatePublicSite();
+    revalidatePath("/admin");
+    revalidatePath("/admin/news");
+    revalidatePath("/admin/notices");
+    revalidatePath("/admin/ticker");
+    revalidatePath("/admin/gallery");
+
+    return {
+      success: true,
+      message: isApproved
+        ? "বিষয়টি অনুমোদন করে ওয়েবসাইটে প্রকাশ করা হয়েছে।"
+        : "বিষয়টি প্রত্যাখ্যান (অপ্রকাশিত) করা হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
 }
 
 /* ============================================================================
@@ -82,7 +203,10 @@ export async function saveHeroBannerAction(payload: {
     subtitle: payload.subtitle.trim() || null,
     description: payload.description.trim() || null,
     background_image_url: payload.background_image_url.trim() || null,
-    overlay_opacity: Math.min(0.95, Math.max(0.2, Number(payload.overlay_opacity) || 0.78)),
+    overlay_opacity: Math.min(
+      0.95,
+      Math.max(0.2, Number(payload.overlay_opacity) || 0.78)
+    ),
     cta_about_label: payload.cta_about_label.trim() || "আমাদের সম্পর্কে",
     cta_news_label: payload.cta_news_label.trim() || "সর্বশেষ সংবাদ",
     cta_contact_label: payload.cta_contact_label.trim() || "যোগাযোগ করুন",
@@ -119,7 +243,11 @@ export async function upsertTickerAction(payload: {
   is_active: boolean;
   display_order: number;
 }): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessTicker(session.profile.role)) {
+    return { success: false, message: "এই অংশে আপনার অনুমতি নেই।" };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -129,13 +257,16 @@ export async function upsertTickerAction(payload: {
   }
 
   const now = new Date().toISOString();
+  const approval = buildPublishAndApprovalMeta(session, payload.is_active, now);
+
   const record = {
     text,
     tag: payload.tag.trim() || "ঘোষণা",
     link_url: payload.link_url.trim() || null,
-    is_active: payload.is_active,
+    is_active: approval.isPublished,
     display_order: Number(payload.display_order) || 0,
     updated_at: now,
+    ...approval.fields,
   };
 
   try {
@@ -149,7 +280,11 @@ export async function upsertTickerAction(payload: {
     }
     revalidatePublicSite();
     revalidatePath("/admin/ticker");
-    return { success: true, message: "টিকার ঘোষণা সংরক্ষিত হয়েছে।" };
+    revalidatePath("/admin");
+    return {
+      success: true,
+      message: approval.pendingNotice || "টিকার ঘোষণা সংরক্ষিত হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }
@@ -159,17 +294,28 @@ export async function toggleTickerAction(
   id: string,
   is_active: boolean
 ): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canApproveContent(session.profile.role)) {
+    return {
+      success: false,
+      message: "প্রকাশ বা বন্ধ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
+    };
+  }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
+  const now = new Date().toISOString();
   try {
     await db.collection("ticker_messages").doc(id).update({
       is_active,
-      updated_at: new Date().toISOString(),
+      approval_status: is_active ? "approved" : "approved",
+      reviewed_by_name: session.profile.full_name,
+      reviewed_at: now,
+      updated_at: now,
     });
     revalidatePublicSite();
     revalidatePath("/admin/ticker");
+    revalidatePath("/admin");
     return { success: true, message: "টিকার স্ট্যাটাস আপডেট হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -177,14 +323,29 @@ export async function toggleTickerAction(
 }
 
 export async function deleteTickerAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessTicker(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("ticker_messages").doc(id).delete();
+    const docRef = db.collection("ticker_messages").doc(id);
+    if (!canApproveContent(session.profile.role)) {
+      const snap = await docRef.get();
+      const data = snap.data();
+      if (data?.is_active || data?.submitted_by_id !== session.userId) {
+        return {
+          success: false,
+          message: "প্রকাশিত ঘোষণা শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
+        };
+      }
+    }
+    await docRef.delete();
     revalidatePublicSite();
     revalidatePath("/admin/ticker");
+    revalidatePath("/admin");
     return { success: true, message: "টিকার বার্তা মুছে ফেলা হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -192,7 +353,7 @@ export async function deleteTickerAction(id: string): Promise<ActionResult> {
 }
 
 /* ============================================================================
- * 3. NEWS & UPDATES
+ * 3. NEWS & UPDATES (Press Secretary / Admin / Super Admin)
  * ========================================================================== */
 export async function upsertNewsAction(payload: {
   id?: string;
@@ -207,6 +368,13 @@ export async function upsertNewsAction(payload: {
   author_name: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
+  if (!canAccessNews(session.profile.role)) {
+    return {
+      success: false,
+      message: "সংবাদ ব্যবস্থাপনার অনুমতি শুধুমাত্র প্রচার ও প্রকাশনা সম্পাদক বা এডমিনের।",
+    };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -226,21 +394,26 @@ export async function upsertNewsAction(payload: {
       : createSlug(title);
 
   const now = new Date().toISOString();
+  const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
 
   try {
     if (payload.id) {
-      await db.collection("news_articles").doc(payload.id).update({
-        title,
-        excerpt,
-        content,
-        category: payload.category,
-        thumbnail_url: payload.thumbnail_url.trim() || null,
-        is_featured: payload.is_featured,
-        is_published: payload.is_published,
-        author_name: payload.author_name.trim() || session.profile.full_name,
-        updated_at: now,
-        ...(payload.is_published ? { published_at: now } : {}),
-      });
+      await db
+        .collection("news_articles")
+        .doc(payload.id)
+        .update({
+          title,
+          excerpt,
+          content,
+          category: payload.category,
+          thumbnail_url: payload.thumbnail_url.trim() || null,
+          is_featured: payload.is_featured,
+          is_published: approval.isPublished,
+          author_name: payload.author_name.trim() || session.profile.full_name,
+          updated_at: now,
+          ...(approval.isPublished ? { published_at: now } : {}),
+          ...approval.fields,
+        });
     } else {
       await db.collection("news_articles").add({
         title,
@@ -250,13 +423,14 @@ export async function upsertNewsAction(payload: {
         category: payload.category,
         thumbnail_url: payload.thumbnail_url.trim() || null,
         is_featured: payload.is_featured,
-        is_published: payload.is_published,
-        published_at: payload.is_published ? now : null,
+        is_published: approval.isPublished,
+        published_at: approval.isPublished ? now : null,
         author_name: payload.author_name.trim() || session.profile.full_name,
         author_id: session.userId,
         views_count: 0,
         created_at: now,
         updated_at: now,
+        ...approval.fields,
       });
     }
 
@@ -265,7 +439,10 @@ export async function upsertNewsAction(payload: {
     revalidatePath(`/news/${encodeURIComponent(slug)}`);
     revalidatePath("/admin/news");
     revalidatePath("/admin");
-    return { success: true, message: "সংবাদটি সফলভাবে সংরক্ষণ করা হয়েছে।" };
+    return {
+      success: true,
+      message: approval.pendingNotice || "সংবাদটি সফলভাবে সংরক্ষণ করা হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: `সংবাদ সংরক্ষণ ব্যর্থ: ${errMsg(err)}` };
   }
@@ -275,7 +452,14 @@ export async function toggleNewsPublishAction(
   id: string,
   is_published: boolean
 ): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canApproveContent(session.profile.role)) {
+    return {
+      success: false,
+      message: "সংবাদ প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
+    };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -284,6 +468,9 @@ export async function toggleNewsPublishAction(
     await db.collection("news_articles").doc(id).update({
       is_published,
       published_at: is_published ? now : null,
+      approval_status: "approved",
+      reviewed_by_name: session.profile.full_name,
+      reviewed_at: now,
       updated_at: now,
     });
     revalidatePath("/");
@@ -293,7 +480,7 @@ export async function toggleNewsPublishAction(
     return {
       success: true,
       message: is_published
-        ? "সংবাদটি প্রকাশ করা হয়েছে।"
+        ? "সংবাদটি অনুমোদন করে প্রকাশ করা হয়েছে।"
         : "সংবাদটি খসড়া হিসেবে সংরক্ষিত হয়েছে।",
     };
   } catch (err) {
@@ -302,12 +489,28 @@ export async function toggleNewsPublishAction(
 }
 
 export async function deleteNewsAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessNews(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("news_articles").doc(id).delete();
+    const docRef = db.collection("news_articles").doc(id);
+    if (!canApproveContent(session.profile.role)) {
+      const snap = await docRef.get();
+      const data = snap.data();
+      if (data?.is_published || data?.submitted_by_id !== session.userId) {
+        return {
+          success: false,
+          message: "প্রকাশিত সংবাদ শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
+        };
+      }
+    }
+
+    await docRef.delete();
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath("/admin/news");
@@ -503,7 +706,7 @@ export async function deleteMemberAction(id: string): Promise<ActionResult> {
 }
 
 /* ============================================================================
- * 5. NOTICES & PROGRAMS
+ * 5. NOTICES & PROGRAMS (Office Secretary / Admin / Super Admin)
  * ========================================================================== */
 export async function upsertNoticeAction(payload: {
   id?: string;
@@ -516,7 +719,14 @@ export async function upsertNoticeAction(payload: {
   attachment_url: string;
   is_published: boolean;
 }): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessNoticesPrograms(session.profile.role)) {
+    return {
+      success: false,
+      message: "নোটিশ ব্যবস্থাপনার অনুমতি শুধুমাত্র দপ্তর সম্পাদক বা এডমিনের।",
+    };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -525,6 +735,8 @@ export async function upsertNoticeAction(payload: {
   }
 
   const now = new Date().toISOString();
+  const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
+
   const record = {
     notice_number: payload.notice_number.trim() || null,
     title: payload.title.trim(),
@@ -533,9 +745,10 @@ export async function upsertNoticeAction(payload: {
     category: payload.category.trim() || "সাংগঠনিক নোটিশ",
     priority: payload.priority,
     attachment_url: payload.attachment_url.trim() || null,
-    is_published: payload.is_published,
+    is_published: approval.isPublished,
     published_at: now,
     updated_at: now,
+    ...approval.fields,
   };
 
   try {
@@ -548,22 +761,42 @@ export async function upsertNoticeAction(payload: {
     revalidatePath("/notices");
     revalidatePath("/admin/notices");
     revalidatePath("/admin");
-    return { success: true, message: "নোটিশ সংরক্ষিত হয়েছে।" };
+    return {
+      success: true,
+      message: approval.pendingNotice || "নোটিশ সংরক্ষিত হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }
 }
 
 export async function deleteNoticeAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessNoticesPrograms(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("notices").doc(id).delete();
+    const docRef = db.collection("notices").doc(id);
+    if (!canApproveContent(session.profile.role)) {
+      const snap = await docRef.get();
+      const data = snap.data();
+      if (data?.is_published || data?.submitted_by_id !== session.userId) {
+        return {
+          success: false,
+          message: "প্রকাশিত নোটিশ শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
+        };
+      }
+    }
+
+    await docRef.delete();
     revalidatePath("/");
     revalidatePath("/notices");
     revalidatePath("/admin/notices");
+    revalidatePath("/admin");
     return { success: true, message: "নোটিশ মুছে ফেলা হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -583,7 +816,14 @@ export async function upsertProgramAction(payload: {
   organizer: string;
   is_published: boolean;
 }): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessNoticesPrograms(session.profile.role)) {
+    return {
+      success: false,
+      message: "কর্মসূচি ব্যবস্থাপনার অনুমতি শুধুমাত্র দপ্তর সম্পাদক বা এডমিনের।",
+    };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -595,6 +835,8 @@ export async function upsertProgramAction(payload: {
   }
 
   const now = new Date().toISOString();
+  const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
+
   const record = {
     title: payload.title.trim(),
     description: payload.description.trim() || payload.title.trim(),
@@ -605,8 +847,9 @@ export async function upsertProgramAction(payload: {
     status: payload.status,
     image_url: payload.image_url.trim() || null,
     organizer: payload.organizer.trim() || "এনসিপি বাকলিয়া থানা কমিটি",
-    is_published: payload.is_published,
+    is_published: approval.isPublished,
     updated_at: now,
+    ...approval.fields,
   };
 
   try {
@@ -618,22 +861,43 @@ export async function upsertProgramAction(payload: {
     revalidatePath("/");
     revalidatePath("/programs");
     revalidatePath("/admin/notices");
-    return { success: true, message: "কর্মসূচি সংরক্ষিত হয়েছে।" };
+    revalidatePath("/admin");
+    return {
+      success: true,
+      message: approval.pendingNotice || "কর্মসূচি সংরক্ষিত হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }
 }
 
 export async function deleteProgramAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessNoticesPrograms(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("programs").doc(id).delete();
+    const docRef = db.collection("programs").doc(id);
+    if (!canApproveContent(session.profile.role)) {
+      const snap = await docRef.get();
+      const data = snap.data();
+      if (data?.is_published || data?.submitted_by_id !== session.userId) {
+        return {
+          success: false,
+          message: "প্রকাশিত কর্মসূচি শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
+        };
+      }
+    }
+
+    await docRef.delete();
     revalidatePath("/");
     revalidatePath("/programs");
     revalidatePath("/admin/notices");
+    revalidatePath("/admin");
     return { success: true, message: "কর্মসূচি মুছে ফেলা হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -641,7 +905,7 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
 }
 
 /* ============================================================================
- * 6. GALLERY
+ * 6. GALLERY (Press Secretary / Admin / Super Admin)
  * ========================================================================== */
 export async function createGalleryImageAction(payload: {
   title: string;
@@ -650,13 +914,23 @@ export async function createGalleryImageAction(payload: {
   image_url: string;
   event_date: string;
 }): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessGallery(session.profile.role)) {
+    return {
+      success: false,
+      message: "ফটো গ্যালারি ব্যবস্থাপনার অনুমতি শুধুমাত্র প্রচার ও প্রকাশনা সম্পাদক বা এডমিনের।",
+    };
+  }
+
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   if (!payload.title.trim() || !payload.image_url.trim()) {
     return { success: false, message: "ছবির শিরোনাম ও ছবি আপলোড আবশ্যক।" };
   }
+
+  const now = new Date().toISOString();
+  const approval = buildPublishAndApprovalMeta(session, true, now);
 
   try {
     await db.collection("gallery_images").add({
@@ -666,14 +940,19 @@ export async function createGalleryImageAction(payload: {
       image_url: payload.image_url.trim(),
       event_date: payload.event_date || null,
       display_order: 0,
-      is_published: true,
-      created_at: new Date().toISOString(),
+      is_published: approval.isPublished,
+      created_at: now,
+      ...approval.fields,
     });
 
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
-    return { success: true, message: "গ্যালারিতে ছবি যুক্ত হয়েছে।" };
+    revalidatePath("/admin");
+    return {
+      success: true,
+      message: approval.pendingNotice || "গ্যালারিতে ছবি যুক্ত হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }
@@ -683,15 +962,28 @@ export async function toggleGalleryPublishAction(
   id: string,
   is_published: boolean
 ): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canApproveContent(session.profile.role)) {
+    return {
+      success: false,
+      message: "গ্যালারি ছবি প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
+    };
+  }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
+  const now = new Date().toISOString();
   try {
-    await db.collection("gallery_images").doc(id).update({ is_published });
+    await db.collection("gallery_images").doc(id).update({
+      is_published,
+      approval_status: "approved",
+      reviewed_by_name: session.profile.full_name,
+      reviewed_at: now,
+    });
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
+    revalidatePath("/admin");
     return { success: true, message: "গ্যালারি স্ট্যাটাস আপডেট হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -699,15 +991,31 @@ export async function toggleGalleryPublishAction(
 }
 
 export async function deleteGalleryImageAction(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessGallery(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("gallery_images").doc(id).delete();
+    const docRef = db.collection("gallery_images").doc(id);
+    if (!canApproveContent(session.profile.role)) {
+      const snap = await docRef.get();
+      const data = snap.data();
+      if (data?.is_published || data?.submitted_by_id !== session.userId) {
+        return {
+          success: false,
+          message: "প্রকাশিত ছবি শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
+        };
+      }
+    }
+
+    await docRef.delete();
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
+    revalidatePath("/admin");
     return { success: true, message: "ছবি মুছে ফেলা হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -818,13 +1126,16 @@ export async function saveSiteSettingsAction(payload: {
 }
 
 /* ============================================================================
- * 8. CONTACT MESSAGES, ADMIN USERS & INITIAL DEFAULTS SETUP
+ * 8. CONTACT MESSAGES & SUPER ADMIN USER MANAGEMENT
  * ========================================================================== */
 export async function updateMessageStatusAction(
   id: string,
   status: ContactMessageStatus
 ): Promise<ActionResult> {
-  await requireAdmin();
+  const session = await requireAdmin();
+  if (!canAccessMessages(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -859,27 +1170,181 @@ export async function deleteContactMessageAction(
   }
 }
 
-export async function updateAdminUserAction(payload: {
-  id: string;
+export async function createAdminUserAction(payload: {
+  username: string;
+  full_name: string;
+  designation: string;
+  email: string;
+  password: string;
   role: AdminRole;
   is_active: boolean;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
   if (!canManageUsers(session.profile.role)) {
-    return { success: false, message: "শুধুমাত্র সুপার এডমিন ভূমিকা পরিবর্তন করতে পারেন।" };
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন নতুন ব্যবহারকারী তৈরি করতে পারেন।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const username = payload.username.trim();
+  const fullName = payload.full_name.trim();
+  const designation =
+    payload.designation.trim() || getRoleLabelBn(payload.role);
+  const email = payload.email.trim().toLowerCase();
+  const password = payload.password;
+
+  if (username.length < 3 || /\s/.test(username)) {
+    return {
+      success: false,
+      message: "ইউজারনেম কমপক্ষে ৩ অক্ষরের এবং স্পেসবিহীন হতে হবে।",
+    };
+  }
+  if (!fullName) {
+    return { success: false, message: "ব্যবহারকারীর পূর্ণ নাম লিখুন।" };
+  }
+  if (password.length < 6) {
+    return {
+      success: false,
+      message: "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+    };
+  }
+
+  try {
+    const existingByUsername = await db
+      .collection("admin_profiles")
+      .where("username", "==", username)
+      .limit(1)
+      .get();
+
+    if (!existingByUsername.empty) {
+      return {
+        success: false,
+        message: "এই ইউজারনেমটি ইতিমধ্যেই ব্যবহৃত হচ্ছে।",
+      };
+    }
+
+    if (email) {
+      const existingByEmail = await db
+        .collection("admin_profiles")
+        .where("email", "==", email)
+        .limit(1)
+        .get();
+      if (!existingByEmail.empty) {
+        return {
+          success: false,
+          message: "এই ইমেইলটি ইতিমধ্যেই ব্যবহৃত হচ্ছে।",
+        };
+      }
+    }
+
+    const now = new Date().toISOString();
+    await db.collection("admin_profiles").add({
+      username,
+      full_name: fullName,
+      designation,
+      email: email || `${username.toLowerCase()}@ncp-bakalia.com`,
+      role: payload.role,
+      password_hash: hashPassword(password),
+      is_active: payload.is_active,
+      created_at: now,
+      updated_at: now,
+    });
+
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/settings");
+    return {
+      success: true,
+      message: `${fullName} (${designation}) ব্যবহারকারী সফলভাবে তৈরি হয়েছে।`,
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
+export async function updateAdminUserAction(payload: {
+  id: string;
+  role: AdminRole;
+  is_active: boolean;
+  full_name?: string;
+  designation?: string;
+  new_password?: string;
+}): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canManageUsers(session.profile.role)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন ব্যবহারকারী ও ভূমিকা পরিবর্তন করতে পারেন।",
+    };
+  }
+
+  if (payload.id === session.userId) {
+    if (!payload.is_active || payload.role !== "super_admin") {
+      return {
+        success: false,
+        message: "নিরাপত্তার জন্য আপনি নিজের সুপার এডমিন অ্যাকাউন্ট ব্লক বা ভূমিকা কমাতে পারবেন না।",
+      };
+    }
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const updates: Record<string, unknown> = {
+    role: payload.role,
+    is_active: payload.is_active,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (payload.full_name !== undefined && payload.full_name.trim()) {
+    updates.full_name = payload.full_name.trim();
+  }
+  if (payload.designation !== undefined && payload.designation.trim()) {
+    updates.designation = payload.designation.trim();
+  }
+  if (payload.new_password && payload.new_password.length > 0) {
+    if (payload.new_password.length < 6) {
+      return {
+        success: false,
+        message: "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+      };
+    }
+    updates.password_hash = hashPassword(payload.new_password);
+  }
+
+  try {
+    await db.collection("admin_profiles").doc(payload.id).update(updates);
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/settings");
+    return { success: true, message: "ব্যবহারকারীর তথ্য ও ভূমিকা হালনাগাদ হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
+export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canManageUsers(session.profile.role)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+  if (id === session.userId) {
+    return {
+      success: false,
+      message: "আপনি নিজের চলমান সুপার এডমিন অ্যাকাউন্ট মুছে ফেলতে পারবেন না।",
+    };
   }
 
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("admin_profiles").doc(payload.id).update({
-      role: payload.role,
-      is_active: payload.is_active,
-      updated_at: new Date().toISOString(),
-    });
+    await db.collection("admin_profiles").doc(id).delete();
+    revalidatePath("/admin/users");
     revalidatePath("/admin/settings");
-    return { success: true, message: "এডমিন ব্যবহারকারীর ভূমিকা আপডেট হয়েছে।" };
+    return { success: true, message: "ব্যবহারকারী মুছে ফেলা হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }

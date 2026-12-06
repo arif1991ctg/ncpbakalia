@@ -9,6 +9,7 @@ import type {
   HeroSettings,
   NewsArticle,
   NoticeItem,
+  PendingReviewItem,
   ProgramItem,
   SiteSettings,
   TickerMessage,
@@ -217,6 +218,115 @@ export async function getAdminProfilesList(): Promise<AdminProfile[]> {
   if (!db) return [];
   const snap = await db.collection("admin_profiles").get();
   return snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<AdminProfile, "id">) }))
+    .map((d) => {
+      const raw = d.data() as Omit<AdminProfile, "id"> & {
+        password_hash?: string;
+      };
+      return {
+        id: d.id,
+        username: raw.username ?? null,
+        full_name: raw.full_name,
+        email: raw.email,
+        role: raw.role,
+        designation: raw.designation ?? null,
+        is_active: raw.is_active,
+        created_at: raw.created_at,
+        updated_at: raw.updated_at,
+      };
+    })
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
+}
+
+export async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
+  const db = getAdminFirestore();
+  if (!db) return [];
+
+  const [newsSnap, noticesSnap, programsSnap, tickerSnap, gallerySnap] =
+    await Promise.all([
+      db.collection("news_articles").where("approval_status", "==", "pending").get(),
+      db.collection("notices").where("approval_status", "==", "pending").get(),
+      db.collection("programs").where("approval_status", "==", "pending").get(),
+      db.collection("ticker_messages").where("approval_status", "==", "pending").get(),
+      db.collection("gallery_images").where("approval_status", "==", "pending").get(),
+    ]);
+
+  const items: PendingReviewItem[] = [];
+
+  for (const d of newsSnap.docs) {
+    const data = d.data() as Omit<NewsArticle, "id">;
+    items.push({
+      id: d.id,
+      collection: "news_articles",
+      typeLabel: "সংবাদ",
+      title: data.title,
+      subtitle: data.category,
+      submittedByName: data.submitted_by_name || data.author_name || "সম্পাদক",
+      submittedByDesignation: data.submitted_by_designation || "প্রচার ও প্রকাশনা",
+      createdAt: data.updated_at || data.created_at,
+      adminHref: "/admin/news",
+    });
+  }
+
+  for (const d of noticesSnap.docs) {
+    const data = d.data() as Omit<NoticeItem, "id">;
+    items.push({
+      id: d.id,
+      collection: "notices",
+      typeLabel: "নোটিশ",
+      title: data.title,
+      subtitle: data.category,
+      submittedByName: data.submitted_by_name || "দপ্তর",
+      submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
+      createdAt: data.updated_at || data.created_at,
+      adminHref: "/admin/notices",
+    });
+  }
+
+  for (const d of programsSnap.docs) {
+    const data = d.data() as Omit<ProgramItem, "id">;
+    items.push({
+      id: d.id,
+      collection: "programs",
+      typeLabel: "কর্মসূচি",
+      title: data.title,
+      subtitle: data.venue,
+      submittedByName: data.submitted_by_name || "দপ্তর",
+      submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
+      createdAt: data.updated_at || data.created_at,
+      adminHref: "/admin/notices",
+    });
+  }
+
+  for (const d of tickerSnap.docs) {
+    const data = d.data() as Omit<TickerMessage, "id">;
+    items.push({
+      id: d.id,
+      collection: "ticker_messages",
+      typeLabel: "ঘোষণা টিকার",
+      title: data.text,
+      subtitle: data.tag,
+      submittedByName: data.submitted_by_name || "ব্যবহারকারী",
+      submittedByDesignation: data.submitted_by_designation || "দপ্তর / প্রচার",
+      createdAt: data.updated_at || data.created_at,
+      adminHref: "/admin/ticker",
+    });
+  }
+
+  for (const d of gallerySnap.docs) {
+    const data = d.data() as Omit<GalleryImage, "id">;
+    items.push({
+      id: d.id,
+      collection: "gallery_images",
+      typeLabel: "ফটো গ্যালারি",
+      title: data.title,
+      subtitle: data.category,
+      submittedByName: data.submitted_by_name || "প্রচার ও প্রকাশনা",
+      submittedByDesignation:
+        data.submitted_by_designation || "প্রচার ও প্রকাশনা সম্পাদক",
+      createdAt: data.created_at,
+      adminHref: "/admin/gallery",
+    });
+  }
+
+  return items.sort((a, b) => sortDescDate(a.createdAt, b.createdAt));
 }

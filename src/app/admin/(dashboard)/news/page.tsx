@@ -1,15 +1,21 @@
 import React, { Suspense } from "react";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { canApproveContent, requireAdmin } from "@/lib/data/admin-auth";
 import { getAdminNewsList } from "@/lib/data/admin-queries";
 import { NewsManagerClient } from "@/components/admin/NewsManagerClient";
 
 async function NewsAdminContent() {
-  const session = await requireAdmin();
+  const session = await requireAdmin([
+    "super_admin",
+    "admin",
+    "press_secretary",
+    "editor",
+  ]);
   const articles = await getAdminNewsList();
   return (
     <NewsManagerClient
       articles={articles}
       defaultAuthor={session.profile.full_name}
+      canPublishDirectly={canApproveContent(session.profile.role)}
     />
   );
 }

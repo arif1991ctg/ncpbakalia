@@ -1,18 +1,25 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Plus, Trash2, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Plus, Trash2, Eye, EyeOff, Loader2, CheckCircle2, Clock } from "lucide-react";
 import type { GalleryImage } from "@/types/database";
 import {
   createGalleryImageAction,
   deleteGalleryImageAction,
+  reviewPendingContentAction,
   toggleGalleryPublishAction,
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { formatBengaliDate } from "@/lib/utils/bengali";
 
-export function GalleryManagerClient({ images }: { images: GalleryImage[] }) {
+export function GalleryManagerClient({
+  images,
+  canPublishDirectly = true,
+}: {
+  images: GalleryImage[];
+  canPublishDirectly?: boolean;
+}) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -165,34 +172,88 @@ export function GalleryManagerClient({ images }: { images: GalleryImage[] }) {
                   </span>
                 )}
               </div>
-              <h4 className="font-bold text-[#0D1B16]">{img.title}</h4>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={() =>
-                    startTransition(async () => {
-                      const res = await toggleGalleryPublishAction(
-                        img.id,
-                        !img.is_published
-                      );
-                      setFeedback({ ok: res.success, msg: res.message });
-                    })
-                  }
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#004D38]"
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span
+                  className={`rounded-full px-2 py-0.5 font-bold ${
+                    img.is_published
+                      ? "bg-emerald-100 text-emerald-800"
+                      : img.approval_status === "pending"
+                        ? "bg-amber-100 text-amber-900"
+                        : img.approval_status === "rejected"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-slate-200 text-slate-700"
+                  }`}
                 >
-                  {img.is_published ? (
-                    <>
-                      <Eye className="h-3.5 w-3.5" />
-                      <span>প্রকাশিত</span>
-                    </>
-                  ) : (
-                    <>
-                      <EyeOff className="h-3.5 w-3.5" />
-                      <span>লুকানো</span>
-                    </>
+                  {img.is_published
+                    ? "প্রকাশিত"
+                    : img.approval_status === "pending"
+                      ? "অনুমোদনের অপেক্ষায়"
+                      : img.approval_status === "rejected"
+                        ? "প্রত্যাখ্যাত"
+                        : "লুকানো"}
+                </span>
+                {img.submitted_by_name && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                    <Clock className="h-3 w-3 text-slate-500" />
+                    {img.submitted_by_name}
+                    {img.submitted_by_designation
+                      ? ` (${img.submitted_by_designation})`
+                      : ""}
+                  </span>
+                )}
+              </div>
+              <h4 className="font-bold text-[#0D1B16]">{img.title}</h4>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canPublishDirectly && img.approval_status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await reviewPendingContentAction(
+                            "gallery_images",
+                            img.id,
+                            "approve"
+                          );
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>অনুমোদন ও প্রকাশ</span>
+                    </button>
                   )}
-                </button>
+                  {canPublishDirectly && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await toggleGalleryPublishAction(
+                            img.id,
+                            !img.is_published
+                          );
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#004D38]"
+                    >
+                      {img.is_published ? (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>প্রকাশিত</span>
+                        </>
+                      ) : (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          <span>লুকানো</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
 
                 <button
                   type="button"

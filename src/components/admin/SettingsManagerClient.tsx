@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Save, Loader2, Shield, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Save, Loader2, Shield, Sparkles, UserCog } from "lucide-react";
 import type { AdminProfile, AdminRole, SiteSettings } from "@/types/database";
 import {
   initializeDefaultOrgDataAction,
@@ -365,11 +366,20 @@ export function SettingsManagerClient({
       {/* Role-Based Access Management (Super Admin only) */}
       {isSuperAdmin && adminProfiles.length > 0 && (
         <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
-          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-            <Shield className="h-5 w-5 text-[#E63946]" />
-            <h3 className="text-base font-bold text-[#0D1B16]">
-              এডমিন ব্যবহারকারী ও ভূমিকা নিয়ন্ত্রণ (RBAC)
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-[#E63946]" />
+              <h3 className="text-base font-bold text-[#0D1B16]">
+                এডমিন ব্যবহারকারী ও ভূমিকা নিয়ন্ত্রণ (RBAC)
+              </h3>
+            </div>
+            <Link
+              href="/admin/users"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+            >
+              <UserCog className="h-3.5 w-3.5" />
+              <span>নতুন ইউজার ও বিস্তারিত ব্যবস্থাপনা</span>
+            </Link>
           </div>
           <div className="divide-y divide-slate-100">
             {adminProfiles.map((u) => (
@@ -380,8 +390,12 @@ export function SettingsManagerClient({
                 <div>
                   <div className="text-sm font-bold text-[#0D1B16]">
                     {u.full_name}
+                    {u.designation ? ` — ${u.designation}` : ""}
                   </div>
-                  <div className="text-xs text-slate-500">{u.email}</div>
+                  <div className="text-xs text-slate-500">
+                    {u.username ? `${u.username} • ` : ""}
+                    {u.email}
+                  </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <select
@@ -400,6 +414,8 @@ export function SettingsManagerClient({
                   >
                     <option value="super_admin">সুপার এডমিন</option>
                     <option value="admin">এডমিন</option>
+                    <option value="office_secretary">দপ্তর সম্পাদক</option>
+                    <option value="press_secretary">প্রচার ও প্রকাশনা সম্পাদক</option>
                     <option value="editor">সম্পাদক</option>
                   </select>
 

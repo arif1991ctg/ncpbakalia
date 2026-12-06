@@ -1,4 +1,11 @@
-export type AdminRole = "super_admin" | "admin" | "editor";
+export type AdminRole =
+  | "super_admin"
+  | "admin"
+  | "office_secretary"
+  | "press_secretary"
+  | "editor";
+
+export type ApprovalStatus = "approved" | "pending" | "rejected";
 
 export type NewsCategory =
   | "জাতীয় রাজনীতি"
@@ -89,7 +96,16 @@ export interface HeroSettings {
   updated_by: string | null;
 }
 
-export interface TickerMessage {
+export interface SubmissionMeta {
+  approval_status?: ApprovalStatus;
+  submitted_by_id?: string | null;
+  submitted_by_name?: string | null;
+  submitted_by_designation?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface TickerMessage extends SubmissionMeta {
   id: string;
   text: string;
   tag: string;
@@ -100,7 +116,7 @@ export interface TickerMessage {
   updated_at: string;
 }
 
-export interface NewsArticle {
+export interface NewsArticle extends SubmissionMeta {
   id: string;
   title: string;
   slug: string;
@@ -135,7 +151,7 @@ export interface CommitteeMember {
   updated_at: string;
 }
 
-export interface NoticeItem {
+export interface NoticeItem extends SubmissionMeta {
   id: string;
   notice_number: string | null;
   title: string;
@@ -150,7 +166,7 @@ export interface NoticeItem {
   updated_at: string;
 }
 
-export interface ProgramItem {
+export interface ProgramItem extends SubmissionMeta {
   id: string;
   title: string;
   description: string;
@@ -166,7 +182,7 @@ export interface ProgramItem {
   updated_at: string;
 }
 
-export interface GalleryImage {
+export interface GalleryImage extends SubmissionMeta {
   id: string;
   title: string;
   caption: string | null;
@@ -187,6 +203,25 @@ export interface ContactMessage {
   message: string;
   status: ContactMessageStatus;
   created_at: string;
+}
+
+export type ReviewableCollection =
+  | "news_articles"
+  | "notices"
+  | "programs"
+  | "ticker_messages"
+  | "gallery_images";
+
+export interface PendingReviewItem {
+  id: string;
+  collection: ReviewableCollection;
+  typeLabel: string;
+  title: string;
+  subtitle: string;
+  submittedByName: string;
+  submittedByDesignation: string;
+  createdAt: string;
+  adminHref: string;
 }
 
 export interface AnalyticsSummary {

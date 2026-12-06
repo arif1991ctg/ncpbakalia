@@ -13,10 +13,13 @@ import {
   ExternalLink,
   X,
   Loader2,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
 import {
   deleteNewsAction,
+  reviewPendingContentAction,
   toggleNewsPublishAction,
   upsertNewsAction,
 } from "@/app/actions/admin";
@@ -51,9 +54,11 @@ const EMPTY_FORM = (defaultAuthor: string): NewsFormState => ({
 export function NewsManagerClient({
   articles,
   defaultAuthor,
+  canPublishDirectly = true,
 }: {
   articles: NewsArticle[];
   defaultAuthor: string;
+  canPublishDirectly?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [editingOpen, setEditingOpen] = useState(false);
@@ -188,11 +193,30 @@ export function NewsManagerClient({
                       className={`rounded-full px-2.5 py-0.5 font-bold ${
                         article.is_published
                           ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
+                          : article.approval_status === "pending"
+                            ? "bg-amber-100 text-amber-900"
+                            : article.approval_status === "rejected"
+                              ? "bg-red-100 text-red-800"
+                              : "bg-slate-200 text-slate-700"
                       }`}
                     >
-                      {article.is_published ? "প্রকাশিত" : "খসড়া"}
+                      {article.is_published
+                        ? "প্রকাশিত"
+                        : article.approval_status === "pending"
+                          ? "অনুমোদনের অপেক্ষায়"
+                          : article.approval_status === "rejected"
+                            ? "প্রত্যাখ্যাত"
+                            : "খসড়া"}
                     </span>
+                    {article.submitted_by_name && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+                        <Clock className="h-3 w-3 text-slate-500" />
+                        প্রেরক: {article.submitted_by_name}
+                        {article.submitted_by_designation
+                          ? ` (${article.submitted_by_designation})`
+                          : ""}
+                      </span>
+                    )}
                     {article.is_featured && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#E63946] px-2 py-0.5 font-bold text-white">
                         <Star className="h-3 w-3 fill-current" />
@@ -224,24 +248,47 @@ export function NewsManagerClient({
                     </Link>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleTogglePublish(article)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-[#004D38] hover:bg-[#006A4E]/10"
-                  >
-                    {article.is_published ? (
-                      <>
-                        <EyeOff className="h-3.5 w-3.5" />
-                        <span>অপ্রকাশিত করুন</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>প্রকাশ করুন</span>
-                      </>
-                    )}
-                  </button>
+                  {canPublishDirectly && article.approval_status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await reviewPendingContentAction(
+                            "news_articles",
+                            article.id,
+                            "approve"
+                          );
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>অনুমোদন ও প্রকাশ</span>
+                    </button>
+                  )}
+
+                  {canPublishDirectly && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleTogglePublish(article)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] px-2.5 py-1.5 text-xs font-semibold text-[#004D38] hover:bg-[#006A4E]/10"
+                    >
+                      {article.is_published ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" />
+                          <span>অপ্রকাশিত করুন</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>প্রকাশ করুন</span>
+                        </>
+                      )}
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -377,18 +424,25 @@ export function NewsManagerClient({
                 />
               </div>
 
-              <div className="flex flex-wrap gap-6 rounded-xl bg-[#F4F8F6] p-3.5">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
-                  <input
-                    type="checkbox"
-                    checked={form.is_published}
-                    onChange={(e) =>
-                      setForm({ ...form, is_published: e.target.checked })
-                    }
-                    className="h-4 w-4 accent-[#006A4E]"
-                  />
-                  <span>ওয়েবসাইটে প্রকাশ করুন</span>
-                </label>
+              <div className="flex flex-wrap items-center gap-6 rounded-xl bg-[#F4F8F6] p-3.5">
+                {canPublishDirectly ? (
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
+                    <input
+                      type="checkbox"
+                      checked={form.is_published}
+                      onChange={(e) =>
+                        setForm({ ...form, is_published: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-[#006A4E]"
+                    />
+                    <span>ওয়েবসাইটে প্রকাশ করুন</span>
+                  </label>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
+                    <Clock className="h-3.5 w-3.5" />
+                    সংরক্ষণ করলে সংবাদটি এডমিনের অনুমোদনের জন্য পাঠানো হবে
+                  </span>
+                )}
 
                 <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
                   <input

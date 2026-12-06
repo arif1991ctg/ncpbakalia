@@ -14,6 +14,18 @@ export interface AdminSession {
   profile: AdminProfile;
 }
 
+export const ROLE_LABELS_BN: Record<AdminRole, string> = {
+  super_admin: "সুপার এডমিন",
+  admin: "এডমিন",
+  office_secretary: "দপ্তর সম্পাদক",
+  press_secretary: "প্রচার ও প্রকাশনা সম্পাদক",
+  editor: "সম্পাদক",
+};
+
+export function getRoleLabelBn(role: AdminRole): string {
+  return ROLE_LABELS_BN[role] ?? role;
+}
+
 export async function getAdminSession(): Promise<{
   session: AdminSession | null;
   isConfigured: boolean;
@@ -111,6 +123,14 @@ export async function requireAdmin(
   return result.session;
 }
 
+export function canPublishDirectly(role: AdminRole): boolean {
+  return role === "super_admin" || role === "admin";
+}
+
+export function canApproveContent(role: AdminRole): boolean {
+  return role === "super_admin" || role === "admin";
+}
+
 export function canManageSiteConfig(role: AdminRole): boolean {
   return role === "super_admin" || role === "admin";
 }
@@ -121,4 +141,49 @@ export function canManageMembers(role: AdminRole): boolean {
 
 export function canManageUsers(role: AdminRole): boolean {
   return role === "super_admin";
+}
+
+export function canAccessNews(role: AdminRole): boolean {
+  return (
+    role === "super_admin" ||
+    role === "admin" ||
+    role === "press_secretary" ||
+    role === "editor"
+  );
+}
+
+export function canAccessNoticesPrograms(role: AdminRole): boolean {
+  return (
+    role === "super_admin" ||
+    role === "admin" ||
+    role === "office_secretary" ||
+    role === "editor"
+  );
+}
+
+export function canAccessGallery(role: AdminRole): boolean {
+  return (
+    role === "super_admin" ||
+    role === "admin" ||
+    role === "press_secretary" ||
+    role === "editor"
+  );
+}
+
+export function canAccessTicker(role: AdminRole): boolean {
+  return (
+    role === "super_admin" ||
+    role === "admin" ||
+    role === "office_secretary" ||
+    role === "press_secretary" ||
+    role === "editor"
+  );
+}
+
+export function canAccessMessages(role: AdminRole): boolean {
+  return (
+    role === "super_admin" ||
+    role === "admin" ||
+    role === "office_secretary"
+  );
 }

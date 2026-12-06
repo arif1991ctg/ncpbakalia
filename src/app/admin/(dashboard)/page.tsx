@@ -11,14 +11,46 @@ import {
   TrendingUp,
   ArrowRight,
   BarChart3,
+  ShieldCheck,
+  Info,
+  AlertTriangle,
+  UserCog,
 } from "lucide-react";
-import { requireAdmin } from "@/lib/data/admin-auth";
-import { getAdminAnalyticsSummary } from "@/lib/data/admin-queries";
+import {
+  canAccessGallery,
+  canAccessMessages,
+  canAccessNews,
+  canAccessNoticesPrograms,
+  canAccessTicker,
+  canApproveContent,
+  canManageMembers,
+  canManageUsers,
+  getRoleLabelBn,
+  requireAdmin,
+} from "@/lib/data/admin-auth";
+import {
+  getAdminAnalyticsSummary,
+  getPendingApprovalsList,
+} from "@/lib/data/admin-queries";
+import { PendingApprovalsPanel } from "@/components/admin/PendingApprovalsPanel";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 
-async function DashboardOverviewContent() {
+async function DashboardOverviewContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ error?: string }>;
+}) {
   const session = await requireAdmin();
-  const stats = await getAdminAnalyticsSummary();
+  const role = session.profile.role;
+  const isApprover = canApproveContent(role);
+  const displayDesignation =
+    session.profile.designation?.trim() || getRoleLabelBn(role);
+
+  const [stats, pendingItems, resolvedSearchParams] = await Promise.all([
+    getAdminAnalyticsSummary(),
+    isApprover ? getPendingApprovalsList() : Promise.resolve([]),
+    searchParamsPromise,
+  ]);
 
   const statCards = [
     {
@@ -35,7 +67,7 @@ async function DashboardOverviewContent() {
       sub: `মোট সংবাদ: ${toBengaliDigits(stats.totalNews)}`,
       icon: Newspaper,
       color: "bg-emerald-50 text-emerald-700",
-      href: "/admin/news",
+      href: canAccessNews(role) ? "/admin/news" : "/admin",
     },
     {
       label: "কমিটি সদস্য",
@@ -43,7 +75,7 @@ async function DashboardOverviewContent() {
       sub: "সক্রিয় প্রোফাইল",
       icon: Users,
       color: "bg-teal-50 text-teal-700",
-      href: "/admin/members",
+      href: canManageMembers(role) ? "/admin/members" : "/admin",
     },
     {
       label: "অপঠিত নাগরিক বার্তা",
@@ -51,7 +83,7 @@ async function DashboardOverviewContent() {
       sub: "যোগাযোগ ইনবক্স",
       icon: Mail,
       color: "bg-[#E63946]/10 text-[#E63946]",
-      href: "/admin/messages",
+      href: canAccessMessages(role) ? "/admin/messages" : "/admin",
     },
   ];
 
@@ -61,32 +93,106 @@ async function DashboardOverviewContent() {
   );
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div className="space-y-7">
+      {resolvedSearchParams?.error === "forbidden" && (
+        <div className="flex items-start gap-3 rounded-2xl border border-[#E63946]/30 bg-red-50 px-5 py-4 text-sm text-red-900">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
+          <div>
+            <p className="font-bold">এই বিভাগে প্রবেশের অনুমতি নেই</p>
+            <p className="mt-0.5 text-xs text-red-800">
+              আপনার বর্তমান পদবি ও রোল অনুযায়ী অনুমোদিত বিভাগগুলো বাম পাশের মেনু
+              থেকে ব্যবহার করুন।
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Logged-in User Identity Banner */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>{displayDesignation}</span>
+            </span>
+            {session.profile.designation &&
+              session.profile.designation !== getRoleLabelBn(role) && (
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                  সিস্টেম রোল: {getRoleLabelBn(role)}
+                </span>
+              )}
+          </div>
           <h2 className="text-2xl font-bold text-[#0D1B16]">
             স্বাগতম, {session.profile.full_name}
           </h2>
           <p className="text-sm text-slate-600">
-            ওয়েবসাইটের সামগ্রিক পরিসংখ্যান ও দ্রুত ব্যবস্থাপনা কেন্দ্র
+            নাম ও পদবি: <span className="font-semibold text-[#004D38]">{session.profile.full_name}</span> —{" "}
+            <span className="font-semibold text-[#004D38]">{displayDesignation}</span>
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/admin/news"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white hover:bg-[#004D38]"
-          >
-            <span>+ নতুন সংবাদ</span>
-          </Link>
-          <Link
-            href="/admin/notices"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-          >
-            <span>+ নতুন নোটিশ</span>
-          </Link>
+          {canAccessNews(role) && (
+            <Link
+              href="/admin/news"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white hover:bg-[#004D38]"
+            >
+              <span>+ নতুন সংবাদ</span>
+            </Link>
+          )}
+          {canAccessNoticesPrograms(role) && (
+            <Link
+              href="/admin/notices"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+            >
+              <span>+ নতুন নোটিশ ও কর্মসূচি</span>
+            </Link>
+          )}
+          {canAccessGallery(role) && !canAccessNoticesPrograms(role) && (
+            <Link
+              href="/admin/gallery"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+            >
+              <span>+ গ্যালারি ছবি</span>
+            </Link>
+          )}
+          {canAccessTicker(role) &&
+            !canAccessNews(role) &&
+            canAccessNoticesPrograms(role) && (
+              <Link
+                href="/admin/ticker"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                <span>ব্রেকিং নিউজ</span>
+              </Link>
+            )}
+          {canManageUsers(role) && (
+            <Link
+              href="/admin/users"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <UserCog className="h-3.5 w-3.5 text-[#006A4E]" />
+              <span>ইউজার ব্যবস্থাপনা</span>
+            </Link>
+          )}
         </div>
       </div>
+
+      {!isApprover && (
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-5 py-4 text-sm text-amber-950">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div>
+            <p className="font-bold">অনুমোদন প্রক্রিয়া সক্রিয়</p>
+            <p className="mt-0.5 text-xs text-amber-900">
+              আপনার পাঠানো প্রতিটি কন্টেন্ট (সংবাদ, নোটিশ, কর্মসূচি, গ্যালারি বা
+              ব্রেকিং নিউজ) এডমিন বা সুপার এডমিনের অনুমোদনের পর মূল ওয়েবসাইটে
+              প্রকাশিত হবে।
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isApprover && <PendingApprovalsPanel items={pendingItems} />}
 
       {/* KPI Cards */}
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -273,10 +379,14 @@ async function DashboardOverviewContent() {
   );
 }
 
-export default function AdminDashboardPage() {
+export default function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   return (
     <Suspense fallback={<div className="p-6 text-sm">লোড হচ্ছে...</div>}>
-      <DashboardOverviewContent />
+      <DashboardOverviewContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

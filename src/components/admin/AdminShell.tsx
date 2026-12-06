@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   ShieldCheck,
+  UserCog,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
 import { NcpLogo } from "@/components/brand/NcpLogo";
@@ -26,6 +27,8 @@ import { signOutAdminAction } from "@/app/actions/admin";
 const ROLE_LABELS: Record<string, string> = {
   super_admin: "সুপার এডমিন",
   admin: "এডমিন",
+  office_secretary: "দপ্তর সম্পাদক",
+  press_secretary: "প্রচার ও প্রকাশনা সম্পাদক",
   editor: "সম্পাদক",
 };
 
@@ -39,13 +42,21 @@ export function AdminShell({
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const isAdminOrSuper =
-    profile.role === "super_admin" || profile.role === "admin";
+  const role = profile.role;
+  const isSuperAdmin = role === "super_admin";
+  const isAdminOrSuper = role === "super_admin" || role === "admin";
+  const canNews = isAdminOrSuper || role === "press_secretary" || role === "editor";
+  const canNotices = isAdminOrSuper || role === "office_secretary" || role === "editor";
+  const canGallery = isAdminOrSuper || role === "press_secretary" || role === "editor";
+  const canMessages = isAdminOrSuper || role === "office_secretary";
+
+  const displayDesignation =
+    profile.designation || ROLE_LABELS[role] || role;
 
   const navItems = [
     {
       href: "/admin",
-      label: "ড্যাশবোর্ড ও অ্যানালিটিক্স",
+      label: isAdminOrSuper ? "ড্যাশবোর্ড ও অনুমোদন" : "ড্যাশবোর্ড",
       icon: LayoutDashboard,
       allowed: true,
     },
@@ -53,25 +64,13 @@ export function AdminShell({
       href: "/admin/news",
       label: "সংবাদ ও আপডেট",
       icon: Newspaper,
-      allowed: true,
-    },
-    {
-      href: "/admin/members",
-      label: "কমিটি ও নেতৃবৃন্দ",
-      icon: Users,
-      allowed: isAdminOrSuper,
+      allowed: canNews,
     },
     {
       href: "/admin/notices",
       label: "নোটিশ ও কর্মসূচি",
       icon: Bell,
-      allowed: true,
-    },
-    {
-      href: "/admin/hero",
-      label: "হিরো ব্যানার",
-      icon: Sparkles,
-      allowed: isAdminOrSuper,
+      allowed: canNotices,
     },
     {
       href: "/admin/ticker",
@@ -83,17 +82,35 @@ export function AdminShell({
       href: "/admin/gallery",
       label: "ফটো গ্যালারি",
       icon: ImageIcon,
-      allowed: true,
+      allowed: canGallery,
     },
     {
       href: "/admin/messages",
       label: "নাগরিক বার্তা",
       icon: Mail,
-      allowed: true,
+      allowed: canMessages,
+    },
+    {
+      href: "/admin/members",
+      label: "কমিটি ও নেতৃবৃন্দ",
+      icon: Users,
+      allowed: isAdminOrSuper,
+    },
+    {
+      href: "/admin/hero",
+      label: "হিরো ব্যানার",
+      icon: Sparkles,
+      allowed: isAdminOrSuper,
+    },
+    {
+      href: "/admin/users",
+      label: "ব্যবহারকারী ও ভূমিকা",
+      icon: UserCog,
+      allowed: isSuperAdmin,
     },
     {
       href: "/admin/settings",
-      label: "সাইট সেটিংস ও ভূমিকা",
+      label: "সাইট সেটিংস ও পরিচিতি",
       icon: Settings,
       allowed: isAdminOrSuper,
     },
@@ -110,14 +127,17 @@ export function AdminShell({
         <Link href="/admin" onClick={() => setSidebarOpen(false)}>
           <NcpLogo variant="light" compact />
         </Link>
-        <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[#E63946]" />
-          <div className="min-w-0">
-            <div className="truncate font-bold text-white">
+        <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-white/10 px-3 py-2.5 text-xs">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="truncate text-sm font-bold text-white">
               {profile.full_name}
             </div>
-            <div className="text-[11px] text-emerald-200">
-              {ROLE_LABELS[profile.role] ?? profile.role}
+            <div className="truncate font-semibold text-emerald-200">
+              {displayDesignation}
+            </div>
+            <div className="inline-block rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
+              {ROLE_LABELS[role] ?? role}
             </div>
           </div>
         </div>
@@ -205,7 +225,7 @@ export function AdminShell({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#DBE7E1] bg-white px-4 py-3 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-[#DBE7E1] bg-white px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -220,13 +240,21 @@ export function AdminShell({
                 এনসিপি বাকলিয়া — এডমিন কন্ট্রোল প্যানেল
               </h1>
               <p className="hidden text-xs text-slate-500 sm:block">
-                চট্টগ্রাম মহানগর • সকল ডায়নামিক কন্টেন্ট ও সেটিংস ব্যবস্থাপনা
+                চট্টগ্রাম মহানগর • {profile.full_name} ({displayDesignation})
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E] sm:inline-block">
+          <div className="flex items-center gap-2.5">
+            <div className="hidden text-right sm:block">
+              <div className="text-xs font-bold text-[#0D1B16]">
+                {profile.full_name}
+              </div>
+              <div className="text-[11px] font-semibold text-[#006A4E]">
+                {displayDesignation}
+              </div>
+            </div>
+            <span className="rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E]">
               {profile.username || profile.email}
             </span>
           </div>

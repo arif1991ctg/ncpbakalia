@@ -4,7 +4,7 @@ import { getAdminContactMessages } from "@/lib/data/admin-queries";
 import { MessagesManagerClient } from "@/components/admin/MessagesManagerClient";
 
 async function MessagesAdminContent() {
-  const session = await requireAdmin();
+  const session = await requireAdmin(["super_admin", "admin", "office_secretary"]);
   const messages = await getAdminContactMessages();
   return (
     <MessagesManagerClient
