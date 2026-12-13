@@ -34,7 +34,10 @@ export function getFirebaseAdminConfig() {
     (process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID)?.trim() ?? "";
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim() ?? "";
   const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY ?? "";
-  const privateKey = rawPrivateKey.replace(/\\n/g, "\n").trim();
+  const unquotedPrivateKey = rawPrivateKey
+    .trim()
+    .replace(/^(['"])([\s\S]*)\1$/, "$2");
+  const privateKey = unquotedPrivateKey.replace(/\\n/g, "\n").trim();
 
   const isPlaceholder =
     !projectId ||
