@@ -1,6 +1,6 @@
-# Deployment Guide: Netlify (Current) / Vercel + GitHub + Firebase Firestore + Cloudinary
+# Deployment Guide: Vercel + GitHub + Firebase Firestore + Cloudinary
 
-This guide walks through deploying the **National Citizen Party (NCP) – Bakalia Thana Committee** portal using **GitHub**, **Firebase (Spark Plan — $0/mo)**, **Cloudinary (Free Plan — $0/mo)**, and **Netlify** (or **Vercel** later).
+This guide walks through deploying the **National Citizen Party (NCP) – Bakalia Thana Committee** portal using **GitHub**, **Firebase (Spark Plan — $0/mo)**, **Cloudinary (Free Plan — $0/mo)**, and **Vercel (Hobby Plan — $0/mo)**.
 
 ---
 
@@ -41,30 +41,29 @@ This guide walks through deploying the **National Citizen Party (NCP) – Bakali
 
 ---
 
-## Step 3: Push Code to GitHub & Deploy on Netlify (`ncpbakalia.netlify.app`)
+## Step 3: Push Code to GitHub & Deploy on Vercel
 
 1. Push to your GitHub repository:
    ```bash
    git push -u origin main
    ```
-2. Open **Netlify Dashboard -> Site configuration -> Environment variables** for `ncpbakalia.netlify.app` and add:
+2. Go to [vercel.com/new](https://vercel.com/new) and import `ncpbakalia/ncpbakalia`.
+3. Add these **Environment Variables** in Vercel:
    - `NEXT_PUBLIC_FIREBASE_API_KEY`
    - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
    - `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
    - `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
    - `NEXT_PUBLIC_FIREBASE_APP_ID`
    - `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
-   - `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
    - `FIREBASE_PROJECT_ID`
    - `FIREBASE_CLIENT_EMAIL`
    - `FIREBASE_PRIVATE_KEY` *(paste the full private key including `-----BEGIN PRIVATE KEY-----` ... `-----END PRIVATE KEY-----`)*
-   - `ADMIN_BOOTSTRAP_EMAIL` *(optional)*
+   - `ADMIN_BOOTSTRAP_EMAIL` *(optional for automatic first `super_admin` creation)*
    - `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`
    - `CLOUDINARY_API_KEY`
    - `CLOUDINARY_API_SECRET`
-   - `NEXT_PUBLIC_SITE_URL` (`https://ncpbakalia.netlify.app`)
-   - `SECRETS_SCAN_OMIT_KEYS` *(also configured in `netlify.toml`)*
-3. Trigger a redeploy on Netlify (`Deploys -> Trigger deploy -> Clear cache and deploy site`).
-4. In **Firebase Console -> Authentication -> Settings -> Authorized domains**, ensure `ncpbakalia.netlify.app` is listed (and add your Vercel / custom domain later when switching).
-
-*(When deploying to Vercel later, import `ncpbakalia/ncpbakalia` in Vercel and copy these exact same Environment Variables there.)*
+   - `NEXT_PUBLIC_SITE_URL` (`https://ncp-bakalia.com`)
+4. Deploy!
+5. After deployment:
+   - In **Firebase Console -> Authentication -> Settings -> Authorized domains**, add your Vercel domain (`your-app.vercel.app`) and custom domain (`ncp-bakalia.com`).
+   - Sign in at `/admin/login`, go to **সাইট সেটিংস ও ভূমিকা** (`/admin/settings`), and click **"প্রাথমিক সাংগঠনিক তথ্য সেটআপ করুন"** (or enter your custom details directly).

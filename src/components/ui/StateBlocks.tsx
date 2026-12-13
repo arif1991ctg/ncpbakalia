@@ -122,7 +122,7 @@ export function SetupRequiredBanner({ context }: { context?: string }) {
             {context
               ? `${context} ডায়নামিকভাবে লোড করতে `
               : "এই অংশের সকল তথ্য ডায়নামিকভাবে লোড করতে "}
-            প্রজেক্ট রুটের <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">.env.local</code> (বা Netlify / Vercel Environment Variables) এ আপনার Firebase Service Account থেকে{" "}
+            প্রজেক্ট রুটের <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">.env.local</code> (বা Vercel Environment Variables) এ আপনার Firebase Service Account থেকে{" "}
             <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_PROJECT_ID</code>,{" "}
             <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_CLIENT_EMAIL</code> এবং{" "}
             <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono text-xs">FIREBASE_PRIVATE_KEY</code> সেট করে সার্ভার রিস্টার্ট করুন।

@@ -1,10 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.URL ||
-    "https://ncpbakalia.netlify.app";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ncp-bakalia.com";
   const routes = [
     "",
     "/about",
