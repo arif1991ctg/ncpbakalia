@@ -47,7 +47,7 @@ This guide walks through deploying the **National Citizen Party (NCP) – Bakali
    ```bash
    git push -u origin main
    ```
-2. Go to [vercel.com/new](https://vercel.com/new) and import `ncpbakalia/ncpbakalia`.
+2. Go to [vercel.com/new](https://vercel.com/new) and import `arif1991ctg/ncpbakalia`.
 3. Add these **Environment Variables** in Vercel:
    - `NEXT_PUBLIC_FIREBASE_API_KEY`
    - `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
