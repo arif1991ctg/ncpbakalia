@@ -86,7 +86,7 @@ export function HeroCarouselClient({
               <img
                 src={slide.url}
                 alt={slide.caption || `এনসিপি বাকলিয়া হিরো ছবি ${toBengaliDigits(idx + 1)}`}
-                loading={idx === 0 ? "eager" : "lazy"}
+                loading="eager"
                 className="h-full w-full object-cover object-center"
               />
             </div>
