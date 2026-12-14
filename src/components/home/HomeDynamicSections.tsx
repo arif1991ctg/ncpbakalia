@@ -13,7 +13,11 @@ import {
   Compass,
   PhoneCall,
 } from "lucide-react";
-import { formatTelHref, sortTopPairFirst } from "@/lib/utils/members";
+import {
+  formatTelHref,
+  isCallablePhone,
+  sortTopPairFirst,
+} from "@/lib/utils/members";
 import {
   getCommitteeMembers,
   getGalleryImages,
@@ -392,13 +396,19 @@ export async function HomeLeadersSection() {
                         <span className="text-base font-extrabold tracking-wide text-[#004D38] tabular-nums">
                           {member.phone}
                         </span>
-                        <a
-                          href={formatTelHref(member.phone)}
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
-                        >
-                          <PhoneCall className="h-3.5 w-3.5" />
-                          <span>কল করুন</span>
-                        </a>
+                        {isCallablePhone(member.phone) ? (
+                          <a
+                            href={formatTelHref(member.phone)}
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
+                          >
+                            <PhoneCall className="h-3.5 w-3.5" />
+                            <span>কল করুন</span>
+                          </a>
+                        ) : (
+                          <span className="inline-flex w-full items-center justify-center rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 text-xs font-semibold text-slate-500">
+                            পূর্ণাঙ্গ নম্বর এখনো যুক্ত হয়নি
+                          </span>
+                        )}
                       </div>
                     </div>
                   )}

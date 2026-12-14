@@ -17,6 +17,7 @@ import { toBengaliDigits } from "@/lib/utils/bengali";
 import {
   TOP_LEADERS_GROUP_LABEL,
   formatTelHref,
+  isCallablePhone,
   isTopLeaderDesignation,
   sortTopPairFirst,
 } from "@/lib/utils/members";
@@ -228,13 +229,19 @@ export function MembersDirectoryClient({
                               <div className="text-base font-extrabold tracking-wide text-[#004D38] tabular-nums sm:text-lg">
                                 {member.phone}
                               </div>
-                              <a
-                                href={formatTelHref(member.phone)}
-                                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:text-sm"
-                              >
-                                <PhoneCall className="h-4 w-4" />
-                                <span>কল করুন</span>
-                              </a>
+                              {isCallablePhone(member.phone) ? (
+                                <a
+                                  href={formatTelHref(member.phone)}
+                                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:text-sm"
+                                >
+                                  <PhoneCall className="h-4 w-4" />
+                                  <span>কল করুন</span>
+                                </a>
+                              ) : (
+                                <span className="inline-flex w-full items-center justify-center rounded-lg border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs font-semibold text-slate-500 sm:text-sm">
+                                  পূর্ণাঙ্গ নম্বর এখনো যুক্ত হয়নি
+                                </span>
+                              )}
                             </div>
                           )}
 

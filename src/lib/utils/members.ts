@@ -23,6 +23,16 @@ export function formatTelHref(phone: string): string {
   return `tel:${cleaned}`;
 }
 
+/**
+ * Checks whether a stored phone value contains a callable number
+ * (e.g., excludes masked placeholders like "01**********").
+ */
+export function isCallablePhone(phone: string | null | undefined): boolean {
+  if (!phone || phone.includes("*")) return false;
+  const digits = phone.replace(/\D/g, "");
+  return digits.length >= 6;
+}
+
 export function findOfficeSecretary(
   members: CommitteeMember[]
 ): CommitteeMember | null {
