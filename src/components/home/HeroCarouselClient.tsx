@@ -142,10 +142,12 @@ export function HeroCarouselClient({
         )}
 
         {/* Bottom caption + indicator pills */}
-        <div className="absolute inset-x-3 bottom-3 z-30 flex items-end justify-between gap-3 sm:inset-x-4 sm:bottom-3.5">
-          <p className="line-clamp-1 rounded-lg bg-black/35 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-sm sm:text-xs">
-            {currentSlide.caption || "জাতীয় নাগরিক পার্টি • বাকলিয়া থানা"}
-          </p>
+        <div className="absolute inset-x-3 bottom-3 z-30 flex items-center justify-between gap-3 sm:inset-x-4 sm:bottom-3.5">
+          <div className="min-w-0 max-w-[75%] rounded-lg bg-black/45 px-2.5 py-1 backdrop-blur-sm">
+            <p className="truncate text-[11px] font-semibold leading-normal text-white/95 sm:text-xs">
+              {currentSlide.caption || "জাতীয় নাগরিক পার্টি • বাকলিয়া থানা"}
+            </p>
+          </div>
 
           {count > 1 && (
             <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label="হিরো স্লাইডসমূহ">
