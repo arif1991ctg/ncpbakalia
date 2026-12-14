@@ -192,6 +192,7 @@ export async function saveHeroBannerAction(payload: {
   subtitle: string;
   description: string;
   background_image_url: string;
+  slider_images?: string[];
   overlay_opacity: number;
   cta_about_label: string;
   cta_news_label: string;
@@ -210,6 +211,16 @@ export async function saveHeroBannerAction(payload: {
     return { success: false, message: "হিরো ব্যানারের মূল শিরোনাম আবশ্যক।" };
   }
 
+  const normalizedSlides = Array.isArray(payload.slider_images)
+    ? Array.from(
+        new Set(
+          payload.slider_images
+            .map((url) => (typeof url === "string" ? url.trim() : ""))
+            .filter(Boolean)
+        )
+      )
+    : [];
+
   const now = new Date().toISOString();
   const record = {
     badge_text: payload.badge_text.trim() || null,
@@ -217,6 +228,7 @@ export async function saveHeroBannerAction(payload: {
     subtitle: payload.subtitle.trim() || null,
     description: payload.description.trim() || null,
     background_image_url: payload.background_image_url.trim() || null,
+    slider_images: normalizedSlides,
     overlay_opacity: Math.min(
       0.95,
       Math.max(0.2, Number(payload.overlay_opacity) || 0.78)

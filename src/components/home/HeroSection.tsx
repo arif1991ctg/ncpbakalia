@@ -8,15 +8,75 @@ import {
   Users,
   Bell,
   CalendarCheck,
-  Shield,
+  Sparkles,
 } from "lucide-react";
 import {
   getHeroSettings,
   getOrganizationStats,
 } from "@/lib/data/public-queries";
 import { toBengaliDigits } from "@/lib/utils/bengali";
-import { SmartImage } from "@/components/ui/SmartImage";
 import { SetupRequiredBanner } from "@/components/ui/StateBlocks";
+import {
+  HeroCarouselClient,
+  type HeroSlideItem,
+} from "@/components/home/HeroCarouselClient";
+
+const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
+  {
+    url: "/images/ncp-hero-unity.jpg",
+    caption: "বাকলিয়া থানায় নাগরিক ঐক্য ও গণমানুষের স্বতঃস্ফূর্ত অংশগ্রহণ",
+  },
+  {
+    url: "/images/ncp-hero-civic.jpg",
+    caption: "আধুনিক, স্বচ্ছ ও জনকল্যাণমুখী বাকলিয়া গড়ার অঙ্গীকার",
+  },
+  {
+    url: "/images/ncp-hero-bg.jpg",
+    caption: "চট্টগ্রাম মহানগর • বাকলিয়া থানা সাংগঠনিক ইউনিট",
+  },
+];
+
+function buildHeroSlides(hero: {
+  background_image_url: string | null;
+  slider_images?: string[];
+  subtitle: string | null;
+} | null): HeroSlideItem[] {
+  const seen = new Set<string>();
+  const list: HeroSlideItem[] = [];
+
+  const pushUnique = (url: string | null | undefined, caption?: string) => {
+    const clean = url?.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    list.push({ url: clean, caption });
+  };
+
+  if (hero?.background_image_url) {
+    pushUnique(
+      hero.background_image_url,
+      hero.subtitle || "জাতীয় নাগরিক পার্টি (এনসিপি) • বাকলিয়া থানা কমিটি"
+    );
+  }
+
+  const customSlides = Array.isArray(hero?.slider_images)
+    ? hero.slider_images
+    : [];
+  customSlides.forEach((url, index) => {
+    pushUnique(
+      url,
+      `জাতীয় নাগরিক পার্টি • সাংগঠনিক মুহূর্ত ${toBengaliDigits(index + 1)}`
+    );
+  });
+
+  // Always guarantee at least multiple bright showcase slides even when admin only uploaded 1 photo
+  if (customSlides.length === 0) {
+    for (const def of DEFAULT_HERO_SLIDES) {
+      pushUnique(def.url, def.caption);
+    }
+  }
+
+  return list;
+}
 
 export async function HeroSection() {
   const [heroRes, stats] = await Promise.all([
@@ -25,222 +85,203 @@ export async function HeroSection() {
   ]);
 
   const hero = heroRes.data;
-  const overlayOpacity = hero?.overlay_opacity ?? 0.78;
-  const bgUrl = hero?.background_image_url;
+  const slides = buildHeroSlides(hero);
 
   return (
-    <section className="relative overflow-hidden bg-[#003829] text-white">
-      {/* Dynamic Background Image from Database */}
-      {bgUrl ? (
-        <div className="absolute inset-0">
-          <SmartImage
-            src={bgUrl}
-            alt={hero?.title || "এনসিপি বাকলিয়া থানা কমিটি"}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
-        </div>
-      ) : (
+    <section className="relative overflow-hidden bg-gradient-to-br from-[#02241a] via-[#004D38] to-[#022c20] text-white">
+      {/* Subtle Blurred Ambient Backdrop from Lead Visual */}
+      {slides[0]?.url && (
         <div
           aria-hidden="true"
-          className="ncp-civic-pattern absolute inset-0 bg-gradient-to-br from-[#003325] via-[#006A4E] to-[#004D38]"
-        />
+          className="pointer-events-none absolute inset-0 overflow-hidden opacity-20"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={slides[0].url}
+            alt=""
+            className="h-full w-full scale-110 object-cover blur-2xl"
+          />
+        </div>
       )}
 
-      {/* Subtle Deep Green & Red Civic Overlay */}
+      {/* Ambient Civic Glows */}
       <div
         aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          background: `linear-gradient(125deg, rgba(0, 51, 37, ${Math.min(
-            0.94,
-            overlayOpacity + 0.08
-          )}) 0%, rgba(0, 106, 78, ${overlayOpacity}) 55%, rgba(0, 56, 41, ${Math.min(
-            0.92,
-            overlayOpacity + 0.06
-          )}) 100%)`,
-        }}
+        className="ncp-civic-pattern pointer-events-none absolute inset-0 opacity-35"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#E63946]/20 blur-3xl sm:h-[26rem] sm:w-[26rem]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"
       />
 
-      {/* Subtle Red Crescent/Arc Accent */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#E63946]/18 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/12 blur-3xl"
-      />
-
-      <div className="relative mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+      <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-5 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8 lg:pb-16 lg:pt-12">
         {!heroRes.isConfigured && (
-          <div className="mb-8">
+          <div className="mb-6">
             <SetupRequiredBanner context="হোমপেজের হিরো ব্যানার, সংবাদ ও অন্যান্য সকল ডায়নামিক তথ্য" />
           </div>
         )}
 
-        <div className="grid items-center gap-7 sm:gap-10 lg:grid-cols-12">
-          {/* Left Hero Copy */}
-          <div className="animate-fade-up min-w-0 space-y-5 sm:space-y-6 lg:col-span-8">
-            {/* Official NCP Pill */}
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-50 backdrop-blur-sm sm:px-4 sm:py-1.5 sm:text-sm">
-              <span className="h-2 w-2 rounded-full bg-[#E63946]" />
-              <span>
+        {/* Main Hero Grid: Bright Sliding Carousel on top for mobile, side-by-side for desktop */}
+        <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Showcase Image Carousel (First in mobile viewport so picture is immediately crystal clear!) */}
+          <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
+            <HeroCarouselClient slides={slides} />
+          </div>
+
+          {/* Editorial Copy & Sparkling NCP Branding */}
+          <div className="animate-fade-up order-2 min-w-0 space-y-4 sm:space-y-5 lg:order-1 lg:col-span-6">
+            {/* Sparkling NCP Pill */}
+            <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-emerald-200/25 bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-emerald-50 shadow-sm backdrop-blur-md sm:px-4 sm:text-xs">
+              <Sparkles className="ncp-sparkle-dot h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span className="ncp-shimmer-text text-xs font-black tracking-[0.16em] sm:text-sm">
+                NCP
+              </span>
+              <span className="h-3 w-px bg-white/25" aria-hidden="true" />
+              <span className="truncate">
                 {hero?.badge_text ||
-                  "জাতীয় নাগরিক পার্টি (এনসিপি) • চট্টগ্রাম মহানগর"}
+                  "জাতীয় নাগরিক পার্টি • চট্টগ্রাম মহানগর"}
               </span>
             </div>
 
             {hero ? (
-              <>
-                <div className="space-y-2.5 sm:space-y-3">
-                  {hero.subtitle && (
-                    <p className="text-sm font-bold tracking-wide text-emerald-200 sm:text-lg">
-                      {hero.subtitle}
-                    </p>
-                  )}
-                  <h1 className="text-[26px] font-bold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-5xl">
-                    {hero.title}
-                  </h1>
-                </div>
-
+              <div className="space-y-2.5 sm:space-y-3">
+                {hero.subtitle && (
+                  <p className="text-xs font-bold tracking-wide text-emerald-200 sm:text-base">
+                    {hero.subtitle}
+                  </p>
+                )}
+                <h1 className="text-2xl font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                  {hero.title}
+                </h1>
                 {hero.description && (
-                  <p className="max-w-2xl text-sm leading-relaxed text-emerald-50/90 sm:text-lg">
+                  <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
                     {hero.description}
                   </p>
                 )}
-              </>
+              </div>
             ) : (
               <div className="space-y-2.5 sm:space-y-3">
-                <p className="text-sm font-bold tracking-wide text-emerald-200 sm:text-lg">
+                <p className="text-xs font-bold tracking-wide text-emerald-200 sm:text-base">
                   বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর, বাংলাদেশ
                 </p>
-                <h1 className="text-[26px] font-bold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-5xl">
-                  জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি
+                <h1 className="text-2xl font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                  নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার
                 </h1>
-                <p className="max-w-2xl rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-emerald-100">
+                <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
                   {heroRes.isConfigured
-                    ? "হিরো ব্যানারের শিরোনাম ও সাংগঠনিক বার্তা এখনো ডাটাবেসে যুক্ত করা হয়নি। এডমিন ড্যাশবোর্ড থেকে হিরো ব্যানার সেট করুন।"
+                    ? "বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।"
                     : "ডাটাবেস সংযোগ করার পর এডমিন ড্যাশবোর্ড থেকে এই হিরো ব্যানারের ছবি, শিরোনাম ও বার্তা সরাসরি পরিবর্তন করা যাবে।"}
                 </p>
               </div>
             )}
 
-            {/* Required 3 CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3.5 sm:pt-2">
+            {/* 3 Accessible CTA Buttons */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3">
               <Link
                 href="/about"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
                 <Info className="h-4 w-4 shrink-0 text-[#006A4E]" />
-                <span className="truncate">{hero?.cta_about_label || "আমাদের সম্পর্কে"}</span>
+                <span className="truncate">
+                  {hero?.cta_about_label || "আমাদের সম্পর্কে"}
+                </span>
               </Link>
 
               <Link
                 href="/news"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
                 <Newspaper className="h-4 w-4 shrink-0" />
-                <span className="truncate">{hero?.cta_news_label || "সর্বশেষ সংবাদ"}</span>
+                <span className="truncate">
+                  {hero?.cta_news_label || "সর্বশেষ সংবাদ"}
+                </span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               </Link>
 
               <Link
                 href="/contact"
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/35 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:w-auto sm:px-5 sm:py-3 sm:text-sm"
               >
                 <PhoneCall className="h-4 w-4 shrink-0" />
                 <span>{hero?.cta_contact_label || "যোগাযোগ করুন"}</span>
               </Link>
             </div>
           </div>
+        </div>
 
-          {/* Right Civic Snapshot Card (Live DB Counts) */}
-          <div className="min-w-0 lg:col-span-4">
-            <div className="rounded-2xl border border-white/15 bg-[#002B1F]/75 p-4 shadow-2xl backdrop-blur-md sm:p-6">
-              <div className="mb-3.5 flex items-center justify-between border-b border-white/15 pb-3 sm:mb-4">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-4 w-4 shrink-0 text-[#E63946] sm:h-5 sm:w-5" />
-                  <h2 className="text-sm font-bold text-white sm:text-base">
-                    সাংগঠনিক তথ্যচিত্র
-                  </h2>
-                </div>
-                <span className="rounded-full bg-[#006A4E] px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100">
-                  লাইভ ডাটা
-                </span>
+        {/* Sleek Glassmorphic 4-Metric Organization Bar */}
+        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:mt-10 sm:grid-cols-4 sm:gap-4">
+          <Link
+            href="/news"
+            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
+              <Newspaper className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+                {toBengaliDigits(stats.newsCount)}
               </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                <Link
-                  href="/news"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
-                >
-                  <div className="flex items-center justify-between text-emerald-200">
-                    <Newspaper className="h-4 w-4" />
-                    <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                  </div>
-                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
-                    {toBengaliDigits(stats.newsCount)}
-                  </div>
-                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">প্রকাশিত সংবাদ</div>
-                </Link>
-
-                <Link
-                  href="/leaders"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
-                >
-                  <div className="flex items-center justify-between text-emerald-200">
-                    <Users className="h-4 w-4" />
-                    <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                  </div>
-                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
-                    {toBengaliDigits(stats.membersCount)}
-                  </div>
-                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">কমিটি সদস্য</div>
-                </Link>
-
-                <Link
-                  href="/notices"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
-                >
-                  <div className="flex items-center justify-between text-[#E63946]">
-                    <Bell className="h-4 w-4" />
-                    <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                  </div>
-                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
-                    {toBengaliDigits(stats.noticesCount)}
-                  </div>
-                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">দাপ্তরিক নোটিশ</div>
-                </Link>
-
-                <Link
-                  href="/programs"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
-                >
-                  <div className="flex items-center justify-between text-emerald-200">
-                    <CalendarCheck className="h-4 w-4" />
-                    <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
-                  </div>
-                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
-                    {toBengaliDigits(stats.programsCount)}
-                  </div>
-                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">কর্মসূচি</div>
-                </Link>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-xl bg-white/5 px-3.5 py-2.5 text-xs text-emerald-100">
-                <span>সাংগঠনিক ইউনিট পরিচিতি</span>
-                <Link
-                  href="/committee"
-                  className="font-bold text-white underline-offset-4 hover:underline"
-                >
-                  কমিটি দেখুন →
-                </Link>
+              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+                প্রকাশিত সংবাদ
               </div>
             </div>
-          </div>
+          </Link>
+
+          <Link
+            href="/leaders"
+            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
+              <Users className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+                {toBengaliDigits(stats.membersCount)}
+              </div>
+              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+                কমিটি সদস্য
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/notices"
+            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E63946]/20 text-rose-200">
+              <Bell className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+                {toBengaliDigits(stats.noticesCount)}
+              </div>
+              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+                দাপ্তরিক নোটিশ
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            href="/programs"
+            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
+              <CalendarCheck className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+                {toBengaliDigits(stats.programsCount)}
+              </div>
+              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+                কর্মসূচি
+              </div>
+            </div>
+          </Link>
         </div>
       </div>
     </section>

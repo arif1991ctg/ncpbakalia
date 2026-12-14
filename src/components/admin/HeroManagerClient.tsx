@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { Loader2, Save, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, Images, Loader2, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import type { HeroSettings } from "@/types/database";
 import { saveHeroBannerAction } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
@@ -32,11 +32,42 @@ export function HeroManagerClient({
       "জনগণের ভোটাধিকার, স্বচ্ছ স্থানীয় নেতৃত্ব এবং বাকলিয়ার প্রতিটি ওয়ার্ডে নাগরিক অধিকার প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।",
     background_image_url:
       initialHero?.background_image_url ?? "/images/ncp-hero-bg.jpg",
+    slider_images: Array.isArray(initialHero?.slider_images)
+      ? initialHero.slider_images
+      : [],
     overlay_opacity: initialHero?.overlay_opacity ?? 0.78,
     cta_about_label: initialHero?.cta_about_label ?? "আমাদের সম্পর্কে",
     cta_news_label: initialHero?.cta_news_label ?? "সর্বশেষ সংবাদ",
     cta_contact_label: initialHero?.cta_contact_label ?? "যোগাযোগ করুন",
   });
+  const [newSlideUrl, setNewSlideUrl] = useState("");
+
+  const addSlideUrl = (rawUrl: string) => {
+    const clean = rawUrl.trim();
+    if (!clean) return;
+    setForm((prev) => {
+      if (prev.slider_images.includes(clean)) return prev;
+      return { ...prev, slider_images: [...prev.slider_images, clean] };
+    });
+    setNewSlideUrl("");
+  };
+
+  const moveSlide = (index: number, direction: -1 | 1) => {
+    setForm((prev) => {
+      const next = [...prev.slider_images];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return { ...prev, slider_images: next };
+    });
+  };
+
+  const removeSlide = (index: number) => {
+    setForm((prev) => ({
+      ...prev,
+      slider_images: prev.slider_images.filter((_, i) => i !== index),
+    }));
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -201,11 +232,109 @@ export function HeroManagerClient({
         </div>
 
         <ImageUploadField
-          label="হিরো ব্যাকগ্রাউন্ড ছবি"
+          label="মূল হিরো ব্যানার ছবি (স্লাইড ১)"
           folder="hero"
           value={form.background_image_url}
           onChange={(url) => setForm({ ...form, background_image_url: url })}
         />
+
+        {/* Multi-Slide Carousel Management */}
+        <div className="space-y-3 rounded-xl border border-[#DBE7E1] bg-[#F7FBF9] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-bold text-[#0D1B16]">
+                <Images className="h-4 w-4 text-[#006A4E]" />
+                <span>স্লাইডার ছবিসমূহ (একাধিক ছবি স্লাইডিং)</span>
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600">
+                মূল ছবির পাশাপাশি এখানে আরও ছবি যোগ করলে হোমপেজ হিরোতে পর্যায়ক্রমে স্লাইড হবে। খালি রাখলে ডিফল্ট এনসিপি ছবিগুলো স্লাইড হবে।
+              </p>
+            </div>
+            <span className="rounded-full bg-[#E8F4EE] px-2.5 py-1 text-xs font-bold text-[#006A4E]">
+              অতিরিক্ত স্লাইড: {form.slider_images.length}টি
+            </span>
+          </div>
+
+          <ImageUploadField
+            label="নতুন স্লাইড ছবি আপলোড / লিংক যোগ করুন"
+            folder="hero"
+            value={newSlideUrl}
+            onChange={(url) => {
+              if (url && url !== newSlideUrl) {
+                addSlideUrl(url);
+              } else {
+                setNewSlideUrl(url);
+              }
+            }}
+          />
+
+          {newSlideUrl.trim() && (
+            <button
+              type="button"
+              onClick={() => addSlideUrl(newSlideUrl)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#004D38]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>স্লাইডারে যুক্ত করুন</span>
+            </button>
+          )}
+
+          {form.slider_images.length > 0 && (
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {form.slider_images.map((slideUrl, idx) => (
+                <div
+                  key={`${slideUrl}-${idx}`}
+                  className="flex items-center gap-3 rounded-xl border border-[#DBE7E1] bg-white p-2.5 shadow-xs"
+                >
+                  <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={slideUrl}
+                      alt={`স্লাইড ${idx + 1}`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#0D1B16]">
+                      অতিরিক্ত স্লাইড #{idx + 1}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {slideUrl}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moveSlide(idx, -1)}
+                      disabled={idx === 0}
+                      aria-label="উপরে নিন"
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveSlide(idx, 1)}
+                      disabled={idx === form.slider_images.length - 1}
+                      aria-label="নিচে নিন"
+                      className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50 disabled:opacity-35"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeSlide(idx)}
+                      aria-label="স্লাইড মুছুন"
+                      className="rounded-lg border border-red-200 p-1.5 text-[#E63946] hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div>
           <label className="mb-1 block text-xs font-bold sm:text-sm">

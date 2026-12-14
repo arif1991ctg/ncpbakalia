@@ -96,3 +96,63 @@ body {
   background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+
+/* Holographic sparkling NCP shimmer animations */
+@keyframes ncp-shimmer-sweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes ncp-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2) rotate(20deg);
+  }
+}
+
+@keyframes ncp-glow-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px rgba(110, 231, 183, 0.45))
+      drop-shadow(0 0 22px rgba(230, 57, 70, 0.25));
+  }
+  50% {
+    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.85))
+      drop-shadow(0 0 34px rgba(16, 185, 129, 0.65));
+  }
+}
+
+.ncp-shimmer-text {
+  background: linear-gradient(
+    115deg,
+    #ffffff 0%,
+    #a7f3d0 22%,
+    #fde68a 42%,
+    #ffffff 55%,
+    #ff7a85 75%,
+    #ffffff 100%
+  );
+  background-size: 260% 260%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation:
+    ncp-shimmer-sweep 2.8s ease-in-out infinite,
+    ncp-glow-pulse 2.2s ease-in-out infinite;
+}
+
+.ncp-sparkle-dot {
+  animation: ncp-star-twinkle 1.4s ease-in-out infinite;
+}

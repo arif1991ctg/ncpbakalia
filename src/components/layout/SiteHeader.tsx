@@ -3,15 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Menu,
-  X,
-  Mail,
-  MapPin,
-  ShieldCheck,
-  Bell,
-  CalendarDays,
-} from "lucide-react";
+import { Menu, X, ShieldCheck } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 
 const NAV_ITEMS = [
@@ -86,6 +78,14 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
             </Link>
           );
         })}
+        <Link
+          href="/admin"
+          title="এডমিন প্যানেল"
+          className="ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#006A4E]/20 bg-[#F4F8F6] px-2.5 py-1.5 text-[12px] font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          <span>এডমিন</span>
+        </Link>
       </nav>
 
       {/* Tablet Condensed Nav + Mobile Trigger */}
@@ -126,7 +126,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
           <div
             aria-hidden="true"
             onClick={() => setOpenForPath(null)}
-            className="fixed inset-x-0 bottom-0 top-24 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
+            className="fixed inset-x-0 bottom-0 top-16 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
           />
           <nav
             id="mobile-nav-drawer"
@@ -180,67 +180,22 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
 
 export function SiteHeader({
   email = "ncpbakalia@gmail.com",
-  locationLabel = "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর",
-  todayLabel = "",
 }: {
   email?: string;
   locationLabel?: string;
   todayLabel?: string;
 }) {
   return (
-    <header className="sticky top-0 z-40 w-full bg-white shadow-sm">
-      {/* Top Civic Utility Strip */}
-      <div className="border-b border-[#004D38] bg-[#003829] text-emerald-50">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1.5 text-[11px] sm:px-6 sm:text-xs lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-x-4 gap-y-1">
-            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
-              <MapPin className="h-3 w-3 shrink-0 text-[#E63946] sm:h-3.5 sm:w-3.5" />
-              <span className="truncate">{locationLabel}</span>
-            </span>
-            {todayLabel && (
-              <span className="hidden shrink-0 items-center gap-1.5 text-emerald-200/90 md:inline-flex">
-                <CalendarDays className="h-3.5 w-3.5 text-emerald-300" />
-                <span>{todayLabel}</span>
-              </span>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <a
-              href={`mailto:${email}`}
-              className="hidden items-center gap-1.5 text-emerald-100 transition hover:text-white sm:inline-flex"
-            >
-              <Mail className="h-3.5 w-3.5 text-emerald-300" />
-              <span>{email}</span>
-            </a>
-            <Link
-              href="/notices"
-              className="inline-flex items-center gap-1 rounded bg-[#E63946] px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-[#C81E2B]"
-            >
-              <Bell className="h-3 w-3 shrink-0" />
-              <span className="sm:hidden">নোটিশ</span>
-              <span className="hidden sm:inline">নোটিশ বোর্ড</span>
-            </Link>
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1 text-emerald-200 transition hover:text-white"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              <span>এডমিন</span>
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Navigation Bar */}
+    <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
+      {/* Main Navigation Bar (clean top header without civic utility strip) */}
       <div className="relative border-b-2 border-[#006A4E]/15 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
           <Link
             href="/"
             aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা হোম"
             className="min-w-0 flex-1 rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#006A4E] xl:flex-initial"
           >
-            <NcpLogo />
+            <NcpLogo compact />
           </Link>
 
           <Suspense fallback={<StaticDesktopNav />}>

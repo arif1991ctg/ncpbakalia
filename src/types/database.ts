@@ -91,6 +91,7 @@ export interface HeroSettings {
   subtitle: string | null;
   description: string | null;
   background_image_url: string | null;
+  slider_images?: string[];
   overlay_opacity: number;
   cta_about_label: string;
   cta_news_label: string;

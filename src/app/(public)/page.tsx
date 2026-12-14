@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, PhoneCall } from "lucide-react";
 import { HeroSection } from "@/components/home/HeroSection";
+import { NcpOpeningSplash } from "@/components/home/NcpOpeningSplash";
 import {
   HomeAboutVisionSection,
   HomeGallerySection,
@@ -23,12 +24,13 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
+      <NcpOpeningSplash />
       <PageViewTracker pagePath="/" pageTitle="হোম | এনসিপি বাকলিয়া" />
 
       {/* Dynamic Hero Banner */}
       <Suspense
         fallback={
-          <div className="min-h-[480px] animate-pulse bg-[#004D38]" />
+          <div className="min-h-[420px] animate-pulse bg-[#004D38]" />
         }
       >
         <HeroSection />
@@ -99,29 +101,36 @@ export default function HomePage() {
       </Suspense>
 
       {/* Citizen Outreach CTA */}
-      <section className="bg-white py-14">
+      <section className="bg-white py-10 sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-[#DBE7E1] bg-gradient-to-r from-[#F4F8F6] via-white to-emerald-50/70 p-8 shadow-xs md:flex-row md:items-center">
-            <div className="max-w-2xl space-y-2">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#E63946]/10 px-3 py-1 text-xs font-bold text-[#C81E2B]">
-                জনসম্পৃক্ততা ও নাগরিক মতামত
-              </span>
-              <h2 className="text-2xl font-bold text-[#0D1B16] sm:text-3xl">
-                বাকলিয়ার উন্নয়নে আপনার মতামত ও অংশগ্রহণ জরুরি
-              </h2>
-              <p className="text-sm text-slate-600 sm:text-base">
-                নাগরিক সমস্যা, সাংগঠনিক পরামর্শ কিংবা কমিটিতে যুক্ত হতে চাইলে সরাসরি
-                আমাদের সাথে যোগাযোগ করুন।
-              </p>
+          <div className="relative overflow-hidden rounded-3xl border border-[#DBE7E1] bg-gradient-to-br from-[#02241a] via-[#004D38] to-[#022c20] p-6 text-white shadow-lg sm:p-10">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#E63946]/20 blur-3xl"
+            />
+            <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+              <div className="max-w-2xl space-y-2.5">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-bold text-emerald-100 backdrop-blur-sm">
+                  <span className="h-2 w-2 rounded-full bg-[#E63946]" />
+                  জনসম্পৃক্ততা ও নাগরিক মতামত
+                </span>
+                <h2 className="text-xl font-extrabold text-white sm:text-3xl">
+                  বাকলিয়ার উন্নয়নে আপনার মতামত ও অংশগ্রহণ জরুরি
+                </h2>
+                <p className="text-sm text-emerald-50/90 sm:text-base">
+                  নাগরিক সমস্যা, সাংগঠনিক পরামর্শ কিংবা কমিটিতে যুক্ত হতে চাইলে সরাসরি
+                  আমাদের সাথে যোগাযোগ করুন।
+                </p>
+              </div>
+              <Link
+                href="/contact"
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:w-auto"
+              >
+                <PhoneCall className="h-4 w-4 text-[#006A4E]" />
+                <span>যোগাযোগ করুন</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-            <Link
-              href="/contact"
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#006A4E] px-6 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#004D38]"
-            >
-              <PhoneCall className="h-4 w-4" />
-              <span>যোগাযোগ করুন</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
         </div>
       </section>
