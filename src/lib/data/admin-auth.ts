@@ -56,7 +56,7 @@ export async function getAdminSession(): Promise<{
         uid = verified.uid;
       }
     } else {
-      const adminAuth = getAdminAuth();
+      const adminAuth = await getAdminAuth();
       if (adminAuth) {
         const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
         uid = decoded.uid;

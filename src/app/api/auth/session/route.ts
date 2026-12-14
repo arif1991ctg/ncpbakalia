@@ -6,7 +6,7 @@ import { ADMIN_SESSION_COOKIE } from "@/lib/firebase/config";
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
 
 export async function POST(request: Request) {
-  const adminAuth = getAdminAuth();
+  const adminAuth = await getAdminAuth();
   const db = getAdminFirestore();
 
   if (!adminAuth || !db) {
