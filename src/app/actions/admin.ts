@@ -1093,7 +1093,7 @@ export async function saveSiteSettingsAction(payload: {
             payload.location_bn.trim() || "চট্টগ্রাম মহানগর, বাংলাদেশ",
           location_en:
             payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
-          email: payload.email.trim() || "ncpbak@gmail.com",
+          email: payload.email.trim() || "ncpbakalia@gmail.com",
           website: payload.website.trim() || "ncp-bakalia.com",
           phone: payload.phone.trim() || null,
           office_address_bn: payload.office_address_bn.trim() || null,
@@ -1372,7 +1372,7 @@ export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
         committee_name_en: "Bakalia Thana Committee",
         location_bn: "চট্টগ্রাম মহানগর, বাংলাদেশ",
         location_en: "Chattogram Metropolitan, Bangladesh",
-        email: "ncpbak@gmail.com",
+        email: "ncpbakalia@gmail.com",
         website: "ncp-bakalia.com",
         phone: null,
         office_address_bn:

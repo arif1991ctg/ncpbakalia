@@ -13,26 +13,36 @@ import {
   TwitterXIcon,
   YoutubeIcon,
 } from "@/components/brand/SocialIcons";
-import { getSiteSettings } from "@/lib/data/public-queries";
+import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
+import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 
 export async function SiteFooter() {
-  const { data: settings } = await getSiteSettings();
+  const [{ data: settings }, membersRes] = await Promise.all([
+    getSiteSettings(),
+    getCommitteeMembers(),
+  ]);
+
+  const officeSecretary = findOfficeSecretary(membersRes.data);
+  const contactName = officeSecretary?.full_name || "মোঃ ফয়সাল";
+  const contactDesignation = officeSecretary?.designation || "দপ্তর সম্পাদক";
+  const phone = officeSecretary?.phone || settings?.phone || "01619-757468";
 
   const orgEn = settings?.organization_name_en || "National Citizen Party (NCP)";
   const committeeEn = settings?.committee_name_en || "Bakalia Thana Committee";
   const locationEn =
     settings?.location_en || "Chattogram Metropolitan, Bangladesh";
-  const email = settings?.email || "ncpbak@gmail.com";
+  const email = settings?.email || "ncpbakalia@gmail.com";
   const website = settings?.website || "ncp-bakalia.com";
-  const phone = settings?.phone || null;
   const addressBn =
     settings?.office_address_bn || "বাকলিয়া থানা, চট্টগ্রাম মহানগর, বাংলাদেশ";
+  const facebookUrl =
+    settings?.facebook_url || "https://www.facebook.com/share/18ztTxJuyz/";
 
   const socialLinks = [
     {
       label: "Facebook",
-      url: settings?.facebook_url,
+      url: facebookUrl,
       icon: FacebookIcon,
     },
     {
@@ -175,14 +185,19 @@ export async function SiteFooter() {
                   <span className="min-w-0 break-words text-emerald-100/90">{addressBn}</span>
                 </div>
                 {phone && (
-                  <div className="flex items-center gap-2.5">
-                    <Phone className="h-4 w-4 shrink-0 text-emerald-300" />
-                    <a
-                      href={`tel:${phone}`}
-                      className="min-w-0 break-all text-emerald-100 transition hover:text-white"
-                    >
-                      {phone}
-                    </a>
+                  <div className="flex items-start gap-2.5">
+                    <Phone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-emerald-200">
+                        {contactDesignation}: {contactName}
+                      </div>
+                      <a
+                        href={formatTelHref(phone)}
+                        className="inline-block break-all font-bold tracking-wide text-white tabular-nums transition hover:underline"
+                      >
+                        {phone}
+                      </a>
+                    </div>
                   </div>
                 )}
                 <div className="flex items-center gap-2.5">

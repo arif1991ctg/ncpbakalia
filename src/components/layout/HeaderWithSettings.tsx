@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/layout/SiteHeader";
 
 export async function HeaderWithSettings() {
   const { data } = await getSiteSettings();
-  const email = data?.email || "ncpbak@gmail.com";
+  const email = data?.email || "ncpbakalia@gmail.com";
   const locationLabel = data
     ? `${data.committee_name_bn}, ${data.location_bn}`
     : "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর";

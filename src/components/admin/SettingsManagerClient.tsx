@@ -35,7 +35,7 @@ export function SettingsManagerClient({
     location_bn: settings?.location_bn ?? "চট্টগ্রাম মহানগর, বাংলাদেশ",
     location_en:
       settings?.location_en ?? "Chattogram Metropolitan, Bangladesh",
-    email: settings?.email ?? "ncpbak@gmail.com",
+    email: settings?.email ?? "ncpbakalia@gmail.com",
     website: settings?.website ?? "ncp-bakalia.com",
     phone: settings?.phone ?? "",
     office_address_bn: settings?.office_address_bn ?? "",

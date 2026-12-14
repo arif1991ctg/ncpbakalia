@@ -6,6 +6,8 @@ import {
   Phone,
   Clock,
   Globe,
+  PhoneCall,
+  UserCheck,
 } from "lucide-react";
 import {
   FacebookIcon,
@@ -13,7 +15,8 @@ import {
   TwitterXIcon,
   YoutubeIcon,
 } from "@/components/brand/SocialIcons";
-import { getSiteSettings } from "@/lib/data/public-queries";
+import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
+import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
 import { SectionSkeleton } from "@/components/ui/StateBlocks";
@@ -26,18 +29,29 @@ export const metadata: Metadata = {
 };
 
 async function ContactInfoPanel() {
-  const { data: settings } = await getSiteSettings();
+  const [{ data: settings }, membersRes] = await Promise.all([
+    getSiteSettings(),
+    getCommitteeMembers(),
+  ]);
 
-  const email = settings?.email || "ncpbak@gmail.com";
+  const officeSecretary = findOfficeSecretary(membersRes.data);
+  const contactName = officeSecretary?.full_name || "মোঃ ফয়সাল";
+  const contactDesignation = officeSecretary?.designation || "দপ্তর সম্পাদক";
+  const contactPhone =
+    officeSecretary?.phone || settings?.phone || "01619-757468";
+
+  const email = settings?.email || "ncpbakalia@gmail.com";
   const website = settings?.website || "ncp-bakalia.com";
   const address =
     settings?.office_address_bn ||
     "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চট্টগ্রাম মহানগর, বাংলাদেশ";
-  const phone = settings?.phone;
   const hours = settings?.office_hours_bn;
 
+  const facebookUrl =
+    settings?.facebook_url || "https://www.facebook.com/share/18ztTxJuyz/";
+
   const socials = [
-    { name: "Facebook", url: settings?.facebook_url, icon: FacebookIcon },
+    { name: "Facebook", url: facebookUrl, icon: FacebookIcon },
     { name: "YouTube", url: settings?.youtube_url, icon: YoutubeIcon },
     { name: "X / Twitter", url: settings?.twitter_url, icon: TwitterXIcon },
     { name: "Instagram", url: settings?.instagram_url, icon: InstagramIcon },
@@ -54,7 +68,47 @@ async function ContactInfoPanel() {
           Metropolitan
         </p>
 
-        <div className="mt-6 space-y-4 text-sm">
+        {/* Office Secretary Dedicated Contact Card */}
+        <div className="mt-5 rounded-xl border border-white/20 bg-[#002B1F]/70 p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-emerald-200">
+            <UserCheck className="h-4 w-4 shrink-0 text-[#E63946]" />
+            <span>যোগাযোগের জন্য দায়িত্বপ্রাপ্ত</span>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-base font-bold text-white sm:text-lg">
+                {contactName}
+              </div>
+              <span className="mt-1 inline-block rounded-md bg-[#E63946] px-2.5 py-0.5 text-xs font-bold text-white">
+                {contactDesignation}
+              </span>
+            </div>
+          </div>
+
+          {contactPhone && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
+              <div className="flex items-center gap-2">
+                <Phone className="h-4 w-4 shrink-0 text-emerald-300" />
+                <a
+                  href={formatTelHref(contactPhone)}
+                  className="text-lg font-extrabold tracking-wide text-white tabular-nums hover:underline"
+                >
+                  {contactPhone}
+                </a>
+              </div>
+              <a
+                href={formatTelHref(contactPhone)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-[#004D38] shadow-xs transition hover:bg-emerald-50 sm:text-sm"
+              >
+                <PhoneCall className="h-4 w-4 text-[#006A4E]" />
+                <span>কল করুন</span>
+              </a>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 space-y-4 text-sm">
           <div className="flex items-start gap-3">
             <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
             <div className="min-w-0">
@@ -75,21 +129,6 @@ async function ContactInfoPanel() {
               </a>
             </div>
           </div>
-
-          {phone && (
-            <div className="flex items-start gap-3">
-              <Phone className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
-              <div className="min-w-0">
-                <div className="font-bold text-emerald-200">ফোন নম্বর</div>
-                <a
-                  href={`tel:${phone}`}
-                  className="mt-0.5 inline-block break-all text-white hover:underline"
-                >
-                  {phone}
-                </a>
-              </div>
-            </div>
-          )}
 
           {hours && (
             <div className="flex items-start gap-3">

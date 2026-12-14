@@ -22,3 +22,17 @@ export function formatTelHref(phone: string): string {
   const cleaned = phone.replace(/[^+\d]/g, "");
   return `tel:${cleaned}`;
 }
+
+export function findOfficeSecretary(
+  members: CommitteeMember[]
+): CommitteeMember | null {
+  return (
+    members.find((m) => m.designation.trim() === "দপ্তর সম্পাদক") ??
+    members.find(
+      (m) =>
+        m.designation.includes("দপ্তর সম্পাদক") &&
+        !m.designation.includes("সহ-")
+    ) ??
+    null
+  );
+}
