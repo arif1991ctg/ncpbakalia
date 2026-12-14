@@ -41,10 +41,11 @@ async function DashboardOverviewContent({
   searchParamsPromise: Promise<{ error?: string }>;
 }) {
   const session = await requireAdmin();
-  const role = session.profile.role;
-  const isApprover = canApproveContent(role);
+  const profile = session.profile;
+  const role = profile.role;
+  const isApprover = canApproveContent(profile);
   const displayDesignation =
-    session.profile.designation?.trim() || getRoleLabelBn(role);
+    profile.designation?.trim() || getRoleLabelBn(role);
 
   const [stats, pendingItems, resolvedSearchParams] = await Promise.all([
     getAdminAnalyticsSummary(),
@@ -67,7 +68,7 @@ async function DashboardOverviewContent({
       sub: `মোট সংবাদ: ${toBengaliDigits(stats.totalNews)}`,
       icon: Newspaper,
       color: "bg-emerald-50 text-emerald-700",
-      href: canAccessNews(role) ? "/admin/news" : "/admin",
+      href: canAccessNews(profile) ? "/admin/news" : "/admin",
     },
     {
       label: "কমিটি সদস্য",
@@ -75,7 +76,7 @@ async function DashboardOverviewContent({
       sub: "সক্রিয় প্রোফাইল",
       icon: Users,
       color: "bg-teal-50 text-teal-700",
-      href: canManageMembers(role) ? "/admin/members" : "/admin",
+      href: canManageMembers(profile) ? "/admin/members" : "/admin",
     },
     {
       label: "অপঠিত নাগরিক বার্তা",
@@ -83,7 +84,7 @@ async function DashboardOverviewContent({
       sub: "যোগাযোগ ইনবক্স",
       icon: Mail,
       color: "bg-[#E63946]/10 text-[#E63946]",
-      href: canAccessMessages(role) ? "/admin/messages" : "/admin",
+      href: canAccessMessages(profile) ? "/admin/messages" : "/admin",
     },
   ];
 
@@ -132,7 +133,7 @@ async function DashboardOverviewContent({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {canAccessNews(role) && (
+          {canAccessNews(profile) && (
             <Link
               href="/admin/news"
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white hover:bg-[#004D38]"
@@ -140,7 +141,7 @@ async function DashboardOverviewContent({
               <span>+ নতুন সংবাদ</span>
             </Link>
           )}
-          {canAccessNoticesPrograms(role) && (
+          {canAccessNoticesPrograms(profile) && (
             <Link
               href="/admin/notices"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
@@ -148,7 +149,15 @@ async function DashboardOverviewContent({
               <span>+ নতুন নোটিশ ও কর্মসূচি</span>
             </Link>
           )}
-          {canAccessGallery(role) && !canAccessNoticesPrograms(role) && (
+          {canManageMembers(profile) && (
+            <Link
+              href="/admin/members"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+            >
+              <span>+ কমিটি সদস্য ও ছবি</span>
+            </Link>
+          )}
+          {canAccessGallery(profile) && !canAccessNoticesPrograms(profile) && (
             <Link
               href="/admin/gallery"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
@@ -156,9 +165,9 @@ async function DashboardOverviewContent({
               <span>+ গ্যালারি ছবি</span>
             </Link>
           )}
-          {canAccessTicker(role) &&
-            !canAccessNews(role) &&
-            canAccessNoticesPrograms(role) && (
+          {canAccessTicker(profile) &&
+            !canAccessNews(profile) &&
+            canAccessNoticesPrograms(profile) && (
               <Link
                 href="/admin/ticker"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
@@ -166,13 +175,13 @@ async function DashboardOverviewContent({
                 <span>ব্রেকিং নিউজ</span>
               </Link>
             )}
-          {canManageUsers(role) && (
+          {canManageUsers(profile) && (
             <Link
               href="/admin/users"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <UserCog className="h-3.5 w-3.5 text-[#006A4E]" />
-              <span>ইউজার ব্যবস্থাপনা</span>
+              <span>ইউজার ও রোল টিক</span>
             </Link>
           )}
         </div>

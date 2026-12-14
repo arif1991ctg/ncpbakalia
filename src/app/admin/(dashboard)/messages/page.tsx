@@ -1,15 +1,22 @@
 import React, { Suspense } from "react";
-import { canManageSiteConfig, requireAdmin } from "@/lib/data/admin-auth";
+import {
+  canApproveContent,
+  canManageSiteConfig,
+  requirePermission,
+} from "@/lib/data/admin-auth";
 import { getAdminContactMessages } from "@/lib/data/admin-queries";
 import { MessagesManagerClient } from "@/components/admin/MessagesManagerClient";
 
 async function MessagesAdminContent() {
-  const session = await requireAdmin(["super_admin", "admin", "office_secretary"]);
+  const session = await requirePermission("messages");
   const messages = await getAdminContactMessages();
   return (
     <MessagesManagerClient
       messages={messages}
-      canDelete={canManageSiteConfig(session.profile.role)}
+      canDelete={
+        canApproveContent(session.profile) ||
+        canManageSiteConfig(session.profile)
+      }
     />
   );
 }

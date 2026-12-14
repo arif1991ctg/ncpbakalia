@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 import { getAdminSession } from "@/lib/data/admin-auth";
+import { hasPermission, type AdminPermissionKey } from "@/lib/auth/permissions";
 import { getCloudinaryConfig } from "@/lib/cloudinary/config";
 
-const ALLOWED_FOLDERS = new Set([
-  "news",
-  "members",
-  "gallery",
-  "hero",
-  "notices",
-]);
+const FOLDER_PERMISSION_MAP: Record<
+  "news" | "members" | "gallery" | "hero" | "notices",
+  AdminPermissionKey
+> = {
+  news: "news",
+  members: "members",
+  gallery: "gallery",
+  hero: "hero",
+  notices: "notices_programs",
+};
+
+const ALLOWED_FOLDERS = new Set(Object.keys(FOLDER_PERMISSION_MAP));
 
 export async function POST(request: Request) {
   const auth = await getAdminSession();
@@ -35,8 +41,16 @@ export async function POST(request: Request) {
     body = {};
   }
 
-  const folderName =
-    body.folder && ALLOWED_FOLDERS.has(body.folder) ? body.folder : "news";
+  const folderName = (
+    body.folder && ALLOWED_FOLDERS.has(body.folder) ? body.folder : "news"
+  ) as keyof typeof FOLDER_PERMISSION_MAP;
+  const requiredPermission = FOLDER_PERMISSION_MAP[folderName];
+  if (!hasPermission(auth.session.profile, requiredPermission)) {
+    return NextResponse.json(
+      { error: "এই বিভাগে ছবি বা ফাইল আপলোডের অনুমতি নেই।" },
+      { status: 403 }
+    );
+  }
   const folder = `ncp-bakalia/${folderName}`;
   const timestamp = Math.round(Date.now() / 1000);
 

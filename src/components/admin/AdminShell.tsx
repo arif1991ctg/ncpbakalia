@@ -21,6 +21,7 @@ import {
   UserCog,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
+import { hasPermission } from "@/lib/auth/permissions";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { signOutAdminAction } from "@/app/actions/admin";
 
@@ -43,12 +44,16 @@ export function AdminShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const role = profile.role;
-  const isSuperAdmin = role === "super_admin";
-  const isAdminOrSuper = role === "super_admin" || role === "admin";
-  const canNews = isAdminOrSuper || role === "press_secretary" || role === "editor";
-  const canNotices = isAdminOrSuper || role === "office_secretary" || role === "editor";
-  const canGallery = isAdminOrSuper || role === "press_secretary" || role === "editor";
-  const canMessages = isAdminOrSuper || role === "office_secretary";
+  const canApprove = hasPermission(profile, "approve_publish");
+  const canNews = hasPermission(profile, "news");
+  const canNotices = hasPermission(profile, "notices_programs");
+  const canTicker = hasPermission(profile, "ticker");
+  const canGallery = hasPermission(profile, "gallery");
+  const canMessages = hasPermission(profile, "messages");
+  const canMembers = hasPermission(profile, "members");
+  const canHero = hasPermission(profile, "hero");
+  const canUsers = hasPermission(profile, "users");
+  const canSettings = hasPermission(profile, "settings");
 
   const displayDesignation =
     profile.designation || ROLE_LABELS[role] || role;
@@ -56,7 +61,7 @@ export function AdminShell({
   const navItems = [
     {
       href: "/admin",
-      label: isAdminOrSuper ? "ড্যাশবোর্ড ও অনুমোদন" : "ড্যাশবোর্ড",
+      label: canApprove ? "ড্যাশবোর্ড ও অনুমোদন" : "ড্যাশবোর্ড",
       icon: LayoutDashboard,
       allowed: true,
     },
@@ -76,7 +81,7 @@ export function AdminShell({
       href: "/admin/ticker",
       label: "চলমান ঘোষণা বার",
       icon: Megaphone,
-      allowed: true,
+      allowed: canTicker,
     },
     {
       href: "/admin/gallery",
@@ -94,25 +99,25 @@ export function AdminShell({
       href: "/admin/members",
       label: "কমিটি ও নেতৃবৃন্দ",
       icon: Users,
-      allowed: isAdminOrSuper,
+      allowed: canMembers,
     },
     {
       href: "/admin/hero",
       label: "হিরো ব্যানার",
       icon: Sparkles,
-      allowed: isAdminOrSuper,
+      allowed: canHero,
     },
     {
       href: "/admin/users",
       label: "ব্যবহারকারী ও ভূমিকা",
       icon: UserCog,
-      allowed: isSuperAdmin,
+      allowed: canUsers,
     },
     {
       href: "/admin/settings",
       label: "সাইট সেটিংস ও পরিচিতি",
       icon: Settings,
-      allowed: isAdminOrSuper,
+      allowed: canSettings,
     },
   ].filter((item) => item.allowed);
 

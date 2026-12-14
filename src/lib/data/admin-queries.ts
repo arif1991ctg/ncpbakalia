@@ -1,5 +1,6 @@
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
+import { resolveUserPermissions } from "@/lib/auth/permissions";
 import type {
   AdminProfile,
   AnalyticsSummary,
@@ -219,8 +220,9 @@ export async function getAdminProfilesList(): Promise<AdminProfile[]> {
   const snap = await db.collection("admin_profiles").get();
   return snap.docs
     .map((d) => {
-      const raw = d.data() as Omit<AdminProfile, "id"> & {
+      const raw = d.data() as Omit<AdminProfile, "id" | "permissions"> & {
         password_hash?: string;
+        permissions?: Partial<Record<string, unknown>>;
       };
       return {
         id: d.id,
@@ -229,6 +231,7 @@ export async function getAdminProfilesList(): Promise<AdminProfile[]> {
         email: raw.email,
         role: raw.role,
         designation: raw.designation ?? null,
+        permissions: resolveUserPermissions(raw.role, raw.permissions),
         is_active: raw.is_active,
         created_at: raw.created_at,
         updated_at: raw.updated_at,

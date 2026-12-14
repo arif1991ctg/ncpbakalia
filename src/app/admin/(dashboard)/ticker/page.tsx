@@ -1,21 +1,15 @@
 import React, { Suspense } from "react";
-import { canApproveContent, requireAdmin } from "@/lib/data/admin-auth";
+import { canApproveContent, requirePermission } from "@/lib/data/admin-auth";
 import { getAdminTickerList } from "@/lib/data/admin-queries";
 import { TickerManagerClient } from "@/components/admin/TickerManagerClient";
 
 async function TickerAdminContent() {
-  const session = await requireAdmin([
-    "super_admin",
-    "admin",
-    "office_secretary",
-    "press_secretary",
-    "editor",
-  ]);
+  const session = await requirePermission("ticker");
   const messages = await getAdminTickerList();
   return (
     <TickerManagerClient
       messages={messages}
-      canPublishDirectly={canApproveContent(session.profile.role)}
+      canPublishDirectly={canApproveContent(session.profile)}
     />
   );
 }

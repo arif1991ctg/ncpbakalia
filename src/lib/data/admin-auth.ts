@@ -6,6 +6,12 @@ import {
   getFirebaseAdminConfig,
 } from "@/lib/firebase/config";
 import { verifySignedSessionToken } from "@/lib/auth/session";
+import {
+  hasPermission,
+  resolveUserPermissions,
+  type AdminPermissionKey,
+  type PermissionSubject,
+} from "@/lib/auth/permissions";
 import type { AdminProfile, AdminRole } from "@/types/database";
 
 export interface AdminSession {
@@ -73,8 +79,9 @@ export async function getAdminSession(): Promise<{
       return { session: null, isConfigured: true, reason: "not_admin" };
     }
 
-    const raw = snap.data() as Omit<AdminProfile, "id"> & {
+    const raw = snap.data() as Omit<AdminProfile, "id" | "permissions"> & {
       password_hash?: string;
+      permissions?: Partial<Record<string, unknown>>;
     };
     const profile: AdminProfile = {
       id: snap.id,
@@ -83,6 +90,7 @@ export async function getAdminSession(): Promise<{
       email: raw.email,
       role: raw.role,
       designation: raw.designation ?? null,
+      permissions: resolveUserPermissions(raw.role, raw.permissions),
       is_active: raw.is_active,
       created_at: raw.created_at,
       updated_at: raw.updated_at,
@@ -123,67 +131,56 @@ export async function requireAdmin(
   return result.session;
 }
 
-export function canPublishDirectly(role: AdminRole): boolean {
-  return role === "super_admin" || role === "admin";
+export async function requirePermission(
+  permission: AdminPermissionKey
+): Promise<AdminSession> {
+  const session = await requireAdmin();
+  if (!hasPermission(session.profile, permission)) {
+    redirect("/admin?error=forbidden");
+  }
+  return session;
 }
 
-export function canApproveContent(role: AdminRole): boolean {
-  return role === "super_admin" || role === "admin";
+export function canPublishDirectly(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "approve_publish");
 }
 
-export function canManageSiteConfig(role: AdminRole): boolean {
-  return role === "super_admin" || role === "admin";
+export function canApproveContent(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "approve_publish");
 }
 
-export function canManageMembers(role: AdminRole): boolean {
-  return role === "super_admin" || role === "admin";
+export function canManageHero(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "hero");
 }
 
-export function canManageUsers(role: AdminRole): boolean {
-  return role === "super_admin";
+export function canManageSiteConfig(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "settings");
 }
 
-export function canAccessNews(role: AdminRole): boolean {
-  return (
-    role === "super_admin" ||
-    role === "admin" ||
-    role === "press_secretary" ||
-    role === "editor"
-  );
+export function canManageMembers(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "members");
 }
 
-export function canAccessNoticesPrograms(role: AdminRole): boolean {
-  return (
-    role === "super_admin" ||
-    role === "admin" ||
-    role === "office_secretary" ||
-    role === "editor"
-  );
+export function canManageUsers(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "users");
 }
 
-export function canAccessGallery(role: AdminRole): boolean {
-  return (
-    role === "super_admin" ||
-    role === "admin" ||
-    role === "press_secretary" ||
-    role === "editor"
-  );
+export function canAccessNews(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "news");
 }
 
-export function canAccessTicker(role: AdminRole): boolean {
-  return (
-    role === "super_admin" ||
-    role === "admin" ||
-    role === "office_secretary" ||
-    role === "press_secretary" ||
-    role === "editor"
-  );
+export function canAccessNoticesPrograms(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "notices_programs");
 }
 
-export function canAccessMessages(role: AdminRole): boolean {
-  return (
-    role === "super_admin" ||
-    role === "admin" ||
-    role === "office_secretary"
-  );
+export function canAccessGallery(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "gallery");
+}
+
+export function canAccessTicker(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "ticker");
+}
+
+export function canAccessMessages(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "messages");
 }

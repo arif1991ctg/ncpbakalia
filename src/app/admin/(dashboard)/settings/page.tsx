@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { canManageUsers, requireAdmin } from "@/lib/data/admin-auth";
+import { canManageUsers, requirePermission } from "@/lib/data/admin-auth";
 import {
   getAdminProfilesList,
   getAdminSiteSettings,
@@ -7,18 +7,19 @@ import {
 import { SettingsManagerClient } from "@/components/admin/SettingsManagerClient";
 
 async function SettingsAdminContent() {
-  const session = await requireAdmin(["super_admin", "admin"]);
-  const isSuper = canManageUsers(session.profile.role);
+  const session = await requirePermission("settings");
+  const allowUserMgmt = canManageUsers(session.profile);
   const [settings, profiles] = await Promise.all([
     getAdminSiteSettings(),
-    isSuper ? getAdminProfilesList() : Promise.resolve([]),
+    allowUserMgmt ? getAdminProfilesList() : Promise.resolve([]),
   ]);
 
   return (
     <SettingsManagerClient
       settings={settings}
       adminProfiles={profiles}
-      isSuperAdmin={isSuper}
+      canManageUsers={allowUserMgmt}
+      currentUserRole={session.profile.role}
     />
   );
 }

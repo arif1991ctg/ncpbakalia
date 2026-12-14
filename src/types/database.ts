@@ -1,3 +1,5 @@
+import type { AdminPermissions } from "@/lib/auth/permissions";
+
 export type AdminRole =
   | "super_admin"
   | "admin"
@@ -33,6 +35,7 @@ export interface AdminProfile {
   email: string;
   role: AdminRole;
   designation: string | null;
+  permissions?: AdminPermissions;
   is_active: boolean;
   created_at: string;
   updated_at: string;

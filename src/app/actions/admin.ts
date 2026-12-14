@@ -13,6 +13,7 @@ import {
   canAccessNoticesPrograms,
   canAccessTicker,
   canApproveContent,
+  canManageHero,
   canManageMembers,
   canManageSiteConfig,
   canManageUsers,
@@ -20,6 +21,10 @@ import {
   requireAdmin,
   type AdminSession,
 } from "@/lib/data/admin-auth";
+import {
+  resolveUserPermissions,
+  type AdminPermissions,
+} from "@/lib/auth/permissions";
 import { createSlug } from "@/lib/utils/bengali";
 import type {
   AdminRole,
@@ -62,7 +67,7 @@ function buildPublishAndApprovalMeta(
   requestedPublish: boolean,
   now: string
 ) {
-  const canPublish = canApproveContent(session.profile.role);
+  const canPublish = canApproveContent(session.profile);
   const submitterDesignation =
     session.profile.designation || getRoleLabelBn(session.profile.role);
 
@@ -113,10 +118,10 @@ export async function reviewPendingContentAction(
   decision: "approve" | "reject"
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile.role)) {
+  if (!canApproveContent(session.profile)) {
     return {
       success: false,
-      message: "শুধুমাত্র এডমিন বা সুপার এডমিন অনুমোদন করতে পারবেন।",
+      message: "শুধুমাত্র অনুমোদনপ্রাপ্ত এডমিন কন্টেন্ট অনুমোদন করতে পারবেন।",
     };
   }
   if (!ALLOWED_REVIEW_COLLECTIONS.has(collection)) {
@@ -184,8 +189,8 @@ export async function saveHeroBannerAction(payload: {
   cta_contact_label: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageSiteConfig(session.profile.role)) {
-    return { success: false, message: "এই পরিবর্তনের জন্য এডমিন অনুমতি প্রয়োজন।" };
+  if (!canManageHero(session.profile)) {
+    return { success: false, message: "হিরো ব্যানার পরিবর্তনের অনুমতি নেই।" };
   }
 
   const db = getAdminFirestore();
@@ -244,7 +249,7 @@ export async function upsertTickerAction(payload: {
   display_order: number;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessTicker(session.profile.role)) {
+  if (!canAccessTicker(session.profile)) {
     return { success: false, message: "এই অংশে আপনার অনুমতি নেই।" };
   }
 
@@ -295,7 +300,7 @@ export async function toggleTickerAction(
   is_active: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile.role)) {
+  if (!canApproveContent(session.profile)) {
     return {
       success: false,
       message: "প্রকাশ বা বন্ধ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
@@ -324,7 +329,7 @@ export async function toggleTickerAction(
 
 export async function deleteTickerAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessTicker(session.profile.role)) {
+  if (!canAccessTicker(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
   const db = getAdminFirestore();
@@ -332,7 +337,7 @@ export async function deleteTickerAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("ticker_messages").doc(id);
-    if (!canApproveContent(session.profile.role)) {
+    if (!canApproveContent(session.profile)) {
       const snap = await docRef.get();
       const data = snap.data();
       if (data?.is_active || data?.submitted_by_id !== session.userId) {
@@ -368,10 +373,10 @@ export async function upsertNewsAction(payload: {
   author_name: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNews(session.profile.role)) {
+  if (!canAccessNews(session.profile)) {
     return {
       success: false,
-      message: "সংবাদ ব্যবস্থাপনার অনুমতি শুধুমাত্র প্রচার ও প্রকাশনা সম্পাদক বা এডমিনের।",
+      message: "সংবাদ ব্যবস্থাপনার অনুমতি আপনার অ্যাকাউন্টে সক্রিয় নেই।",
     };
   }
 
@@ -453,7 +458,7 @@ export async function toggleNewsPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile.role)) {
+  if (!canApproveContent(session.profile)) {
     return {
       success: false,
       message: "সংবাদ প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
@@ -490,7 +495,7 @@ export async function toggleNewsPublishAction(
 
 export async function deleteNewsAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNews(session.profile.role)) {
+  if (!canAccessNews(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 
@@ -499,7 +504,7 @@ export async function deleteNewsAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("news_articles").doc(id);
-    if (!canApproveContent(session.profile.role)) {
+    if (!canApproveContent(session.profile)) {
       const snap = await docRef.get();
       const data = snap.data();
       if (data?.is_published || data?.submitted_by_id !== session.userId) {
@@ -539,7 +544,7 @@ export async function upsertMemberAction(payload: {
   is_active: boolean;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageMembers(session.profile.role)) {
+  if (!canManageMembers(session.profile)) {
     return { success: false, message: "কমিটি সদস্য ব্যবস্থাপনার অনুমতি নেই।" };
   }
 
@@ -598,7 +603,7 @@ export async function bulkImportMembersAction(
   }>
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageMembers(session.profile.role)) {
+  if (!canManageMembers(session.profile)) {
     return { success: false, message: "কমিটি সদস্য ব্যবস্থাপনার অনুমতি নেই।" };
   }
 
@@ -657,11 +662,41 @@ export async function bulkImportMembersAction(
   }
 }
 
+export async function updateMemberPhotoAction(
+  id: string,
+  photo_url: string
+): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canManageMembers(session.profile)) {
+    return { success: false, message: "সদস্যের ছবি পরিবর্তনের অনুমতি নেই।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  try {
+    await db
+      .collection("committee_members")
+      .doc(id)
+      .update({
+        photo_url: photo_url.trim() || null,
+        updated_at: new Date().toISOString(),
+      });
+    revalidatePath("/");
+    revalidatePath("/committee");
+    revalidatePath("/leaders");
+    revalidatePath("/admin/members");
+    return { success: true, message: "সদস্যের ছবি সফলভাবে আপডেট হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
 export async function reorderMemberOrderAction(
   orderedIds: string[]
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageMembers(session.profile.role)) {
+  if (!canManageMembers(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 
@@ -685,7 +720,7 @@ export async function reorderMemberOrderAction(
 
 export async function deleteMemberAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageMembers(session.profile.role)) {
+  if (!canManageMembers(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 
@@ -720,10 +755,10 @@ export async function upsertNoticeAction(payload: {
   is_published: boolean;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNoticesPrograms(session.profile.role)) {
+  if (!canAccessNoticesPrograms(session.profile)) {
     return {
       success: false,
-      message: "নোটিশ ব্যবস্থাপনার অনুমতি শুধুমাত্র দপ্তর সম্পাদক বা এডমিনের।",
+      message: "নোটিশ ব্যবস্থাপনার অনুমতি আপনার অ্যাকাউন্টে সক্রিয় নেই।",
     };
   }
 
@@ -772,7 +807,7 @@ export async function upsertNoticeAction(payload: {
 
 export async function deleteNoticeAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNoticesPrograms(session.profile.role)) {
+  if (!canAccessNoticesPrograms(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 
@@ -781,7 +816,7 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("notices").doc(id);
-    if (!canApproveContent(session.profile.role)) {
+    if (!canApproveContent(session.profile)) {
       const snap = await docRef.get();
       const data = snap.data();
       if (data?.is_published || data?.submitted_by_id !== session.userId) {
@@ -817,10 +852,10 @@ export async function upsertProgramAction(payload: {
   is_published: boolean;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNoticesPrograms(session.profile.role)) {
+  if (!canAccessNoticesPrograms(session.profile)) {
     return {
       success: false,
-      message: "কর্মসূচি ব্যবস্থাপনার অনুমতি শুধুমাত্র দপ্তর সম্পাদক বা এডমিনের।",
+      message: "কর্মসূচি ব্যবস্থাপনার অনুমতি আপনার অ্যাকাউন্টে সক্রিয় নেই।",
     };
   }
 
@@ -873,7 +908,7 @@ export async function upsertProgramAction(payload: {
 
 export async function deleteProgramAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessNoticesPrograms(session.profile.role)) {
+  if (!canAccessNoticesPrograms(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 
@@ -882,7 +917,7 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("programs").doc(id);
-    if (!canApproveContent(session.profile.role)) {
+    if (!canApproveContent(session.profile)) {
       const snap = await docRef.get();
       const data = snap.data();
       if (data?.is_published || data?.submitted_by_id !== session.userId) {
@@ -915,10 +950,10 @@ export async function createGalleryImageAction(payload: {
   event_date: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessGallery(session.profile.role)) {
+  if (!canAccessGallery(session.profile)) {
     return {
       success: false,
-      message: "ফটো গ্যালারি ব্যবস্থাপনার অনুমতি শুধুমাত্র প্রচার ও প্রকাশনা সম্পাদক বা এডমিনের।",
+      message: "ফটো গ্যালারি ব্যবস্থাপনার অনুমতি আপনার অ্যাকাউন্টে সক্রিয় নেই।",
     };
   }
 
@@ -963,7 +998,7 @@ export async function toggleGalleryPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile.role)) {
+  if (!canApproveContent(session.profile)) {
     return {
       success: false,
       message: "গ্যালারি ছবি প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
@@ -992,7 +1027,7 @@ export async function toggleGalleryPublishAction(
 
 export async function deleteGalleryImageAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessGallery(session.profile.role)) {
+  if (!canAccessGallery(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
   const db = getAdminFirestore();
@@ -1000,7 +1035,7 @@ export async function deleteGalleryImageAction(id: string): Promise<ActionResult
 
   try {
     const docRef = db.collection("gallery_images").doc(id);
-    if (!canApproveContent(session.profile.role)) {
+    if (!canApproveContent(session.profile)) {
       const snap = await docRef.get();
       const data = snap.data();
       if (data?.is_published || data?.submitted_by_id !== session.userId) {
@@ -1052,7 +1087,7 @@ export async function saveSiteSettingsAction(payload: {
   committee_units_json: string;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageSiteConfig(session.profile.role)) {
+  if (!canManageSiteConfig(session.profile)) {
     return { success: false, message: "সেটিংস পরিবর্তনের অনুমতি নেই।" };
   }
 
@@ -1133,7 +1168,7 @@ export async function updateMessageStatusAction(
   status: ContactMessageStatus
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canAccessMessages(session.profile.role)) {
+  if (!canAccessMessages(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
   const db = getAdminFirestore();
@@ -1153,7 +1188,10 @@ export async function deleteContactMessageAction(
   id: string
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageSiteConfig(session.profile.role)) {
+  if (
+    !canApproveContent(session.profile) &&
+    !canManageSiteConfig(session.profile)
+  ) {
     return { success: false, message: "বার্তা মুছে ফেলার অনুমতি নেই।" };
   }
 
@@ -1178,12 +1216,19 @@ export async function createAdminUserAction(payload: {
   password: string;
   role: AdminRole;
   is_active: boolean;
+  permissions?: Partial<AdminPermissions>;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageUsers(session.profile.role)) {
+  if (!canManageUsers(session.profile)) {
     return {
       success: false,
-      message: "শুধুমাত্র সুপার এডমিন নতুন ব্যবহারকারী তৈরি করতে পারেন।",
+      message: "নতুন ব্যবহারকারী ও ভূমিকা নির্ধারণের অনুমতি নেই।",
+    };
+  }
+  if (payload.role === "super_admin" && session.profile.role !== "super_admin") {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন নতুন সুপার এডমিন তৈরি করতে পারেন।",
     };
   }
 
@@ -1242,12 +1287,17 @@ export async function createAdminUserAction(payload: {
     }
 
     const now = new Date().toISOString();
+    const resolvedPermissions = resolveUserPermissions(
+      payload.role,
+      payload.permissions
+    );
     await db.collection("admin_profiles").add({
       username,
       full_name: fullName,
       designation,
       email: email || `${username.toLowerCase()}@ncp-bakalia.com`,
       role: payload.role,
+      permissions: resolvedPermissions,
       password_hash: hashPassword(password),
       is_active: payload.is_active,
       created_at: now,
@@ -1272,20 +1322,21 @@ export async function updateAdminUserAction(payload: {
   full_name?: string;
   designation?: string;
   new_password?: string;
+  permissions?: Partial<AdminPermissions>;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageUsers(session.profile.role)) {
+  if (!canManageUsers(session.profile)) {
     return {
       success: false,
-      message: "শুধুমাত্র সুপার এডমিন ব্যবহারকারী ও ভূমিকা পরিবর্তন করতে পারেন।",
+      message: "ব্যবহারকারী ও ভূমিকা পরিবর্তনের অনুমতি নেই।",
     };
   }
 
   if (payload.id === session.userId) {
-    if (!payload.is_active || payload.role !== "super_admin") {
+    if (!payload.is_active || payload.role !== session.profile.role) {
       return {
         success: false,
-        message: "নিরাপত্তার জন্য আপনি নিজের সুপার এডমিন অ্যাকাউন্ট ব্লক বা ভূমিকা কমাতে পারবেন না।",
+        message: "নিরাপত্তার জন্য আপনি নিজের অ্যাকাউন্ট নিষ্ক্রিয় বা রোল পরিবর্তন করতে পারবেন না।",
       };
     }
   }
@@ -1293,9 +1344,39 @@ export async function updateAdminUserAction(payload: {
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
+  const targetRef = db.collection("admin_profiles").doc(payload.id);
+  const targetSnap = await targetRef.get();
+  if (!targetSnap.exists) {
+    return { success: false, message: "ব্যবহারকারী খুঁজে পাওয়া যায়নি।" };
+  }
+  const existingData = targetSnap.data() as {
+    role: AdminRole;
+    permissions?: Partial<Record<string, unknown>>;
+  };
+
+  if (session.profile.role !== "super_admin") {
+    if (
+      existingData.role === "super_admin" ||
+      payload.role === "super_admin"
+    ) {
+      return {
+        success: false,
+        message: "শুধুমাত্র সুপার এডমিন সুপার এডমিন অ্যাকাউন্ট পরিবর্তন করতে পারবেন।",
+      };
+    }
+  }
+
+  const roleChanged = existingData.role !== payload.role;
+  const resolvedPermissions = payload.permissions
+    ? resolveUserPermissions(payload.role, payload.permissions)
+    : roleChanged
+      ? resolveUserPermissions(payload.role, null)
+      : resolveUserPermissions(payload.role, existingData.permissions);
+
   const updates: Record<string, unknown> = {
     role: payload.role,
     is_active: payload.is_active,
+    permissions: resolvedPermissions,
     updated_at: new Date().toISOString(),
   };
 
@@ -1316,9 +1397,10 @@ export async function updateAdminUserAction(payload: {
   }
 
   try {
-    await db.collection("admin_profiles").doc(payload.id).update(updates);
+    await targetRef.update(updates);
     revalidatePath("/admin/users");
     revalidatePath("/admin/settings");
+    revalidatePath("/admin");
     return { success: true, message: "ব্যবহারকারীর তথ্য ও ভূমিকা হালনাগাদ হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -1327,13 +1409,13 @@ export async function updateAdminUserAction(payload: {
 
 export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageUsers(session.profile.role)) {
+  if (!canManageUsers(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
   if (id === session.userId) {
     return {
       success: false,
-      message: "আপনি নিজের চলমান সুপার এডমিন অ্যাকাউন্ট মুছে ফেলতে পারবেন না।",
+      message: "আপনি নিজের চলমান অ্যাকাউন্ট মুছে ফেলতে পারবেন না।",
     };
   }
 
@@ -1341,7 +1423,18 @@ export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
-    await db.collection("admin_profiles").doc(id).delete();
+    const targetRef = db.collection("admin_profiles").doc(id);
+    const targetSnap = await targetRef.get();
+    if (
+      session.profile.role !== "super_admin" &&
+      targetSnap.data()?.role === "super_admin"
+    ) {
+      return {
+        success: false,
+        message: "শুধুমাত্র সুপার এডমিন সুপার এডমিন অ্যাকাউন্ট মুছতে পারবেন।",
+      };
+    }
+    await targetRef.delete();
     revalidatePath("/admin/users");
     revalidatePath("/admin/settings");
     return { success: true, message: "ব্যবহারকারী মুছে ফেলা হয়েছে।" };
@@ -1352,7 +1445,7 @@ export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
 
 export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageSiteConfig(session.profile.role)) {
+  if (!canManageSiteConfig(session.profile)) {
     return { success: false, message: "অনুমতি নেই।" };
   }
 

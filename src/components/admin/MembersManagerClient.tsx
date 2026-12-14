@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useMemo, useState, useTransition } from "react";
 import {
   Plus,
   Pencil,
@@ -11,16 +11,20 @@ import {
   X,
   Loader2,
   Upload,
+  Camera,
+  Search,
 } from "lucide-react";
 import type { CommitteeMember } from "@/types/database";
 import {
   bulkImportMembersAction,
   deleteMemberAction,
   reorderMemberOrderAction,
+  updateMemberPhotoAction,
   upsertMemberAction,
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { SmartImage } from "@/components/ui/SmartImage";
+import { uploadFileToCloudinary } from "@/lib/cloudinary/client-upload";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 
 interface MemberFormState {
@@ -61,12 +65,57 @@ export function MembersManagerClient({
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [uploadingMemberId, setUploadingMemberId] = useState<string | null>(null);
   const [form, setForm] = useState<MemberFormState>(() =>
     EMPTY_MEMBER(members.length + 1)
   );
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
+
+  const isFiltered = searchQuery.trim().length > 0;
+  const visibleMembers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return members;
+    return members.filter(
+      (m) =>
+        m.full_name.toLowerCase().includes(q) ||
+        m.designation.toLowerCase().includes(q) ||
+        (m.unit_name ?? "").toLowerCase().includes(q) ||
+        (m.phone ?? "").toLowerCase().includes(q)
+    );
+  }, [members, searchQuery]);
+
+  const handleQuickPhotoUpload = async (
+    member: CommitteeMember,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setFeedback(null);
+    setUploadingMemberId(member.id);
+    try {
+      const { secureUrl } = await uploadFileToCloudinary(file, {
+        folder: "members",
+        normalizePortrait: true,
+      });
+      const res = await updateMemberPhotoAction(member.id, secureUrl);
+      setFeedback({ ok: res.success, msg: `${member.full_name}: ${res.message}` });
+    } catch (err) {
+      setFeedback({
+        ok: false,
+        msg:
+          err instanceof Error
+            ? err.message
+            : "ছবি আপলোড করতে সমস্যা হয়েছে।",
+      });
+    } finally {
+      setUploadingMemberId(null);
+    }
+  };
 
   const openCreate = () => {
     setForm(EMPTY_MEMBER(members.length + 1));
@@ -161,6 +210,18 @@ export function MembersManagerClient({
         </div>
       </div>
 
+      <div className="relative max-w-md">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="সদস্য খুঁজুন (নাম, পদবি, মোবাইল বা ওয়ার্ড)..."
+          aria-label="সদস্য তালিকা খুঁজুন"
+          className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2.5 pl-10 pr-4 text-sm text-[#0D1B16] placeholder:text-slate-400 focus:border-[#006A4E] focus:outline-hidden"
+        />
+      </div>
+
       {feedback && (
         <div
           className={`rounded-xl border px-4 py-3 text-sm font-medium ${
@@ -174,110 +235,150 @@ export function MembersManagerClient({
       )}
 
       <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
-        {members.length === 0 ? (
+        {visibleMembers.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
-            কোনো কমিটি সদস্য যুক্ত করা হয়নি।
+            {members.length === 0
+              ? "কোনো কমিটি সদস্য যুক্ত করা হয়নি।"
+              : "আপনার অনুসন্ধানের সাথে কোনো সদস্য মেলেনি।"}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {members.map((member, index) => (
-              <div
-                key={member.id}
-                className="flex flex-col gap-4 p-4 transition hover:bg-[#F4F8F6]/60 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-              >
-                <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                  <div className="flex flex-col gap-1">
-                    <button
-                      type="button"
-                      disabled={isPending || index === 0}
-                      onClick={() => handleMove(index, -1)}
-                      aria-label="উপরে নিন"
-                      className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isPending || index === members.length - 1}
-                      onClick={() => handleMove(index, 1)}
-                      aria-label="নিচে নিন"
-                      className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+            {visibleMembers.map((member, index) => {
+              const isUploadingThis = uploadingMemberId === member.id;
+              return (
+                <div
+                  key={member.id}
+                  className="flex flex-col gap-4 p-4 transition hover:bg-[#F4F8F6]/60 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                >
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                    <div className="flex flex-col gap-1">
+                      <button
+                        type="button"
+                        disabled={isPending || isFiltered || index === 0}
+                        onClick={() => handleMove(index, -1)}
+                        aria-label="উপরে নিন"
+                        className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          isPending ||
+                          isFiltered ||
+                          index === visibleMembers.length - 1
+                        }
+                        onClick={() => handleMove(index, 1)}
+                        aria-label="নিচে নিন"
+                        className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-[#006A4E] hover:text-white disabled:opacity-30"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
 
-                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#DBE7E1] bg-[#F4F8F6]">
-                    {member.photo_url ? (
-                      <SmartImage
-                        src={member.photo_url}
-                        alt={member.full_name}
-                        fill
-                        sizes="56px"
-                        className="object-cover object-top"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[#006A4E]">
-                        <Users className="h-6 w-6" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-slate-400">
-                        #{toBengaliDigits(index + 1)}
-                      </span>
-                      <h3 className="text-base font-bold text-[#0D1B16]">
-                        {member.full_name}
-                      </h3>
-                      {!member.is_active && (
-                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                          নিষ্ক্রিয়
-                        </span>
+                    <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#DBE7E1] bg-[#F4F8F6]">
+                      {member.photo_url ? (
+                        <SmartImage
+                          src={member.photo_url}
+                          alt={member.full_name}
+                          fill
+                          sizes="56px"
+                          className="object-cover object-top"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[#006A4E]">
+                          <Users className="h-6 w-6" />
+                        </div>
                       )}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-[#E63946]">
-                        {member.designation}
-                      </span>
-                      <span className="text-slate-400">•</span>
-                      <span className="text-[#006A4E]">
-                        {member.designation_group}
-                      </span>
-                      {member.unit_name && (
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-400">
+                          #{toBengaliDigits(member.display_order || index + 1)}
+                        </span>
+                        <h3 className="text-base font-bold text-[#0D1B16]">
+                          {member.full_name}
+                        </h3>
+                        {!member.is_active && (
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                            নিষ্ক্রিয়
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-[#E63946]">
+                          {member.designation}
+                        </span>
+                        <span className="text-slate-400">•</span>
+                        <span className="text-[#006A4E]">
+                          {member.designation_group}
+                        </span>
+                        {member.unit_name && (
+                          <>
+                            <span className="text-slate-400">•</span>
+                            <span className="text-slate-600">
+                              {member.unit_name}
+                            </span>
+                          </>
+                        )}
+                        {member.phone && (
+                          <>
+                            <span className="text-slate-400">•</span>
+                            <span className="font-mono text-slate-600">
+                              {member.phone}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#006A4E]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#F4F8F6]">
+                      {isUploadingThis ? (
                         <>
-                          <span className="text-slate-400">•</span>
-                          <span className="text-slate-600">
-                            {member.unit_name}
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006A4E]" />
+                          <span>আপলোড হচ্ছে...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="h-3.5 w-3.5 text-[#006A4E]" />
+                          <span>
+                            {member.photo_url ? "ছবি বদলান" : "ছবি আপলোড"}
                           </span>
                         </>
                       )}
-                    </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={isPending || uploadingMemberId !== null}
+                        onChange={(e) => handleQuickPhotoUpload(member, e)}
+                        className="sr-only"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => openEdit(member)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>সম্পাদনা</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleDelete(member.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>মুছুন</span>
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(member)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    <span>সম্পাদনা</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleDelete(member.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>মুছুন</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

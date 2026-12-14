@@ -1,10 +1,10 @@
 import React, { Suspense } from "react";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { requirePermission } from "@/lib/data/admin-auth";
 import { getAdminMembersList } from "@/lib/data/admin-queries";
 import { MembersManagerClient } from "@/components/admin/MembersManagerClient";
 
 async function MembersAdminContent() {
-  await requireAdmin(["super_admin", "admin"]);
+  await requirePermission("members");
   const members = await getAdminMembersList();
   return <MembersManagerClient members={members} />;
 }

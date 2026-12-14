@@ -1,0 +1,210 @@
+import type { AdminProfile, AdminRole } from "@/types/database";
+
+export type AdminPermissionKey =
+  | "members"
+  | "news"
+  | "notices_programs"
+  | "ticker"
+  | "gallery"
+  | "messages"
+  | "hero"
+  | "settings"
+  | "approve_publish"
+  | "users";
+
+export type AdminPermissions = Record<AdminPermissionKey, boolean>;
+
+export const ADMIN_PERMISSION_LIST: Array<{
+  key: AdminPermissionKey;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "members",
+    label: "কমিটি সদস্য (যোগ, সম্পাদনা ও ছবি)",
+    description: "নতুন সদস্য যোগ, তথ্য সম্পাদনা, ক্রম পরিবর্তন ও ছবি আপলোড",
+  },
+  {
+    key: "news",
+    label: "সংবাদ ও আপডেট",
+    description: "সংবাদ লেখা, সম্পাদনা ও প্রকাশনার জন্য পাঠানো",
+  },
+  {
+    key: "notices_programs",
+    label: "নোটিশ ও কর্মসূচি",
+    description: "সাংগঠনিক নোটিশ ও কর্মসূচি তৈরি ও সম্পাদনা",
+  },
+  {
+    key: "ticker",
+    label: "চলমান ঘোষণা বার",
+    description: "হোমপেজের চলমান ঘোষণা বার পরিচালনা",
+  },
+  {
+    key: "gallery",
+    label: "ফটো গ্যালারি",
+    description: "ফটো গ্যালারিতে ছবি যোগ ও পরিচালনা",
+  },
+  {
+    key: "messages",
+    label: "নাগরিক বার্তা",
+    description: "যোগাযোগ ফর্ম থেকে আসা বার্তা দেখা ও স্ট্যাটাস পরিবর্তন",
+  },
+  {
+    key: "hero",
+    label: "হিরো ব্যানার",
+    description: "হোমপেজের প্রধান ব্যানার ও ছবি পরিবর্তন",
+  },
+  {
+    key: "settings",
+    label: "সাইট সেটিংস ও পরিচিতি",
+    description: "সংগঠন পরিচিতি, ঠিকানা, ইমেইল ও সোশ্যাল লিংক",
+  },
+  {
+    key: "approve_publish",
+    label: "সরাসরি প্রকাশ ও অনুমোদন",
+    description: "অন্যদের পাঠানো তথ্য অনুমোদন এবং সরাসরি ওয়েবসাইটে প্রকাশ",
+  },
+  {
+    key: "users",
+    label: "লগইন ইউজার ও ভূমিকা নিয়ন্ত্রণ",
+    description: "লগইন ইউজার তৈরি, রোল নির্ধারণ ও অনুমতি টিক/আনটিক",
+  },
+];
+
+export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
+  members: true,
+  news: true,
+  notices_programs: true,
+  ticker: true,
+  gallery: true,
+  messages: true,
+  hero: true,
+  settings: true,
+  approve_publish: true,
+  users: true,
+};
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
+  super_admin: { ...ALL_TRUE_PERMISSIONS },
+  admin: { ...ALL_TRUE_PERMISSIONS },
+  office_secretary: {
+    members: false,
+    news: false,
+    notices_programs: true,
+    ticker: true,
+    gallery: false,
+    messages: true,
+    hero: false,
+    settings: false,
+    approve_publish: false,
+    users: false,
+  },
+  press_secretary: {
+    members: false,
+    news: true,
+    notices_programs: false,
+    ticker: true,
+    gallery: true,
+    messages: false,
+    hero: false,
+    settings: false,
+    approve_publish: false,
+    users: false,
+  },
+  editor: {
+    members: false,
+    news: true,
+    notices_programs: true,
+    ticker: true,
+    gallery: true,
+    messages: false,
+    hero: false,
+    settings: false,
+    approve_publish: false,
+    users: false,
+  },
+};
+
+export function getDefaultPermissionsForRole(role: AdminRole): AdminPermissions {
+  const base = DEFAULT_ROLE_PERMISSIONS[role] ?? DEFAULT_ROLE_PERMISSIONS.editor;
+  return { ...base };
+}
+
+export function resolveUserPermissions(
+  role: AdminRole,
+  raw?: Partial<Record<string, unknown>> | null
+): AdminPermissions {
+  if (role === "super_admin") {
+    return { ...ALL_TRUE_PERMISSIONS };
+  }
+
+  const defaults = getDefaultPermissionsForRole(role);
+  if (!raw || typeof raw !== "object") {
+    return defaults;
+  }
+
+  const resolved: AdminPermissions = { ...defaults };
+  for (const item of ADMIN_PERMISSION_LIST) {
+    const val = raw[item.key];
+    if (typeof val === "boolean") {
+      resolved[item.key] = val;
+    }
+  }
+  return resolved;
+}
+
+export type PermissionSubject =
+  | Pick<AdminProfile, "role" | "permissions">
+  | AdminRole;
+
+export function hasPermission(
+  subject: PermissionSubject,
+  key: AdminPermissionKey
+): boolean {
+  if (typeof subject === "string") {
+    return Boolean(getDefaultPermissionsForRole(subject)[key]);
+  }
+  if (subject.role === "super_admin") return true;
+  return resolveUserPermissions(subject.role, subject.permissions)[key];
+}
+
+export const ROLE_META_OPTIONS: Array<{
+  value: AdminRole;
+  label: string;
+  defaultDesignation: string;
+  description: string;
+}> = [
+  {
+    value: "super_admin",
+    label: "সুপার এডমিন",
+    defaultDesignation: "সুপার এডমিন",
+    description: "সর্বোচ্চ ক্ষমতা + সকল ইউজার ও সুপার এডমিন অ্যাকাউন্ট নিয়ন্ত্রণ",
+  },
+  {
+    value: "admin",
+    label: "এডমিন",
+    defaultDesignation: "এডমিন",
+    description:
+      "সদস্য ও কন্টেন্ট ব্যবস্থাপনা, অনুমোদন এবং লগইন ইউজারের রোল/অনুমতি নির্ধারণ",
+  },
+  {
+    value: "office_secretary",
+    label: "দপ্তর সম্পাদক",
+    defaultDesignation: "দপ্তর সম্পাদক",
+    description:
+      "নোটিশ, কর্মসূচি, ঘোষণা বার ও নাগরিক বার্তা (টিক দিলে অতিরিক্ত অনুমতি পাবে)",
+  },
+  {
+    value: "press_secretary",
+    label: "প্রচার ও প্রকাশনা সম্পাদক",
+    defaultDesignation: "প্রচার ও প্রকাশনা সম্পাদক",
+    description:
+      "সংবাদ, ফটো গ্যালারি ও ঘোষণা বার (টিক দিলে অতিরিক্ত অনুমতি পাবে)",
+  },
+  {
+    value: "editor",
+    label: "সম্পাদক / কাস্টম",
+    defaultDesignation: "সম্পাদক",
+    description: "টিক মার্ক অনুযায়ী নির্ধারিত বিভাগসমূহ পরিচালনা",
+  },
+];

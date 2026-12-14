@@ -13,11 +13,13 @@ import {
 export function SettingsManagerClient({
   settings,
   adminProfiles,
-  isSuperAdmin,
+  canManageUsers,
+  currentUserRole,
 }: {
   settings: SiteSettings | null;
   adminProfiles: AdminProfile[];
-  isSuperAdmin: boolean;
+  canManageUsers: boolean;
+  currentUserRole: AdminRole;
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
@@ -363,8 +365,8 @@ export function SettingsManagerClient({
         </button>
       </form>
 
-      {/* Role-Based Access Management (Super Admin only) */}
-      {isSuperAdmin && adminProfiles.length > 0 && (
+      {/* Role-Based Access Management */}
+      {canManageUsers && adminProfiles.length > 0 && (
         <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
@@ -378,71 +380,79 @@ export function SettingsManagerClient({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
             >
               <UserCog className="h-3.5 w-3.5" />
-              <span>নতুন ইউজার ও বিস্তারিত ব্যবস্থাপনা</span>
+              <span>নতুন ইউজার ও বিস্তারিত টিক/আনটিক ব্যবস্থাপনা</span>
             </Link>
           </div>
           <div className="divide-y divide-slate-100">
-            {adminProfiles.map((u) => (
-              <div
-                key={u.id}
-                className="flex flex-wrap items-center justify-between gap-4 py-3"
-              >
-                <div>
-                  <div className="text-sm font-bold text-[#0D1B16]">
-                    {u.full_name}
-                    {u.designation ? ` — ${u.designation}` : ""}
+            {adminProfiles.map((u) => {
+              const targetLocked =
+                u.role === "super_admin" && currentUserRole !== "super_admin";
+              return (
+                <div
+                  key={u.id}
+                  className="flex flex-wrap items-center justify-between gap-4 py-3"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-[#0D1B16]">
+                      {u.full_name}
+                      {u.designation ? ` — ${u.designation}` : ""}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {u.username ? `${u.username} • ` : ""}
+                      {u.email}
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-500">
-                    {u.username ? `${u.username} • ` : ""}
-                    {u.email}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <select
-                    defaultValue={u.role}
-                    onChange={(e) =>
-                      startTransition(async () => {
-                        const res = await updateAdminUserAction({
-                          id: u.id,
-                          role: e.target.value as AdminRole,
-                          is_active: u.is_active,
-                        });
-                        setFeedback({ ok: res.success, msg: res.message });
-                      })
-                    }
-                    className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    <option value="super_admin">সুপার এডমিন</option>
-                    <option value="admin">এডমিন</option>
-                    <option value="office_secretary">দপ্তর সম্পাদক</option>
-                    <option value="press_secretary">প্রচার ও প্রকাশনা সম্পাদক</option>
-                    <option value="editor">সম্পাদক</option>
-                  </select>
+                  <div className="flex items-center gap-3">
+                    <select
+                      defaultValue={u.role}
+                      disabled={isPending || targetLocked}
+                      onChange={(e) =>
+                        startTransition(async () => {
+                          const res = await updateAdminUserAction({
+                            id: u.id,
+                            role: e.target.value as AdminRole,
+                            is_active: u.is_active,
+                          });
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    >
+                      {(currentUserRole === "super_admin" ||
+                        u.role === "super_admin") && (
+                        <option value="super_admin">সুপার এডমিন</option>
+                      )}
+                      <option value="admin">এডমিন</option>
+                      <option value="office_secretary">দপ্তর সম্পাদক</option>
+                      <option value="press_secretary">প্রচার ও প্রকাশনা সম্পাদক</option>
+                      <option value="editor">সম্পাদক</option>
+                    </select>
 
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() =>
-                      startTransition(async () => {
-                        const res = await updateAdminUserAction({
-                          id: u.id,
-                          role: u.role,
-                          is_active: !u.is_active,
-                        });
-                        setFeedback({ ok: res.success, msg: res.message });
-                      })
-                    }
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${
-                      u.is_active
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-red-100 text-red-800"
-                    }`}
-                  >
-                    {u.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
-                  </button>
+                    <button
+                      type="button"
+                      disabled={isPending || targetLocked}
+                      onClick={() =>
+                        startTransition(async () => {
+                          const res = await updateAdminUserAction({
+                            id: u.id,
+                            role: u.role,
+                            is_active: !u.is_active,
+                          });
+                          setFeedback({ ok: res.success, msg: res.message });
+                        })
+                      }
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-bold disabled:opacity-50 ${
+                        u.is_active
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {u.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

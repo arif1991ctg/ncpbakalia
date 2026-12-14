@@ -1,5 +1,5 @@
 import React, { Suspense } from "react";
-import { canApproveContent, requireAdmin } from "@/lib/data/admin-auth";
+import { canApproveContent, requirePermission } from "@/lib/data/admin-auth";
 import {
   getAdminNoticesList,
   getAdminProgramsList,
@@ -7,12 +7,7 @@ import {
 import { NoticesProgramsManagerClient } from "@/components/admin/NoticesProgramsManagerClient";
 
 async function NoticesAdminContent() {
-  const session = await requireAdmin([
-    "super_admin",
-    "admin",
-    "office_secretary",
-    "editor",
-  ]);
+  const session = await requirePermission("notices_programs");
   const [notices, programs] = await Promise.all([
     getAdminNoticesList(),
     getAdminProgramsList(),
@@ -21,7 +16,7 @@ async function NoticesAdminContent() {
     <NoticesProgramsManagerClient
       notices={notices}
       programs={programs}
-      canPublishDirectly={canApproveContent(session.profile.role)}
+      canPublishDirectly={canApproveContent(session.profile)}
     />
   );
 }

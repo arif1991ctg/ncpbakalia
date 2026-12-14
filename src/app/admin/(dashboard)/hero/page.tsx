@@ -1,10 +1,10 @@
 import React, { Suspense } from "react";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { requirePermission } from "@/lib/data/admin-auth";
 import { getAdminHeroSettings } from "@/lib/data/admin-queries";
 import { HeroManagerClient } from "@/components/admin/HeroManagerClient";
 
 async function HeroAdminContent() {
-  await requireAdmin(["super_admin", "admin"]);
+  await requirePermission("hero");
   const hero = await getAdminHeroSettings();
   return <HeroManagerClient initialHero={hero} />;
 }

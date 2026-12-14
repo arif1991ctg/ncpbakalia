@@ -11,49 +11,24 @@ import {
   X,
   Loader2,
   UserCog,
+  CheckSquare,
 } from "lucide-react";
 import type { AdminProfile, AdminRole } from "@/types/database";
+import {
+  ADMIN_PERMISSION_LIST,
+  ALL_TRUE_PERMISSIONS,
+  ROLE_META_OPTIONS,
+  getDefaultPermissionsForRole,
+  resolveUserPermissions,
+  type AdminPermissionKey,
+  type AdminPermissions,
+} from "@/lib/auth/permissions";
 import {
   createAdminUserAction,
   deleteAdminUserAction,
   updateAdminUserAction,
 } from "@/app/actions/admin";
 import { toBengaliDigits } from "@/lib/utils/bengali";
-
-const ROLE_OPTIONS: Array<{
-  value: AdminRole;
-  label: string;
-  defaultDesignation: string;
-  description: string;
-}> = [
-  {
-    value: "super_admin",
-    label: "সুপার এডমিন",
-    defaultDesignation: "সুপার এডমিন",
-    description: "সকল ক্ষমতা + ব্যবহারকারী তৈরি, ব্লক ও ভূমিকা নিয়ন্ত্রণ",
-  },
-  {
-    value: "admin",
-    label: "এডমিন",
-    defaultDesignation: "এডমিন",
-    description:
-      "সরাসরি প্রকাশ, কমিটি ও সেটিংস ব্যবস্থাপনা এবং দপ্তর/প্রচারের কাজ অনুমোদন",
-  },
-  {
-    value: "office_secretary",
-    label: "দপ্তর সম্পাদক",
-    defaultDesignation: "দপ্তর সম্পাদক",
-    description:
-      "নোটিশ, কর্মসূচি, ঘোষণা টিকার ও নাগরিক বার্তা পরিচালনা (প্রকাশে এডমিন অনুমোদন প্রয়োজন)",
-  },
-  {
-    value: "press_secretary",
-    label: "প্রচার ও প্রকাশনা সম্পাদক",
-    defaultDesignation: "প্রচার ও প্রকাশনা সম্পাদক",
-    description:
-      "সংবাদ, ফটো গ্যালারি ও ঘোষণা টিকার পরিচালনা (প্রকাশে এডমিন অনুমোদন প্রয়োজন)",
-  },
-];
 
 function getRoleBadgeClass(role: AdminRole): string {
   switch (role) {
@@ -70,16 +45,127 @@ function getRoleBadgeClass(role: AdminRole): string {
   }
 }
 
+function PermissionTickGrid({
+  permissions,
+  disabled,
+  showDescriptions = false,
+  onToggle,
+}: {
+  permissions: AdminPermissions;
+  disabled?: boolean;
+  showDescriptions?: boolean;
+  onToggle: (key: AdminPermissionKey, checked: boolean) => void;
+}) {
+  return (
+    <div
+      className={`grid gap-2 ${
+        showDescriptions
+          ? "sm:grid-cols-2"
+          : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+      }`}
+    >
+      {ADMIN_PERMISSION_LIST.map((item) => {
+        const checked = Boolean(permissions[item.key]);
+        return (
+          <label
+            key={item.key}
+            className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+              disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+            } ${
+              checked
+                ? "border-[#006A4E]/45 bg-[#006A4E]/8 text-[#004D38]"
+                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={disabled}
+              onChange={(e) => onToggle(item.key, e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#006A4E]"
+            />
+            <span className="min-w-0 leading-snug">
+              <span className="block font-bold">{item.label}</span>
+              {showDescriptions && (
+                <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
+                  {item.description}
+                </span>
+              )}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
+function PermissionTickPanel({
+  title,
+  role,
+  permissions,
+  onChange,
+}: {
+  title: string;
+  role: AdminRole;
+  permissions: AdminPermissions;
+  onChange: (next: AdminPermissions) => void;
+}) {
+  return (
+    <div className="space-y-2 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-bold text-[#004D38]">{title}</span>
+        {role !== "super_admin" && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onChange({ ...ALL_TRUE_PERMISSIONS })}
+              className="rounded-md bg-white px-2 py-1 text-[11px] font-bold text-[#006A4E] shadow-2xs"
+            >
+              সব টিক দিন
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange(getDefaultPermissionsForRole(role))}
+              className="rounded-md bg-white px-2 py-1 text-[11px] font-bold text-slate-600 shadow-2xs"
+            >
+              রোল ডিফল্ট
+            </button>
+          </div>
+        )}
+      </div>
+
+      <PermissionTickGrid
+        permissions={permissions}
+        disabled={role === "super_admin"}
+        showDescriptions
+        onToggle={(permKey, checked) =>
+          onChange({
+            ...permissions,
+            [permKey]: checked,
+          })
+        }
+      />
+    </div>
+  );
+}
+
 export function UsersManagerClient({
   users,
   currentUserId,
+  currentUserRole,
 }: {
   users: AdminProfile[];
   currentUserId: string;
+  currentUserRole: AdminRole;
 }) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
+  );
+
+  const isCurrentSuperAdmin = currentUserRole === "super_admin";
+  const assignableRoles = ROLE_META_OPTIONS.filter(
+    (r) => isCurrentSuperAdmin || r.value !== "super_admin"
   );
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -91,6 +177,7 @@ export function UsersManagerClient({
     password: string;
     role: AdminRole;
     is_active: boolean;
+    permissions: AdminPermissions;
   }>({
     username: "",
     full_name: "",
@@ -99,6 +186,7 @@ export function UsersManagerClient({
     password: "",
     role: "office_secretary",
     is_active: true,
+    permissions: getDefaultPermissionsForRole("office_secretary"),
   });
 
   const [editTarget, setEditTarget] = useState<AdminProfile | null>(null);
@@ -108,12 +196,14 @@ export function UsersManagerClient({
     role: AdminRole;
     is_active: boolean;
     new_password: string;
+    permissions: AdminPermissions;
   }>({
     full_name: "",
     designation: "",
     role: "office_secretary",
     is_active: true,
     new_password: "",
+    permissions: getDefaultPermissionsForRole("office_secretary"),
   });
 
   const openEditModal = (u: AdminProfile) => {
@@ -124,6 +214,7 @@ export function UsersManagerClient({
       role: u.role,
       is_active: u.is_active,
       new_password: "",
+      permissions: resolveUserPermissions(u.role, u.permissions),
     });
   };
 
@@ -132,11 +223,12 @@ export function UsersManagerClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            ব্যবহারকারী, পদবি ও ভূমিকা ব্যবস্থাপনা
+            ব্যবহারকারী, ভূমিকা ও টিক-মার্ক অনুমতি ব্যবস্থাপনা
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            মোট নিবন্ধিত প্যানেল ব্যবহারকারী: {toBengaliDigits(users.length)} জন •
-            নতুন ইউজার তৈরি, রোল নির্ধারণ ও ব্লক/আনব্লক করুন
+            মোট নিবন্ধিত লগইন ইউজার: {toBengaliDigits(users.length)} জন •
+            যেকোনো ইউজারের ভূমিকা নির্ধারণ করুন এবং কোন কোন কাজ করতে পারবেন তা{" "}
+            <strong>টিক (✓) বা আনটিক</strong> করে দিন
           </p>
         </div>
 
@@ -154,8 +246,8 @@ export function UsersManagerClient({
       </div>
 
       {/* Role Guide Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {ROLE_OPTIONS.map((r) => (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {ROLE_META_OPTIONS.map((r) => (
           <div
             key={r.value}
             className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs"
@@ -187,24 +279,30 @@ export function UsersManagerClient({
       )}
 
       {/* Users List */}
-      <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
+      <div className="space-y-4">
         {users.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
+          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-10 text-center text-sm text-slate-500">
             কোনো ব্যবহারকারী পাওয়া যায়নি।
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {users.map((u) => {
-              const isSelf = u.id === currentUserId;
-              const roleMeta = ROLE_OPTIONS.find((r) => r.value === u.role);
+          users.map((u) => {
+            const isSelf = u.id === currentUserId;
+            const roleMeta = ROLE_META_OPTIONS.find((r) => r.value === u.role);
+            const targetIsSuper = u.role === "super_admin";
+            const lockedByHierarchy = targetIsSuper && !isCurrentSuperAdmin;
+            const resolvedPermissions = resolveUserPermissions(
+              u.role,
+              u.permissions
+            );
 
-              return (
-                <div
-                  key={u.id}
-                  className={`flex flex-col gap-4 p-4 transition sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
-                    !u.is_active ? "bg-red-50/40" : "hover:bg-[#F4F8F6]/60"
-                  }`}
-                >
+            return (
+              <div
+                key={u.id}
+                className={`rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition sm:p-5 ${
+                  !u.is_active ? "border-red-200 bg-red-50/35" : ""
+                }`}
+              >
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-bold text-[#0D1B16]">
@@ -265,7 +363,7 @@ export function UsersManagerClient({
                     <select
                       aria-label={`${u.full_name} এর ভূমিকা`}
                       value={u.role}
-                      disabled={isPending || isSelf}
+                      disabled={isPending || isSelf || lockedByHierarchy}
                       onChange={(e) => {
                         const newRole = e.target.value as AdminRole;
                         startTransition(async () => {
@@ -273,52 +371,70 @@ export function UsersManagerClient({
                             id: u.id,
                             role: newRole,
                             is_active: u.is_active,
+                            permissions: getDefaultPermissionsForRole(newRole),
                           });
                           setFeedback({ ok: res.success, msg: res.message });
                         });
                       }}
                       className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
                     >
-                      {ROLE_OPTIONS.map((opt) => (
+                      {ROLE_META_OPTIONS.filter(
+                        (opt) =>
+                          isCurrentSuperAdmin ||
+                          opt.value !== "super_admin" ||
+                          opt.value === u.role
+                      ).map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
                       ))}
                     </select>
 
-                    <button
-                      type="button"
-                      disabled={isPending || isSelf}
-                      onClick={() =>
-                        startTransition(async () => {
-                          const res = await updateAdminUserAction({
-                            id: u.id,
-                            role: u.role,
-                            is_active: !u.is_active,
-                          });
-                          setFeedback({ ok: res.success, msg: res.message });
-                        })
-                      }
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-40 ${
+                    {/* Active Tick-Mark Box */}
+                    <label
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                        isSelf || lockedByHierarchy
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-pointer"
+                      } ${
                         u.is_active
-                          ? "bg-amber-50 text-amber-900 hover:bg-amber-100"
-                          : "bg-emerald-600 text-white hover:bg-emerald-700"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-red-200 bg-red-50 text-red-800"
                       }`}
                     >
-                      <Ban className="h-3.5 w-3.5" />
-                      <span>{u.is_active ? "ব্লক / নিষ্ক্রিয়" : "সক্রিয় করুন"}</span>
-                    </button>
+                      <input
+                        type="checkbox"
+                        checked={u.is_active}
+                        disabled={isPending || isSelf || lockedByHierarchy}
+                        onChange={(e) => {
+                          const nextActive = e.target.checked;
+                          startTransition(async () => {
+                            const res = await updateAdminUserAction({
+                              id: u.id,
+                              role: u.role,
+                              is_active: nextActive,
+                              permissions: resolvedPermissions,
+                            });
+                            setFeedback({ ok: res.success, msg: res.message });
+                          });
+                        }}
+                        className="h-3.5 w-3.5 rounded accent-[#006A4E]"
+                      />
+                      <span>সক্রিয় লগইন</span>
+                    </label>
 
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(u)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      <span>সম্পাদনা / পাসওয়ার্ড</span>
-                    </button>
+                    {!lockedByHierarchy && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(u)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>সম্পাদনা / পাসওয়ার্ড</span>
+                      </button>
+                    )}
 
-                    {!isSelf && (
+                    {!isSelf && !lockedByHierarchy && (
                       <button
                         type="button"
                         disabled={isPending}
@@ -343,9 +459,44 @@ export function UsersManagerClient({
                     )}
                   </div>
                 </div>
-              );
-            })}
-          </div>
+
+                {/* Inline Tick / Untick Permissions Grid */}
+                <div className="mt-4 border-t border-slate-100 pt-3.5">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#004D38]">
+                      <CheckSquare className="h-3.5 w-3.5 text-[#006A4E]" />
+                      <span>
+                        অনুমতি (টিক ✓ / আনটিক):{" "}
+                        {targetIsSuper
+                          ? "সুপার এডমিন সর্বদা সকল ক্ষমতা পান"
+                          : "যেকোনো বক্সে টিক বা আনটিক করলে সাথে সাথে কার্যকর হবে"}
+                      </span>
+                    </span>
+                  </div>
+
+                  <PermissionTickGrid
+                    permissions={resolvedPermissions}
+                    disabled={isPending || targetIsSuper || lockedByHierarchy}
+                    onToggle={(permKey, checked) => {
+                      const nextPerms: AdminPermissions = {
+                        ...resolvedPermissions,
+                        [permKey]: checked,
+                      };
+                      startTransition(async () => {
+                        const res = await updateAdminUserAction({
+                          id: u.id,
+                          role: u.role,
+                          is_active: u.is_active,
+                          permissions: nextPerms,
+                        });
+                        setFeedback({ ok: res.success, msg: res.message });
+                      });
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
 
@@ -356,12 +507,12 @@ export function UsersManagerClient({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserCog className="h-5 w-5 text-[#006A4E]" />
                 <h3 className="text-lg font-bold text-[#0D1B16]">
-                  নতুন ব্যবহারকারী তৈরি করুন
+                  নতুন ব্যবহারকারী তৈরি ও অনুমতি নির্ধারণ
                 </h3>
               </div>
               <button
@@ -389,6 +540,8 @@ export function UsersManagerClient({
                       password: "",
                       role: "office_secretary",
                       is_active: true,
+                      permissions:
+                        getDefaultPermissionsForRole("office_secretary"),
                     });
                   }
                 });
@@ -403,16 +556,17 @@ export function UsersManagerClient({
                   value={createForm.role}
                   onChange={(e) => {
                     const role = e.target.value as AdminRole;
-                    const opt = ROLE_OPTIONS.find((r) => r.value === role);
+                    const opt = ROLE_META_OPTIONS.find((r) => r.value === role);
                     setCreateForm({
                       ...createForm,
                       role,
                       designation: opt?.defaultDesignation ?? "",
+                      permissions: getDefaultPermissionsForRole(role),
                     });
                   }}
                   className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2.5 text-sm font-semibold"
                 >
-                  {ROLE_OPTIONS.map((opt) => (
+                  {assignableRoles.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -469,7 +623,7 @@ export function UsersManagerClient({
                       setCreateForm({ ...createForm, username: e.target.value })
                     }
                     placeholder="যেমন: FoysalDaptor"
-                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 font-mono text-sm"
                   />
                 </div>
                 <div>
@@ -505,7 +659,16 @@ export function UsersManagerClient({
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 text-sm font-semibold">
+              <PermissionTickPanel
+                title="কোন কোন বিভাগের অনুমতি থাকবে (টিক ✓ বা আনটিক করুন)"
+                role={createForm.role}
+                permissions={createForm.permissions}
+                onChange={(next) =>
+                  setCreateForm({ ...createForm, permissions: next })
+                }
+              />
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
                 <input
                   type="checkbox"
                   checked={createForm.is_active}
@@ -514,7 +677,7 @@ export function UsersManagerClient({
                   }
                   className="h-4 w-4 accent-[#006A4E]"
                 />
-                <span>তৈরির সাথে সাথে সক্রিয় রাখুন</span>
+                <span>তৈরির সাথে সাথে সক্রিয় (লগইন অনুমোদিত) রাখুন</span>
               </label>
 
               <div className="flex justify-end gap-3 pt-2">
@@ -539,19 +702,19 @@ export function UsersManagerClient({
         </div>
       )}
 
-      {/* Edit / Password Reset Modal */}
+      {/* Edit / Permissions / Password Reset Modal */}
       {editTarget && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Shield className="h-5 w-5 text-[#006A4E]" />
                 <h3 className="text-lg font-bold text-[#0D1B16]">
-                  ব্যবহারকারী সম্পাদনা
+                  ব্যবহারকারী ও অনুমতি সম্পাদনা
                 </h3>
               </div>
               <button
@@ -577,70 +740,90 @@ export function UsersManagerClient({
               }}
               className="space-y-4"
             >
-              <div>
-                <label className="mb-1 block text-xs font-bold">পূর্ণ নাম</label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.full_name}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, full_name: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold">পূর্ণ নাম</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.full_name}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, full_name: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold">পদবি</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.designation}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, designation: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold">পদবি</label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.designation}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, designation: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold">ভূমিকা</label>
+                  <select
+                    disabled={editTarget.id === currentUserId}
+                    value={editForm.role}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as AdminRole;
+                      setEditForm({
+                        ...editForm,
+                        role: nextRole,
+                        permissions: getDefaultPermissionsForRole(nextRole),
+                      });
+                    }}
+                    className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-sm disabled:opacity-60"
+                  >
+                    {ROLE_META_OPTIONS.filter(
+                      (opt) =>
+                        isCurrentSuperAdmin ||
+                        opt.value !== "super_admin" ||
+                        opt.value === editTarget.role
+                    ).map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold">
+                    নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)
+                  </label>
+                  <input
+                    type="password"
+                    value={editForm.new_password}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, new_password: e.target.value })
+                    }
+                    placeholder="খালি রাখলে আগের পাসওয়ার্ড থাকবে"
+                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold">ভূমিকা</label>
-                <select
-                  disabled={editTarget.id === currentUserId}
-                  value={editForm.role}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      role: e.target.value as AdminRole,
-                    })
-                  }
-                  className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-sm disabled:opacity-60"
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold">
-                  নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)
-                </label>
-                <input
-                  type="password"
-                  value={editForm.new_password}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, new_password: e.target.value })
-                  }
-                  placeholder="খালি রাখলে আগের পাসওয়ার্ড থাকবে"
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
-                />
-              </div>
+              <PermissionTickPanel
+                title="কাজের অনুমতি (টিক ✓ বা আনটিক করুন)"
+                role={editForm.role}
+                permissions={editForm.permissions}
+                onChange={(next) =>
+                  setEditForm({ ...editForm, permissions: next })
+                }
+              />
 
               {editTarget.id !== currentUserId && (
-                <label className="inline-flex items-center gap-2 text-sm font-semibold">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold">
                   <input
                     type="checkbox"
                     checked={editForm.is_active}

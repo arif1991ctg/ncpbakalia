@@ -1,12 +1,18 @@
 import React, { Suspense } from "react";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { requirePermission } from "@/lib/data/admin-auth";
 import { getAdminProfilesList } from "@/lib/data/admin-queries";
 import { UsersManagerClient } from "@/components/admin/UsersManagerClient";
 
 async function UsersAdminContent() {
-  const session = await requireAdmin(["super_admin"]);
+  const session = await requirePermission("users");
   const users = await getAdminProfilesList();
-  return <UsersManagerClient users={users} currentUserId={session.userId} />;
+  return (
+    <UsersManagerClient
+      users={users}
+      currentUserId={session.userId}
+      currentUserRole={session.profile.role}
+    />
+  );
 }
 
 export default function AdminUsersPage() {
