@@ -25,6 +25,7 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
   const empty: AnalyticsSummary = {
     totalViews: 0,
     recent7DaysViews: 0,
+    dailyViews: [],
     totalNews: 0,
     publishedNews: 0,
     totalMembers: 0,
@@ -77,10 +78,13 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
   ]);
 
   const totalViews = Number(totalsSnap.data()?.total_views ?? 0);
-  const recent7DaysViews = dailySnaps.reduce(
-    (sum, snap) => sum + Number(snap.data()?.views ?? 0),
-    0
-  );
+  const dailyViews = last7Dates
+    .map((date, idx) => ({
+      date,
+      views: Number(dailySnaps[idx]?.data()?.views ?? 0),
+    }))
+    .reverse();
+  const recent7DaysViews = dailyViews.reduce((sum, d) => sum + d.views, 0);
 
   const newsRows = newsSnap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
@@ -99,6 +103,7 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
   return {
     totalViews,
     recent7DaysViews,
+    dailyViews,
     totalNews: newsRows.length,
     publishedNews: newsRows.filter((n) => n.is_published).length,
     totalMembers: membersCountSnap.data().count,
@@ -343,4 +348,46 @@ export async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
   }
 
   return items.sort((a, b) => sortDescDate(a.createdAt, b.createdAt));
+}
+
+export async function getAdminShellBadges(options: {
+  includePending: boolean;
+  includeMessages: boolean;
+}): Promise<{ pendingCount: number; unreadMessagesCount: number }> {
+  if (!getFirebaseAdminConfig().isConfigured) {
+    return { pendingCount: 0, unreadMessagesCount: 0 };
+  }
+  const db = getAdminFirestore();
+  if (!db) return { pendingCount: 0, unreadMessagesCount: 0 };
+
+  try {
+    const pendingPromise = options.includePending
+      ? Promise.all([
+          db.collection("news_articles").where("approval_status", "==", "pending").count().get(),
+          db.collection("notices").where("approval_status", "==", "pending").count().get(),
+          db.collection("programs").where("approval_status", "==", "pending").count().get(),
+          db.collection("ticker_messages").where("approval_status", "==", "pending").count().get(),
+          db.collection("gallery_images").where("approval_status", "==", "pending").count().get(),
+        ]).then((snaps) =>
+          snaps.reduce((sum, s) => sum + Number(s.data().count ?? 0), 0)
+        )
+      : Promise.resolve(0);
+
+    const messagesPromise = options.includeMessages
+      ? db
+          .collection("contact_messages")
+          .where("status", "==", "unread")
+          .count()
+          .get()
+          .then((s) => Number(s.data().count ?? 0))
+      : Promise.resolve(0);
+
+    const [pendingCount, unreadMessagesCount] = await Promise.all([
+      pendingPromise,
+      messagesPromise,
+    ]);
+    return { pendingCount, unreadMessagesCount };
+  } catch {
+    return { pendingCount: 0, unreadMessagesCount: 0 };
+  }
 }

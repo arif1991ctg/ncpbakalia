@@ -140,7 +140,7 @@ export function NewsManagerClient({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>নতুন সংবাদ যোগ করুন</span>
@@ -228,7 +228,7 @@ export function NewsManagerClient({
                     </span>
                   </div>
 
-                  <h3 className="truncate text-base font-bold text-[#0D1B16]">
+                  <h3 className="line-clamp-2 break-words text-base font-bold text-[#0D1B16] sm:truncate">
                     {article.title}
                   </h3>
                   <p className="line-clamp-1 text-xs text-slate-500">
@@ -320,9 +320,9 @@ export function NewsManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-8">
             <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
               <h3 className="text-xl font-bold text-[#0D1B16]">
                 {form.id ? "সংবাদ সম্পাদনা করুন" : "নতুন সংবাদ তৈরি করুন"}

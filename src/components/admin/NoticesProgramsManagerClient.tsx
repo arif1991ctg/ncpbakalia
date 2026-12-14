@@ -161,31 +161,31 @@ export function NoticesProgramsManagerClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex rounded-xl border border-[#DBE7E1] bg-white p-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid w-full grid-cols-2 rounded-xl border border-[#DBE7E1] bg-white p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setActiveTab("notices")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:px-4 sm:text-sm ${
               activeTab === "notices"
                 ? "bg-[#006A4E] text-white"
                 : "text-slate-600 hover:text-[#006A4E]"
             }`}
           >
-            <Bell className="h-4 w-4" />
-            <span>নোটিশ বোর্ড ({notices.length})</span>
+            <Bell className="h-4 w-4 shrink-0" />
+            <span className="truncate">নোটিশ ({notices.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("programs")}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition ${
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:px-4 sm:text-sm ${
               activeTab === "programs"
                 ? "bg-[#006A4E] text-white"
                 : "text-slate-600 hover:text-[#006A4E]"
             }`}
           >
-            <Calendar className="h-4 w-4" />
-            <span>কর্মসূচি ({programs.length})</span>
+            <Calendar className="h-4 w-4 shrink-0" />
+            <span className="truncate">কর্মসূচি ({programs.length})</span>
           </button>
         </div>
 
@@ -194,7 +194,7 @@ export function NoticesProgramsManagerClient({
           onClick={
             activeTab === "notices" ? openNoticeCreate : openProgramCreate
           }
-          className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>
@@ -229,7 +229,7 @@ export function NoticesProgramsManagerClient({
                 return (
                   <div
                     key={n.id}
-                    className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -347,7 +347,7 @@ export function NoticesProgramsManagerClient({
                 return (
                   <div
                     key={p.id}
-                    className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
                   >
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -452,9 +452,9 @@ export function NoticesProgramsManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-[#0D1B16]">
                 {noticeForm.id ? "নোটিশ সম্পাদনা" : "নতুন নোটিশ প্রকাশ"}
@@ -619,9 +619,9 @@ export function NoticesProgramsManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-[#0D1B16]">
                 {programForm.id ? "কর্মসূচি সম্পাদনা" : "নতুন কর্মসূচি যোগ"}

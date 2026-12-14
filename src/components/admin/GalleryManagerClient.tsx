@@ -75,7 +75,7 @@ export function GalleryManagerClient({
       {/* Upload Form */}
       <form
         onSubmit={handleUpload}
-        className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs"
+        className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6"
       >
         <h3 className="text-base font-bold text-[#0D1B16]">
           নতুন ছবি গ্যালারিতে যুক্ত করুন
@@ -134,7 +134,7 @@ export function GalleryManagerClient({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] sm:w-auto"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -146,7 +146,7 @@ export function GalleryManagerClient({
       </form>
 
       {/* Gallery Grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {images.map((img) => (
           <div
             key={img.id}

@@ -16,6 +16,10 @@ import {
   AlertTriangle,
   UserCog,
   KeyRound,
+  Megaphone,
+  Sparkles,
+  Settings,
+  Activity,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -24,7 +28,9 @@ import {
   canAccessNoticesPrograms,
   canAccessTicker,
   canApproveContent,
+  canManageHero,
   canManageMembers,
+  canManageSiteConfig,
   canManageUsers,
   getRoleLabelBn,
   requireAdmin,
@@ -34,7 +40,11 @@ import {
   getPendingApprovalsList,
 } from "@/lib/data/admin-queries";
 import { PendingApprovalsPanel } from "@/components/admin/PendingApprovalsPanel";
-import { toBengaliDigits } from "@/lib/utils/bengali";
+import {
+  formatBengaliDate,
+  getDayMonthPartsBn,
+  toBengaliDigits,
+} from "@/lib/utils/bengali";
 
 async function DashboardOverviewContent({
   searchParamsPromise,
@@ -48,162 +58,283 @@ async function DashboardOverviewContent({
   const displayDesignation =
     profile.designation?.trim() || getRoleLabelBn(role);
 
+  const todayBn = formatBengaliDate(new Date(), { includeWeekday: true });
+
   const [stats, pendingItems, resolvedSearchParams] = await Promise.all([
     getAdminAnalyticsSummary(),
     isApprover ? getPendingApprovalsList() : Promise.resolve([]),
     searchParamsPromise,
   ]);
 
+  const publishedRatio =
+    stats.totalNews > 0
+      ? Math.round((stats.publishedNews / stats.totalNews) * 100)
+      : 0;
+
   const statCards = [
     {
       label: "মোট পেজ ভিউ",
       value: toBengaliDigits(stats.totalViews),
-      sub: `গত ৭ দিনে: ${toBengaliDigits(stats.recent7DaysViews)}`,
+      sub: `গত ৭ দিনে ${toBengaliDigits(stats.recent7DaysViews)} ভিউ`,
+      progress:
+        stats.totalViews > 0
+          ? Math.min(
+              100,
+              Math.max(12, Math.round((stats.recent7DaysViews / stats.totalViews) * 100))
+            )
+          : 15,
+      barColor: "bg-[#006A4E]",
       icon: Eye,
-      color: "bg-[#006A4E]/10 text-[#006A4E]",
+      iconBg: "bg-[#006A4E]/12 text-[#006A4E]",
       href: "/admin",
     },
     {
       label: "প্রকাশিত সংবাদ",
       value: toBengaliDigits(stats.publishedNews),
-      sub: `মোট সংবাদ: ${toBengaliDigits(stats.totalNews)}`,
+      sub: `মোট সংবাদ ${toBengaliDigits(stats.totalNews)} টি (${toBengaliDigits(publishedRatio)}%)`,
+      progress: Math.max(8, publishedRatio),
+      barColor: "bg-emerald-600",
       icon: Newspaper,
-      color: "bg-emerald-50 text-emerald-700",
+      iconBg: "bg-emerald-50 text-emerald-700",
       href: canAccessNews(profile) ? "/admin/news" : "/admin",
     },
     {
       label: "কমিটি সদস্য",
       value: toBengaliDigits(stats.totalMembers),
-      sub: "সক্রিয় প্রোফাইল",
+      sub: "তালিকাভুক্ত সক্রিয় নেতৃবৃন্দ",
+      progress: Math.min(100, Math.max(20, stats.totalMembers * 2)),
+      barColor: "bg-teal-600",
       icon: Users,
-      color: "bg-teal-50 text-teal-700",
+      iconBg: "bg-teal-50 text-teal-700",
       href: canManageMembers(profile) ? "/admin/members" : "/admin",
     },
     {
-      label: "অপঠিত নাগরিক বার্তা",
+      label: "অপঠিত বার্তা",
       value: toBengaliDigits(stats.unreadMessages),
-      sub: "যোগাযোগ ইনবক্স",
+      sub:
+        stats.unreadMessages > 0
+          ? "নাগরিক ইনবক্স পর্যালোচনার অপেক্ষায়"
+          : "সব বার্তা পর্যালোচিত",
+      progress: stats.unreadMessages > 0 ? Math.min(100, stats.unreadMessages * 20) : 10,
+      barColor: "bg-[#E63946]",
       icon: Mail,
-      color: "bg-[#E63946]/10 text-[#E63946]",
+      iconBg: "bg-[#E63946]/12 text-[#E63946]",
       href: canAccessMessages(profile) ? "/admin/messages" : "/admin",
     },
   ];
 
+  const workspaceTiles = [
+    {
+      title: "সংবাদ ও আপডেট",
+      desc: "সংবাদ তৈরি ও প্রকাশনা",
+      href: "/admin/news",
+      icon: Newspaper,
+      tone: "bg-emerald-50 text-[#006A4E]",
+      allowed: canAccessNews(profile),
+    },
+    {
+      title: "নোটিশ ও কর্মসূচি",
+      desc: "সাংগঠনিক বিজ্ঞপ্তি",
+      href: "/admin/notices",
+      icon: Bell,
+      tone: "bg-red-50 text-[#E63946]",
+      allowed: canAccessNoticesPrograms(profile),
+    },
+    {
+      title: "চলমান ঘোষণা",
+      desc: "শীর্ষ টিকার বার্তা",
+      href: "/admin/ticker",
+      icon: Megaphone,
+      tone: "bg-amber-50 text-amber-700",
+      allowed: canAccessTicker(profile),
+    },
+    {
+      title: "ফটো গ্যালারি",
+      desc: "কার্যক্রমের ছবি",
+      href: "/admin/gallery",
+      icon: ImageIcon,
+      tone: "bg-purple-50 text-purple-700",
+      allowed: canAccessGallery(profile),
+    },
+    {
+      title: "কমিটি ও নেতৃবৃন্দ",
+      desc: "সদস্য ও ছবি আপলোড",
+      href: "/admin/members",
+      icon: Users,
+      tone: "bg-teal-50 text-teal-700",
+      allowed: canManageMembers(profile),
+    },
+    {
+      title: "নাগরিক বার্তা",
+      desc: "যোগাযোগ ইনবক্স",
+      href: "/admin/messages",
+      icon: Mail,
+      tone: "bg-sky-50 text-sky-700",
+      allowed: canAccessMessages(profile),
+    },
+    {
+      title: "হিরো ব্যানার",
+      desc: "হোম ব্যানার ও শিরোনাম",
+      href: "/admin/hero",
+      icon: Sparkles,
+      tone: "bg-indigo-50 text-indigo-700",
+      allowed: canManageHero(profile),
+    },
+    {
+      title: "ব্যবহারকারী ও রোল",
+      desc: "টিক/আনটিক ও পাসওয়ার্ড",
+      href: "/admin/users",
+      icon: UserCog,
+      tone: "bg-rose-50 text-[#C81E2B]",
+      allowed: canManageUsers(profile),
+    },
+    {
+      title: "সাইট সেটিংস",
+      desc: "পরিচিতি, ইমেইল ও লিংক",
+      href: "/admin/settings",
+      icon: Settings,
+      tone: "bg-slate-100 text-slate-700",
+      allowed: canManageSiteConfig(profile),
+    },
+    {
+      title: "নিরাপত্তা ও পাসওয়ার্ড",
+      desc: "নিজের ID ও পাসওয়ার্ড",
+      href: "/admin/account",
+      icon: KeyRound,
+      tone: "bg-[#006A4E]/10 text-[#004D38]",
+      allowed: true,
+    },
+  ].filter((t) => t.allowed);
+
+  const maxDailyView = Math.max(
+    1,
+    ...stats.dailyViews.map((d) => d.views)
+  );
   const maxCategoryCount = Math.max(
     1,
     ...stats.categoryCounts.map((c) => c.count)
   );
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6 sm:space-y-7">
       {resolvedSearchParams?.error === "forbidden" && (
-        <div className="flex items-start gap-3 rounded-2xl border border-[#E63946]/30 bg-red-50 px-5 py-4 text-sm text-red-900">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#E63946]/30 bg-red-50 px-4 py-3.5 text-sm text-red-900 sm:px-5 sm:py-4">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
-          <div>
+          <div className="min-w-0">
             <p className="font-bold">এই বিভাগে প্রবেশের অনুমতি নেই</p>
             <p className="mt-0.5 text-xs text-red-800">
-              আপনার বর্তমান পদবি ও রোল অনুযায়ী অনুমোদিত বিভাগগুলো বাম পাশের মেনু
-              থেকে ব্যবহার করুন।
+              আপনার বর্তমান পদবি ও টিক করা অনুমতি অনুযায়ী নিচের কাজের শর্টকাট
+              ও মেনু ব্যবহার করুন।
             </p>
           </div>
         </div>
       )}
 
-      {/* Logged-in User Identity Banner */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E]">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>{displayDesignation}</span>
-            </span>
-            {session.profile.designation &&
-              session.profile.designation !== getRoleLabelBn(role) && (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
-                  সিস্টেম রোল: {getRoleLabelBn(role)}
+      {/* Modern Hero Welcome Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#002B1F] via-[#004D38] to-[#006A4E] p-5 text-white shadow-lg sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/8 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-[#E63946]/15 blur-2xl" />
+
+        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1 font-bold text-emerald-100 backdrop-blur-xs">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B74]" />
+                <span>{displayDesignation}</span>
+              </span>
+              <span className="rounded-full bg-black/20 px-2.5 py-1 font-semibold text-emerald-200">
+                রোল: {getRoleLabelBn(role)}
+              </span>
+              {todayBn && (
+                <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-emerald-100 sm:inline-block">
+                  {todayBn}
                 </span>
               )}
-          </div>
-          <h2 className="text-2xl font-bold text-[#0D1B16]">
-            স্বাগতম, {session.profile.full_name}
-          </h2>
-          <p className="text-sm text-slate-600">
-            নাম ও পদবি: <span className="font-semibold text-[#004D38]">{session.profile.full_name}</span> —{" "}
-            <span className="font-semibold text-[#004D38]">{displayDesignation}</span>
-          </p>
-        </div>
+            </div>
 
-        <div className="flex flex-wrap gap-2">
-          {canAccessNews(profile) && (
-            <Link
-              href="/admin/news"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white hover:bg-[#004D38]"
-            >
-              <span>+ নতুন সংবাদ</span>
-            </Link>
-          )}
-          {canAccessNoticesPrograms(profile) && (
-            <Link
-              href="/admin/notices"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-            >
-              <span>+ নতুন নোটিশ ও কর্মসূচি</span>
-            </Link>
-          )}
-          {canManageMembers(profile) && (
-            <Link
-              href="/admin/members"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-            >
-              <span>+ কমিটি সদস্য ও ছবি</span>
-            </Link>
-          )}
-          {canAccessGallery(profile) && !canAccessNoticesPrograms(profile) && (
-            <Link
-              href="/admin/gallery"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-white px-4 py-2 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-            >
-              <span>+ গ্যালারি ছবি</span>
-            </Link>
-          )}
-          {canAccessTicker(profile) &&
-            !canAccessNews(profile) &&
-            canAccessNoticesPrograms(profile) && (
+            <h2 className="text-xl font-extrabold tracking-tight text-white sm:text-3xl">
+              স্বাগতম, {profile.full_name}
+            </h2>
+            <p className="max-w-2xl text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
+              জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি — ডিজিটাল
+              সাংগঠনিক কন্ট্রোল প্যানেল। নিচের অনুমোদিত টুলগুলো থেকে দ্রুত
+              তথ্য হালনাগাদ করুন।
+            </p>
+
+            {/* Primary CTA Buttons tailored cleanly per user */}
+            <div className="flex flex-wrap gap-2 pt-1.5">
+              {canAccessNews(profile) && (
+                <Link
+                  href="/admin/news"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#004D38] shadow-xs transition hover:bg-emerald-50"
+                >
+                  <span>+ নতুন সংবাদ</span>
+                </Link>
+              )}
+              {canAccessNoticesPrograms(profile) && (
+                <Link
+                  href="/admin/notices"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#C81E2B]"
+                >
+                  <span>+ নতুন নোটিশ</span>
+                </Link>
+              )}
+              {canManageMembers(profile) && (
+                <Link
+                  href="/admin/members"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                >
+                  <span>+ সদস্য ও ছবি</span>
+                </Link>
+              )}
               <Link
-                href="/admin/ticker"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                href="/admin/account"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/20 px-3.5 py-2 text-xs font-bold text-emerald-100 transition hover:bg-black/35"
               >
-                <span>ব্রেকিং নিউজ</span>
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>পাসওয়ার্ড / ID</span>
               </Link>
-            )}
-          {canManageUsers(profile) && (
-            <Link
-              href="/admin/users"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <UserCog className="h-3.5 w-3.5 text-[#006A4E]" />
-              <span>ইউজার ও রোল টিক</span>
-            </Link>
-          )}
-          <Link
-            href="/admin/account"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-[#F4F8F6] px-4 py-2 text-xs font-bold text-[#004D38] hover:border-[#006A4E]"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-[#006A4E]" />
-            <span>ইউজারনেম ও পাসওয়ার্ড</span>
-          </Link>
+            </div>
+          </div>
+
+          {/* Right Quick Summary Pill Strip */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:w-64 lg:shrink-0">
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="text-[11px] font-semibold text-emerald-200">
+                সক্রিয় কমিটি
+              </div>
+              <div className="mt-1 text-2xl font-extrabold text-white">
+                {toBengaliDigits(stats.totalMembers)}
+              </div>
+              <div className="text-[10px] text-emerald-100/80">জন সদস্য</div>
+            </div>
+
+            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
+              <div className="text-[11px] font-semibold text-emerald-200">
+                {isApprover ? "অনুমোদন বাকি" : "৭ দিনের ভিজিট"}
+              </div>
+              <div className="mt-1 text-2xl font-extrabold text-white">
+                {toBengaliDigits(
+                  isApprover ? pendingItems.length : stats.recent7DaysViews
+                )}
+              </div>
+              <div className="text-[10px] text-emerald-100/80">
+                {isApprover ? "টি কন্টেন্ট" : "বার প্রদর্শিত"}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
       {!isApprover && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-5 py-4 text-sm text-amber-950">
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3.5 text-sm text-amber-950 sm:px-5 sm:py-4">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-          <div>
+          <div className="min-w-0">
             <p className="font-bold">অনুমোদন প্রক্রিয়া সক্রিয়</p>
-            <p className="mt-0.5 text-xs text-amber-900">
+            <p className="mt-0.5 text-xs leading-relaxed text-amber-900">
               আপনার পাঠানো প্রতিটি কন্টেন্ট (সংবাদ, নোটিশ, কর্মসূচি, গ্যালারি বা
-              ব্রেকিং নিউজ) এডমিন বা সুপার এডমিনের অনুমোদনের পর মূল ওয়েবসাইটে
-              প্রকাশিত হবে।
+              ঘোষণা বার) এডমিন বা অনুমোদনপ্রাপ্ত কর্তৃপক্ষের অনুমোদনের পর মূল
+              ওয়েবসাইটে প্রকাশিত হবে।
             </p>
           </div>
         </div>
@@ -211,92 +342,211 @@ async function DashboardOverviewContent({
 
       {isApprover && <PendingApprovalsPanel items={pendingItems} />}
 
-      {/* KPI Cards */}
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Modern KPI Stat Cards */}
+      <section className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-5 xl:grid-cols-4">
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.label}
               href={card.href}
-              className="rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs transition hover:border-[#006A4E]/45 hover:shadow-md"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006A4E]/45 hover:shadow-md sm:p-5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500">
-                  {card.label}
-                </span>
-                <div
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.color}`}
-                >
-                  <Icon className="h-4 w-4" />
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-500">
+                    {card.label}
+                  </span>
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.iconBg}`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </div>
+                </div>
+                <div className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#0D1B16] sm:text-3xl">
+                  {card.value}
+                </div>
+                <div className="mt-1 truncate text-xs font-medium text-slate-500">
+                  {card.sub}
                 </div>
               </div>
-              <div className="mt-3 text-3xl font-bold text-[#0D1B16]">
-                {card.value}
-              </div>
-              <div className="mt-1 text-xs font-medium text-slate-500">
-                {card.sub}
+
+              <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className={`h-full rounded-full transition-all ${card.barColor}`}
+                  style={{ width: `${card.progress}%` }}
+                />
               </div>
             </Link>
           );
         })}
+      </section>
+
+      {/* Personalized Quick Workspace Launchpad */}
+      <section className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-bold text-[#0D1B16] sm:text-lg">
+              দ্রুত কাজের শর্টকাট
+            </h3>
+            <p className="text-xs text-slate-500">
+              আপনার অনুমোদিত বিভাগসমূহে সরাসরি প্রবেশ করুন
+            </p>
+          </div>
+          <span className="rounded-full bg-[#F4F8F6] px-2.5 py-1 text-[11px] font-bold text-[#006A4E]">
+            {toBengaliDigits(workspaceTiles.length)} টি মডিউল
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5">
+          {workspaceTiles.map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <Link
+                key={tile.href}
+                href={tile.href}
+                className="group flex flex-col justify-between rounded-2xl border border-[#DBE7E1]/80 bg-[#F9FBFA] p-3.5 transition hover:border-[#006A4E]/45 hover:bg-white hover:shadow-sm"
+              >
+                <div
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl transition group-hover:scale-105 ${tile.tone}`}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="mt-3">
+                  <div className="text-xs font-bold text-[#0D1B16] group-hover:text-[#006A4E] sm:text-sm">
+                    {tile.title}
+                  </div>
+                  <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                    {tile.desc}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 7-Day Visitor Trend Chart + Inventory Summary */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#006A4E]/10 text-[#006A4E]">
+                <Activity className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#0D1B16]">
+                  সাম্প্রতিক ৭ দিনের ভিজিটর প্রবণতা
+                </h3>
+                <p className="text-xs text-slate-500">
+                  দৈনিক ওয়েবসাইট পেজ ভিউ চিত্র
+                </p>
+              </div>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#006A4E]">
+              মোট: {toBengaliDigits(stats.recent7DaysViews)}
+            </span>
+          </div>
+
+          {stats.dailyViews.length === 0 ? (
+            <div className="rounded-xl bg-[#F4F8F6] p-6 text-center text-xs text-slate-500">
+              দৈনিক ভিজিটর তথ্য সংগৃহীত হচ্ছে।
+            </div>
+          ) : (
+            <div className="grid grid-cols-7 items-end gap-1.5 pt-2 sm:gap-3">
+              {stats.dailyViews.map((day) => {
+                const heightPct =
+                  day.views > 0
+                    ? Math.max(14, Math.round((day.views / maxDailyView) * 100))
+                    : 6;
+                const { day: bnDay, month: bnMonth } = getDayMonthPartsBn(
+                  `${day.date}T12:00:00Z`
+                );
+                return (
+                  <div
+                    key={day.date}
+                    className="flex flex-col items-center gap-1.5"
+                  >
+                    <span className="text-[10px] font-bold text-[#004D38] tabular-nums sm:text-xs">
+                      {toBengaliDigits(day.views)}
+                    </span>
+                    <div className="flex h-28 w-full items-end justify-center rounded-xl bg-[#F4F8F6] p-1 sm:h-32">
+                      <div
+                        className="w-full rounded-lg bg-gradient-to-t from-[#004D38] to-[#008C66] transition-all"
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    </div>
+                    <span className="text-center text-[10px] font-semibold text-slate-500">
+                      {bnDay}
+                      <span className="hidden sm:inline">
+                        {" "}
+                        {bnMonth.slice(0, 3)}
+                      </span>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Content Inventory Strip */}
+        <div className="flex flex-col justify-between gap-3.5 lg:col-span-5">
+          {[
+            {
+              label: "মোট প্রকাশিত ও খসড়া নোটিশ",
+              value: `${toBengaliDigits(stats.totalNotices)} টি`,
+              href: canAccessNoticesPrograms(profile) ? "/admin/notices" : "/admin",
+              icon: Bell,
+              tone: "bg-red-50 text-[#E63946]",
+            },
+            {
+              label: "মোট সাংগঠনিক কর্মসূচি",
+              value: `${toBengaliDigits(stats.totalPrograms)} টি`,
+              href: canAccessNoticesPrograms(profile) ? "/admin/notices" : "/admin",
+              icon: Calendar,
+              tone: "bg-emerald-50 text-[#006A4E]",
+            },
+            {
+              label: "ফটো গ্যালারি সংরক্ষণ",
+              value: `${toBengaliDigits(stats.totalGallery)} টি ছবি`,
+              href: canAccessGallery(profile) ? "/admin/gallery" : "/admin",
+              icon: ImageIcon,
+              tone: "bg-teal-50 text-teal-700",
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="flex flex-1 items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition hover:border-[#006A4E]/45 hover:shadow-sm sm:px-5"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <div
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.tone}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-slate-500">
+                      {item.label}
+                    </div>
+                    <div className="text-lg font-extrabold text-[#0D1B16]">
+                      {item.value}
+                    </div>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Secondary Stats Strip */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Link
-          href="/admin/notices"
-          className="flex items-center justify-between rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs hover:border-[#006A4E]/40"
-        >
-          <div className="flex items-center gap-3">
-            <Bell className="h-5 w-5 text-[#E63946]" />
-            <div>
-              <div className="text-xs text-slate-500">মোট নোটিশ</div>
-              <div className="text-lg font-bold text-[#0D1B16]">
-                {toBengaliDigits(stats.totalNotices)} টি
-              </div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-
-        <Link
-          href="/admin/notices"
-          className="flex items-center justify-between rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs hover:border-[#006A4E]/40"
-        >
-          <div className="flex items-center gap-3">
-            <Calendar className="h-5 w-5 text-[#006A4E]" />
-            <div>
-              <div className="text-xs text-slate-500">মোট কর্মসূচি</div>
-              <div className="text-lg font-bold text-[#0D1B16]">
-                {toBengaliDigits(stats.totalPrograms)} টি
-              </div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-
-        <Link
-          href="/admin/gallery"
-          className="flex items-center justify-between rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs hover:border-[#006A4E]/40"
-        >
-          <div className="flex items-center gap-3">
-            <ImageIcon className="h-5 w-5 text-[#006A4E]" />
-            <div>
-              <div className="text-xs text-slate-500">গ্যালারি ছবি</div>
-              <div className="text-lg font-bold text-[#0D1B16]">
-                {toBengaliDigits(stats.totalGallery)} টি
-              </div>
-            </div>
-          </div>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-      </div>
-
-      {/* Analytics Panels */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Top Viewed News */}
-        <div className="rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs lg:col-span-7">
+      {/* Top News + Category & Popular Pages */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6 lg:col-span-7">
           <div className="mb-4 flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-[#E63946]" />
             <h3 className="text-base font-bold text-[#0D1B16]">
@@ -304,22 +554,27 @@ async function DashboardOverviewContent({
             </h3>
           </div>
           {stats.topNews.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="rounded-xl bg-[#F4F8F6] p-5 text-sm text-slate-500">
               এখনো কোনো সংবাদ প্রকাশিত হয়নি।
             </p>
           ) : (
             <div className="divide-y divide-slate-100">
-              {stats.topNews.map((item) => (
+              {stats.topNews.map((item, idx) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-4 py-3"
+                  className="flex items-center justify-between gap-3 py-3"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-bold text-[#0D1B16]">
-                      {item.title}
-                    </div>
-                    <div className="text-xs text-[#006A4E]">
-                      {item.category}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F8F6] text-xs font-extrabold text-[#006A4E]">
+                      {toBengaliDigits(idx + 1)}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-[#0D1B16]">
+                        {item.title}
+                      </div>
+                      <div className="text-xs font-medium text-[#006A4E]">
+                        {item.category}
+                      </div>
                     </div>
                   </div>
                   <span className="shrink-0 rounded-full bg-[#F4F8F6] px-3 py-1 text-xs font-bold text-[#004D38]">
@@ -331,9 +586,8 @@ async function DashboardOverviewContent({
           )}
         </div>
 
-        {/* Category & Page Breakdown */}
-        <div className="space-y-6 lg:col-span-5">
-          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+        <div className="space-y-5 lg:col-span-5">
+          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
             <div className="mb-4 flex items-center gap-2">
               <BarChart3 className="h-5 w-5 text-[#006A4E]" />
               <h3 className="text-base font-bold text-[#0D1B16]">
@@ -347,12 +601,14 @@ async function DashboardOverviewContent({
                 {stats.categoryCounts.map((c) => (
                   <div key={c.category} className="space-y-1">
                     <div className="flex justify-between text-xs font-semibold">
-                      <span>{c.category}</span>
-                      <span>{toBengaliDigits(c.count)}</span>
+                      <span className="truncate pr-2">{c.category}</span>
+                      <span className="shrink-0 font-bold text-[#004D38]">
+                        {toBengaliDigits(c.count)}
+                      </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-[#006A4E]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#006A4E] to-[#008C66]"
                         style={{
                           width: `${Math.round((c.count / maxCategoryCount) * 100)}%`,
                         }}
@@ -364,7 +620,7 @@ async function DashboardOverviewContent({
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
             <h3 className="mb-3 text-base font-bold text-[#0D1B16]">
               জনপ্রিয় পাতাসমূহ (সাম্প্রতিক ভিজিট)
             </h3>
@@ -377,12 +633,12 @@ async function DashboardOverviewContent({
                 {stats.topPages.map((p) => (
                   <div
                     key={p.page_path}
-                    className="flex items-center justify-between rounded-lg bg-[#F4F8F6] px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#F4F8F6] px-3 py-2"
                   >
                     <span className="truncate font-mono text-slate-700">
                       {p.page_path}
                     </span>
-                    <span className="font-bold text-[#006A4E]">
+                    <span className="shrink-0 font-bold text-[#006A4E]">
                       {toBengaliDigits(p.count)}
                     </span>
                   </div>

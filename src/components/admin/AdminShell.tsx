@@ -20,29 +20,46 @@ import {
   ShieldCheck,
   UserCog,
   KeyRound,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Clock,
+  Globe,
+  type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
-import { hasPermission } from "@/lib/auth/permissions";
+import { getRoleLabelBn, hasPermission } from "@/lib/auth/permissions";
+import { toBengaliDigits } from "@/lib/utils/bengali";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { signOutAdminAction } from "@/app/actions/admin";
 
-const ROLE_LABELS: Record<string, string> = {
-  super_admin: "সুপার এডমিন",
-  admin: "এডমিন",
-  office_secretary: "দপ্তর সম্পাদক",
-  press_secretary: "প্রচার ও প্রকাশনা সম্পাদক",
-  editor: "সম্পাদক",
-};
+interface NavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: LucideIcon;
+  allowed: boolean;
+  badge?: number;
+  badgeTone?: "amber" | "red";
+}
+
+interface NavGroup {
+  id: string;
+  title: string;
+  items: NavItem[];
+}
 
 export function AdminShell({
   profile,
+  badges = { pendingCount: 0, unreadMessagesCount: 0 },
   children,
 }: {
   profile: AdminProfile;
+  badges?: { pendingCount: number; unreadMessagesCount: number };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [compactRail, setCompactRail] = useState(false);
 
   const role = profile.role;
   const canApprove = hasPermission(profile, "approve_publish");
@@ -57,161 +74,358 @@ export function AdminShell({
   const canSettings = hasPermission(profile, "settings");
 
   const displayDesignation =
-    profile.designation || ROLE_LABELS[role] || role;
+    profile.designation || getRoleLabelBn(role);
 
-  const navItems = [
+  const rawNavGroups: NavGroup[] = [
     {
-      href: "/admin",
-      label: canApprove ? "ড্যাশবোর্ড ও অনুমোদন" : "ড্যাশবোর্ড",
-      icon: LayoutDashboard,
-      allowed: true,
+      id: "overview",
+      title: "মূল কেন্দ্র",
+      items: [
+        {
+          href: "/admin",
+          label: canApprove ? "ড্যাশবোর্ড ও অনুমোদন" : "আমার ড্যাশবোর্ড",
+          shortLabel: "ড্যাশবোর্ড",
+          icon: LayoutDashboard,
+          allowed: true,
+          badge: canApprove ? badges.pendingCount : 0,
+          badgeTone: "amber",
+        },
+      ],
     },
     {
-      href: "/admin/news",
-      label: "সংবাদ ও আপডেট",
-      icon: Newspaper,
-      allowed: canNews,
+      id: "content",
+      title: "কন্টেন্ট ও প্রচার",
+      items: [
+        {
+          href: "/admin/news",
+          label: "সংবাদ ও আপডেট",
+          shortLabel: "সংবাদ",
+          icon: Newspaper,
+          allowed: canNews,
+        },
+        {
+          href: "/admin/notices",
+          label: "নোটিশ ও কর্মসূচি",
+          shortLabel: "নোটিশ",
+          icon: Bell,
+          allowed: canNotices,
+        },
+        {
+          href: "/admin/ticker",
+          label: "চলমান ঘোষণা বার",
+          shortLabel: "ঘোষণা",
+          icon: Megaphone,
+          allowed: canTicker,
+        },
+        {
+          href: "/admin/gallery",
+          label: "ফটো গ্যালারি",
+          shortLabel: "গ্যালারি",
+          icon: ImageIcon,
+          allowed: canGallery,
+        },
+        {
+          href: "/admin/messages",
+          label: "নাগরিক বার্তা",
+          shortLabel: "বার্তা",
+          icon: Mail,
+          allowed: canMessages,
+          badge: canMessages ? badges.unreadMessagesCount : 0,
+          badgeTone: "red",
+        },
+      ],
     },
     {
-      href: "/admin/notices",
-      label: "নোটিশ ও কর্মসূচি",
-      icon: Bell,
-      allowed: canNotices,
+      id: "organization",
+      title: "সংগঠন ও নিয়ন্ত্রণ",
+      items: [
+        {
+          href: "/admin/members",
+          label: "কমিটি ও নেতৃবৃন্দ",
+          shortLabel: "সদস্য",
+          icon: Users,
+          allowed: canMembers,
+        },
+        {
+          href: "/admin/hero",
+          label: "হিরো ব্যানার",
+          shortLabel: "হিরো",
+          icon: Sparkles,
+          allowed: canHero,
+        },
+        {
+          href: "/admin/users",
+          label: "ব্যবহারকারী ও ভূমিকা",
+          shortLabel: "ইউজার",
+          icon: UserCog,
+          allowed: canUsers,
+        },
+        {
+          href: "/admin/settings",
+          label: "সাইট সেটিংস ও পরিচিতি",
+          shortLabel: "সেটিংস",
+          icon: Settings,
+          allowed: canSettings,
+        },
+      ],
     },
     {
-      href: "/admin/ticker",
-      label: "চলমান ঘোষণা বার",
-      icon: Megaphone,
-      allowed: canTicker,
+      id: "account",
+      title: "ব্যক্তিগত নিরাপত্তা",
+      items: [
+        {
+          href: "/admin/account",
+          label: "ইউজারনেম ও পাসওয়ার্ড",
+          shortLabel: "অ্যাকাউন্ট",
+          icon: KeyRound,
+          allowed: true,
+        },
+      ],
     },
-    {
-      href: "/admin/gallery",
-      label: "ফটো গ্যালারি",
-      icon: ImageIcon,
-      allowed: canGallery,
-    },
-    {
-      href: "/admin/messages",
-      label: "নাগরিক বার্তা",
-      icon: Mail,
-      allowed: canMessages,
-    },
-    {
-      href: "/admin/members",
-      label: "কমিটি ও নেতৃবৃন্দ",
-      icon: Users,
-      allowed: canMembers,
-    },
-    {
-      href: "/admin/hero",
-      label: "হিরো ব্যানার",
-      icon: Sparkles,
-      allowed: canHero,
-    },
-    {
-      href: "/admin/users",
-      label: "ব্যবহারকারী ও ভূমিকা",
-      icon: UserCog,
-      allowed: canUsers,
-    },
-    {
-      href: "/admin/settings",
-      label: "সাইট সেটিংস ও পরিচিতি",
-      icon: Settings,
-      allowed: canSettings,
-    },
-    {
-      href: "/admin/account",
-      label: "ইউজারনেম ও পাসওয়ার্ড",
-      icon: KeyRound,
-      allowed: true,
-    },
-  ].filter((item) => item.allowed);
+  ];
+
+  const navGroups: NavGroup[] = rawNavGroups
+    .map((g) => ({ ...g, items: g.items.filter((i) => i.allowed) }))
+    .filter((g) => g.items.length > 0);
+
+  const flatNavItems = navGroups.flatMap((g) => g.items);
 
   const isActive = (href: string) => {
     if (href === "/admin") return pathname === "/admin";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const SidebarContent = (
-    <div className="flex h-full flex-col bg-[#003325] text-emerald-50">
-      <div className="border-b border-white/10 p-5">
-        <Link href="/admin" onClick={() => setSidebarOpen(false)}>
-          <NcpLogo variant="light" compact />
-        </Link>
-        <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-white/10 px-3 py-2.5 text-xs">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
-          <div className="min-w-0 space-y-0.5">
-            <div className="truncate text-sm font-bold text-white">
-              {profile.full_name}
-            </div>
-            <div className="truncate font-semibold text-emerald-200">
-              {displayDesignation}
-            </div>
-            <div className="inline-block rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
-              {ROLE_LABELS[role] ?? role}
-            </div>
+  const activeItem =
+    flatNavItems.find((i) => isActive(i.href)) ?? flatNavItems[0];
+
+  // Smart mobile bottom bar: Dashboard + up to 2 highest-priority permitted items + Menu trigger
+  const mobileQuickItems: NavItem[] = [
+    flatNavItems[0],
+    ...flatNavItems
+      .filter(
+        (item) =>
+          item.href !== "/admin" &&
+          item.href !== "/admin/account"
+      )
+      .slice(0, 2),
+  ];
+  if (mobileQuickItems.length < 3) {
+    const acc = flatNavItems.find((i) => i.href === "/admin/account");
+    if (acc && !mobileQuickItems.some((m) => m.href === acc.href)) {
+      mobileQuickItems.push(acc);
+    }
+  }
+
+  const renderSidebar = (isMobileDrawer: boolean) => {
+    const collapsed = !isMobileDrawer && compactRail;
+
+    return (
+      <div className="flex h-full flex-col bg-gradient-to-b from-[#002B1F] via-[#003325] to-[#00241A] text-emerald-50">
+        {/* Top Brand + Collapse Control */}
+        <div
+          className={`border-b border-white/10 ${
+            collapsed ? "px-2.5 py-4" : "p-4 sm:p-5"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              href="/admin"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex min-w-0 items-center ${
+                collapsed ? "mx-auto justify-center" : ""
+              }`}
+              title="ড্যাশবোর্ড"
+            >
+              {collapsed ? (
+                <NcpLogo variant="light" compact iconOnly />
+              ) : (
+                <NcpLogo variant="light" compact />
+              )}
+            </Link>
+
+            {isMobileDrawer ? (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="সাইডবার বন্ধ করুন"
+                className="shrink-0 rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCompactRail((v) => !v)}
+                aria-label={collapsed ? "সাইডবার বড় করুন" : "সাইডবার ছোট করুন"}
+                title={collapsed ? "সাইডবার বড় করুন" : "সাইডবার ছোট করুন"}
+                className="hidden shrink-0 rounded-lg bg-white/10 p-1.5 text-emerald-200 transition hover:bg-white/20 hover:text-white lg:inline-flex"
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
+
+          {!collapsed && (
+            <Link
+              href="/admin/account"
+              onClick={() => setSidebarOpen(false)}
+              className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-xs transition hover:border-white/25 hover:bg-white/12"
+            >
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#006A4E] text-white shadow-xs">
+                <ShieldCheck className="h-4 w-4 text-emerald-200" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="truncate text-sm font-bold text-white">
+                  {profile.full_name}
+                </div>
+                <div className="truncate font-semibold text-emerald-200">
+                  {displayDesignation}
+                </div>
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <span className="inline-block rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
+                    {getRoleLabelBn(role)}
+                  </span>
+                  {profile.username && (
+                    <span className="truncate font-mono text-[10px] text-emerald-300/80">
+                      @{profile.username}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </Link>
+          )}
+        </div>
+
+        {/* Categorized Navigation */}
+        <nav
+          aria-label="এডমিন নেভিগেশন"
+          className={`flex-1 overflow-y-auto ${
+            collapsed ? "space-y-3 px-2 py-3" : "space-y-4 p-3"
+          }`}
+        >
+          {navGroups.map((group) => (
+            <div key={group.id} className="space-y-1">
+              {!collapsed ? (
+                <div className="px-3 pb-1 text-[10px] font-bold tracking-wider text-emerald-300/65 uppercase">
+                  {group.title}
+                </div>
+              ) : (
+                <div className="mx-3 border-t border-white/10 pt-1" />
+              )}
+
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isActive(item.href);
+                const badgeCount = item.badge ?? 0;
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    title={collapsed ? item.label : undefined}
+                    className={`group relative flex items-center ${
+                      collapsed
+                        ? "justify-center rounded-xl px-2 py-2.5"
+                        : "justify-between gap-2.5 rounded-xl px-3.5 py-2.5"
+                    } text-sm font-semibold transition ${
+                      active
+                        ? "bg-gradient-to-r from-[#006A4E] to-[#005B42] text-white shadow-sm ring-1 ring-white/20"
+                        : "text-emerald-100/85 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 transition ${
+                          active
+                            ? "text-[#FF6B74]"
+                            : "text-emerald-300 group-hover:text-white"
+                        }`}
+                      />
+                      {!collapsed && (
+                        <span className="truncate">{item.label}</span>
+                      )}
+                    </div>
+
+                    {!collapsed && badgeCount > 0 && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                          item.badgeTone === "amber"
+                            ? "bg-amber-400 text-amber-950"
+                            : "bg-[#E63946] text-white"
+                        }`}
+                      >
+                        {toBengaliDigits(badgeCount)}
+                      </span>
+                    )}
+
+                    {collapsed && badgeCount > 0 && (
+                      <span
+                        className={`absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-[#003325] ${
+                          item.badgeTone === "amber"
+                            ? "bg-amber-400"
+                            : "bg-[#E63946]"
+                        }`}
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        {/* Bottom Actions */}
+        <div
+          className={`space-y-2 border-t border-white/10 ${
+            collapsed ? "p-2.5" : "p-3.5"
+          }`}
+        >
+          <Link
+            href="/"
+            target="_blank"
+            title="মূল ওয়েবসাইট দেখুন"
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 ${
+              collapsed ? "px-2 py-2.5" : "px-3 py-2"
+            } text-xs font-bold text-white transition hover:bg-white/15`}
+          >
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+            {!collapsed && <span>মূল ওয়েবসাইট দেখুন</span>}
+          </Link>
+
+          <form action={signOutAdminAction}>
+            <button
+              type="submit"
+              title="লগআউট করুন"
+              className={`flex w-full items-center justify-center gap-2 rounded-xl bg-[#E63946] ${
+                collapsed ? "px-2 py-2.5" : "px-3 py-2"
+              } text-xs font-bold text-white transition hover:bg-[#C81E2B]`}
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              {!collapsed && <span>লগআউট করুন</span>}
+            </button>
+          </form>
         </div>
       </div>
-
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                active
-                  ? "bg-[#006A4E] text-white shadow-xs ring-1 ring-white/20"
-                  : "text-emerald-100/85 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Icon
-                className={`h-4 w-4 shrink-0 ${
-                  active ? "text-[#E63946]" : "text-emerald-300"
-                }`}
-              />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="space-y-2 border-t border-white/10 p-4">
-        <Link
-          href="/"
-          target="_blank"
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/15"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-          <span>মূল ওয়েবসাইট দেখুন</span>
-        </Link>
-
-        <form action={signOutAdminAction}>
-          <button
-            type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#E63946] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#C81E2B]"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>লগআউট করুন</span>
-          </button>
-        </form>
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="flex min-h-screen bg-[#F4F8F6]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-72 shrink-0 lg:block">
-        <div className="sticky top-0 h-screen">{SidebarContent}</div>
+      {/* Desktop Smart Collapsible Sidebar */}
+      <aside
+        className={`hidden shrink-0 transition-[width] duration-200 lg:block ${
+          compactRail ? "w-[78px]" : "w-72"
+        }`}
+      >
+        <div className="sticky top-0 h-screen">{renderSidebar(false)}</div>
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
+      {/* Mobile Drawer */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-50 flex lg:hidden"
@@ -219,46 +433,78 @@ export function AdminShell({
         >
           <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
           <div
-            className="relative z-10 h-full w-[85vw] max-w-72 shadow-2xl"
+            className="relative z-10 h-full w-[84vw] max-w-[300px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(false)}
-              aria-label="সাইডবার বন্ধ করুন"
-              className="absolute right-3 top-3 rounded-lg bg-white/10 p-1.5 text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            {SidebarContent}
+            {renderSidebar(true)}
           </div>
         </div>
       )}
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-2.5 border-b border-[#DBE7E1] bg-white px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#DBE7E1] bg-white/95 px-3 py-2.5 backdrop-blur-md sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="মেনু খুলুন"
-              className="shrink-0 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-2 text-[#006A4E] lg:hidden"
+              className="shrink-0 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-2 text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-sm font-bold text-[#0D1B16] sm:text-lg">
-                এনসিপি বাকলিয়া — এডমিন কন্ট্রোল প্যানেল
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-bold text-[#0D1B16] sm:text-lg">
+                  <span className="lg:hidden">
+                    {activeItem?.shortLabel || "এডমিন প্যানেল"}
+                  </span>
+                  <span className="hidden lg:inline">
+                    এনসিপি বাকলিয়া — {activeItem?.label || "কন্ট্রোল প্যানেল"}
+                  </span>
+                </h1>
+              </div>
               <p className="hidden truncate text-xs text-slate-500 sm:block">
-                চট্টগ্রাম মহানগর • {profile.full_name} ({displayDesignation})
+                {profile.full_name} • {displayDesignation} ({getRoleLabelBn(role)})
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2.5">
-            <div className="hidden text-right sm:block">
+          <div className="flex shrink-0 items-center gap-2">
+            {canApprove && badges.pendingCount > 0 && (
+              <Link
+                href="/admin"
+                title="অনুমোদনের অপেক্ষায় থাকা কাজ"
+                className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100"
+              >
+                <Clock className="h-3 w-3 text-amber-600" />
+                <span className="hidden sm:inline">অনুমোদন:</span>
+                <span>{toBengaliDigits(badges.pendingCount)}</span>
+              </Link>
+            )}
+
+            {canMessages && badges.unreadMessagesCount > 0 && (
+              <Link
+                href="/admin/messages"
+                title="অপঠিত নাগরিক বার্তা"
+                className="inline-flex items-center gap-1 rounded-full border border-[#E63946]/25 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B] transition hover:bg-red-100"
+              >
+                <Mail className="h-3 w-3" />
+                <span>{toBengaliDigits(badges.unreadMessagesCount)}</span>
+              </Link>
+            )}
+
+            <Link
+              href="/"
+              target="_blank"
+              title="মূল ওয়েবসাইট দেখুন"
+              className="hidden items-center gap-1 rounded-full border border-[#DBE7E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#004D38] transition hover:border-[#006A4E] sm:inline-flex"
+            >
+              <Globe className="h-3.5 w-3.5 text-[#006A4E]" />
+              <span>সাইট</span>
+            </Link>
+
+            <div className="hidden text-right md:block">
               <div className="text-xs font-bold text-[#0D1B16]">
                 {profile.full_name}
               </div>
@@ -266,18 +512,69 @@ export function AdminShell({
                 {displayDesignation}
               </div>
             </div>
+
             <Link
               href="/admin/account"
               title="নিজের ইউজারনেম ও পাসওয়ার্ড পরিবর্তন করুন"
-              className="max-w-[105px] truncate rounded-full bg-[#006A4E]/10 px-2.5 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white sm:max-w-none sm:px-3 sm:text-xs"
+              className="max-w-[100px] truncate rounded-full bg-[#006A4E]/10 px-2.5 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white sm:max-w-none sm:px-3 sm:text-xs"
             >
               {profile.username || profile.email}
             </Link>
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
+          {children}
+        </main>
       </div>
+
+      {/* Mobile Bottom Smart App Bar */}
+      <nav
+        aria-label="মোবাইল দ্রুত নেভিগেশন"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#DBE7E1] bg-white/95 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(0,51,37,0.08)] backdrop-blur-md lg:hidden"
+      >
+        {mobileQuickItems.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.href);
+          const badgeCount = item.badge ?? 0;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition ${
+                active
+                  ? "bg-[#006A4E]/10 text-[#006A4E]"
+                  : "text-slate-600 hover:text-[#004D38]"
+              }`}
+            >
+              <div className="relative">
+                <Icon className="h-4 w-4" />
+                {badgeCount > 0 && (
+                  <span
+                    className={`absolute -right-2 -top-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[9px] font-extrabold ${
+                      item.badgeTone === "amber"
+                        ? "bg-amber-400 text-amber-950"
+                        : "bg-[#E63946] text-white"
+                    }`}
+                  >
+                    {toBengaliDigits(badgeCount)}
+                  </span>
+                )}
+              </div>
+              <span className="truncate">{item.shortLabel}</span>
+            </Link>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold text-slate-600 transition hover:text-[#006A4E]"
+        >
+          <Menu className="h-4 w-4" />
+          <span>সব মেনু</span>
+        </button>
+      </nav>
     </div>
   );
 }

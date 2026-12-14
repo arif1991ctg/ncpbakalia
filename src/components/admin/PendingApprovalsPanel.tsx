@@ -42,17 +42,17 @@ export function PendingApprovalsPanel({
   };
 
   return (
-    <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-5 shadow-xs sm:p-6">
+    <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-4 shadow-xs sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 pb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-white">
+        <div className="flex items-start gap-2.5 sm:items-center">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white sm:h-10 sm:w-10">
             <Clock className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-base font-bold text-amber-950 sm:text-lg">
               অনুমোদনের অপেক্ষায় থাকা কাজসমূহ ({toBengaliDigits(items.length)})
             </h3>
-            <p className="text-xs text-amber-900/80">
+            <p className="text-xs leading-relaxed text-amber-900/80">
               দপ্তর সম্পাদক এবং প্রচার ও প্রকাশনা সম্পাদকের পাঠানো কন্টেন্ট অনুমোদন
               করলেই কেবল মূল ওয়েবসাইটে প্রকাশিত হবে
             </p>
@@ -91,7 +91,7 @@ export function PendingApprovalsPanel({
                 </span>
               </div>
 
-              <div className="truncate text-sm font-bold text-[#0D1B16] sm:text-base">
+              <div className="line-clamp-2 break-words text-sm font-bold text-[#0D1B16] sm:truncate sm:text-base">
                 {item.title}
               </div>
               <div className="text-xs text-slate-500">{item.subtitle}</div>

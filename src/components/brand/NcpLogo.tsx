@@ -4,9 +4,14 @@ import Image from "next/image";
 interface NcpLogoProps {
   variant?: "dark" | "light";
   compact?: boolean;
+  iconOnly?: boolean;
 }
 
-export function NcpLogo({ variant = "dark", compact = false }: NcpLogoProps) {
+export function NcpLogo({
+  variant = "dark",
+  compact = false,
+  iconOnly = false,
+}: NcpLogoProps) {
   const titleColor = variant === "light" ? "text-white" : "text-[#004D38]";
   const subColor =
     variant === "light" ? "text-emerald-100/90" : "text-[#E63946]";
@@ -34,23 +39,25 @@ export function NcpLogo({ variant = "dark", compact = false }: NcpLogoProps) {
         />
       </div>
 
-      <div className="min-w-0 leading-tight">
-        <div
-          className={`font-bold tracking-tight ${
-            compact ? "text-sm sm:text-base" : "text-[13px] leading-snug sm:text-lg"
-          } ${titleColor}`}
-        >
-          জাতীয় নাগরিক পার্টি (এনসিপি)
+      {!iconOnly && (
+        <div className="min-w-0 leading-tight">
+          <div
+            className={`font-bold tracking-tight ${
+              compact ? "text-sm sm:text-base" : "text-[13px] leading-snug sm:text-lg"
+            } ${titleColor}`}
+          >
+            জাতীয় নাগরিক পার্টি (এনসিপি)
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-semibold sm:text-[13px]">
+            <span className={subColor}>বাকলিয়া থানা কমিটি</span>
+            {!compact && (
+              <span className={`hidden 2xl:inline font-medium ${metaColor}`}>
+                • চট্টগ্রাম মহানগর
+              </span>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-semibold sm:text-[13px]">
-          <span className={subColor}>বাকলিয়া থানা কমিটি</span>
-          {!compact && (
-            <span className={`hidden 2xl:inline font-medium ${metaColor}`}>
-              • চট্টগ্রাম মহানগর
-            </span>
-          )}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

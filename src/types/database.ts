@@ -232,6 +232,10 @@ export interface PendingReviewItem {
 export interface AnalyticsSummary {
   totalViews: number;
   recent7DaysViews: number;
+  dailyViews: Array<{
+    date: string;
+    views: number;
+  }>;
   totalNews: number;
   publishedNews: number;
   totalMembers: number;

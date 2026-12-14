@@ -71,7 +71,7 @@ export function HeroManagerClient({
       )}
 
       {/* Live Preview */}
-      <div className="relative overflow-hidden rounded-3xl border border-[#DBE7E1] bg-[#003829] p-8 text-white shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border border-[#DBE7E1] bg-[#003829] p-5 text-white shadow-md sm:rounded-3xl sm:p-8">
         {form.background_image_url && (
           <SmartImage
             src={form.background_image_url}
@@ -93,7 +93,7 @@ export function HeroManagerClient({
             <span>{form.badge_text}</span>
           </div>
           <p className="text-sm font-bold text-emerald-200">{form.subtitle}</p>
-          <h3 className="text-2xl font-bold leading-snug">{form.title}</h3>
+          <h3 className="text-xl font-bold leading-snug sm:text-2xl">{form.title}</h3>
           <p className="text-sm text-emerald-50/90">{form.description}</p>
           <div className="flex flex-wrap gap-2 pt-2 text-xs font-bold">
             <span className="rounded-lg bg-white px-3 py-1.5 text-[#004D38]">
@@ -112,7 +112,7 @@ export function HeroManagerClient({
       {/* Editor Form */}
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs"
+        className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -227,7 +227,7 @@ export function HeroManagerClient({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] sm:w-auto"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

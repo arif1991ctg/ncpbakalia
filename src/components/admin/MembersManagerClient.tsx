@@ -185,7 +185,7 @@ export function MembersManagerClient({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -193,7 +193,7 @@ export function MembersManagerClient({
               setFeedback(null);
               setBulkOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#006A4E] bg-white px-4 py-2.5 text-sm font-bold text-[#006A4E] transition hover:bg-[#006A4E]/10"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#006A4E] bg-white px-4 py-2.5 text-sm font-bold text-[#006A4E] transition hover:bg-[#006A4E]/10 sm:w-auto"
           >
             <Upload className="h-4 w-4" />
             <span>একাধিক সদস্য ইমপোর্ট</span>
@@ -202,7 +202,7 @@ export function MembersManagerClient({
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             <span>নতুন সদস্য যোগ করুন</span>
@@ -387,9 +387,9 @@ export function MembersManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-8">
             <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
               <h3 className="text-xl font-bold text-[#0D1B16]">
                 {form.id ? "সদস্যের তথ্য সম্পাদনা" : "নতুন কমিটি সদস্য যোগ"}
@@ -588,9 +588,9 @@ export function MembersManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl sm:p-7">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-7">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-[#0D1B16]">
                 একাধিক সদস্য ইমপোর্ট করুন

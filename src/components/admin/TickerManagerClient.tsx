@@ -85,7 +85,7 @@ export function TickerManagerClient({
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>নতুন ঘোষণা যোগ করুন</span>
@@ -232,9 +232,9 @@ export function TickerManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-lg font-bold text-[#0D1B16]">
                 {form.id ? "ঘোষণা সম্পাদনা" : "নতুন ঘোষণা"}

@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
+import { hasPermission } from "@/lib/auth/permissions";
 import { requireAdmin } from "@/lib/data/admin-auth";
+import { getAdminShellBadges } from "@/lib/data/admin-queries";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
@@ -14,7 +16,16 @@ async function AuthenticatedAdminShell({
   children: React.ReactNode;
 }) {
   const session = await requireAdmin();
-  return <AdminShell profile={session.profile}>{children}</AdminShell>;
+  const badges = await getAdminShellBadges({
+    includePending: hasPermission(session.profile, "approve_publish"),
+    includeMessages: hasPermission(session.profile, "messages"),
+  });
+
+  return (
+    <AdminShell profile={session.profile} badges={badges}>
+      {children}
+    </AdminShell>
+  );
 }
 
 export default function AdminDashboardLayout({

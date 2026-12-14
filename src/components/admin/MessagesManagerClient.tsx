@@ -129,18 +129,24 @@ export function MessagesManagerClient({
                     বিষয়: {msg.subject}
                   </div>
 
-                  <div className="flex flex-wrap gap-4 text-xs text-slate-600">
+                  <div className="flex flex-wrap gap-3 text-xs text-slate-600 sm:gap-4">
                     {msg.phone && (
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="h-3.5 w-3.5" />
-                        {msg.phone}
-                      </span>
+                      <a
+                        href={`tel:${msg.phone.replace(/[^+\d]/g, "")}`}
+                        className="inline-flex items-center gap-1 font-semibold text-[#004D38] hover:underline"
+                      >
+                        <Phone className="h-3.5 w-3.5 shrink-0" />
+                        <span>{msg.phone}</span>
+                      </a>
                     )}
                     {msg.email && (
-                      <span className="inline-flex items-center gap-1">
-                        <Mail className="h-3.5 w-3.5" />
-                        {msg.email}
-                      </span>
+                      <a
+                        href={`mailto:${msg.email}`}
+                        className="inline-flex items-center gap-1 break-all font-medium text-[#004D38] hover:underline"
+                      >
+                        <Mail className="h-3.5 w-3.5 shrink-0" />
+                        <span>{msg.email}</span>
+                      </a>
                     )}
                   </div>
                 </div>

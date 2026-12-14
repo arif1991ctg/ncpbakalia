@@ -261,19 +261,19 @@ export function UsersManagerClient({
             setFeedback(null);
             setCreateOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
         >
           <UserPlus className="h-4 w-4" />
           <span>নতুন ব্যবহারকারী তৈরি করুন</span>
         </button>
       </div>
 
-      {/* Role Guide Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      {/* Role Guide Strip: compact horizontal strip on mobile so User cards stay above the fold */}
+      <div className="no-scrollbar flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 xl:grid-cols-5">
         {ROLE_META_OPTIONS.map((r) => (
           <div
             key={r.value}
-            className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs"
+            className="min-w-[225px] shrink-0 snap-start rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-xs sm:min-w-0 sm:p-4"
           >
             <span
               className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${getRoleBadgeClass(
@@ -595,9 +595,9 @@ export function UsersManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserCog className="h-5 w-5 text-[#006A4E]" />
@@ -834,9 +834,9 @@ export function UsersManagerClient({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Shield className="h-5 w-5 text-[#006A4E]" />

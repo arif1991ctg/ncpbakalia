@@ -114,7 +114,7 @@ export function SettingsManagerClient({
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Contact & Footer Info */}
-        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
           <h3 className="border-b border-slate-100 pb-2 text-base font-bold text-[#004D38]">
             ১. যোগাযোগ ও ফুটার তথ্য
           </h3>
@@ -224,7 +224,7 @@ export function SettingsManagerClient({
         </div>
 
         {/* About & Vision */}
-        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
           <h3 className="border-b border-slate-100 pb-2 text-base font-bold text-[#004D38]">
             ২. আমাদের সম্পর্কে ও আদর্শ
           </h3>
@@ -306,7 +306,7 @@ export function SettingsManagerClient({
         </div>
 
         {/* Committee Intro */}
-        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
           <h3 className="border-b border-slate-100 pb-2 text-base font-bold text-[#004D38]">
             ৩. কমিটি পরিচিতি ও ওয়ার্ড ইউনিট
           </h3>
@@ -354,7 +354,7 @@ export function SettingsManagerClient({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#004D38]"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#004D38] sm:w-auto"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -367,7 +367,7 @@ export function SettingsManagerClient({
 
       {/* Role-Based Access Management */}
       {canManageUsers && adminProfiles.length > 0 && (
-        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-6 shadow-xs">
+        <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-[#E63946]" />
