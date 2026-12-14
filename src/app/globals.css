@@ -22,8 +22,8 @@
   --color-ncp-red-dark: var(--ncp-red-dark);
   --color-ncp-surface: var(--ncp-surface);
   --color-ncp-border: var(--ncp-border);
-  --font-sans: var(--font-hind-siliguri), var(--font-noto-bengali), var(--font-plus-jakarta), sans-serif;
-  --font-display: var(--font-hind-siliguri), var(--font-noto-bengali), sans-serif;
+  --font-sans: var(--font-noto-bengali), var(--font-plus-jakarta), sans-serif;
+  --font-display: var(--font-noto-bengali), var(--font-plus-jakarta), sans-serif;
 }
 
 html {
@@ -33,7 +33,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-hind-siliguri), var(--font-noto-bengali), var(--font-plus-jakarta), system-ui, sans-serif;
+  font-family: var(--font-noto-bengali), var(--font-plus-jakarta), system-ui, sans-serif;
   text-rendering: optimizeLegibility;
 }
 

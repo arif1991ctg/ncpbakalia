@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
 import {
-  Hind_Siliguri,
   Noto_Sans_Bengali,
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import "./globals.css";
 
-const hindSiliguri = Hind_Siliguri({
-  variable: "--font-hind-siliguri",
-  subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
 const notoSansBengali = Noto_Sans_Bengali({
   variable: "--font-noto-bengali",
   subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -68,9 +60,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="bn"
-      className={`${hindSiliguri.variable} ${notoSansBengali.variable} ${plusJakarta.variable} h-full antialiased`}
+      className={`${notoSansBengali.variable} ${plusJakarta.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-white text-[#111C18]">
+      <body className="min-h-full flex flex-col bg-white font-sans text-[#111C18]">
         {children}
       </body>
     </html>
