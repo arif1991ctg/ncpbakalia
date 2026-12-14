@@ -208,3 +208,7 @@ export const ROLE_META_OPTIONS: Array<{
     description: "টিক মার্ক অনুযায়ী নির্ধারিত বিভাগসমূহ পরিচালনা",
   },
 ];
+
+export function getRoleLabelBn(role: AdminRole): string {
+  return ROLE_META_OPTIONS.find((r) => r.value === role)?.label ?? role;
+}

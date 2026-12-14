@@ -1,11 +1,20 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminFirestore } from "@/lib/firebase/admin";
-import { ADMIN_SESSION_COOKIE } from "@/lib/firebase/config";
-import { hashPassword } from "@/lib/auth/session";
+import {
+  ADMIN_SESSION_COOKIE,
+  getFirebaseClientConfig,
+} from "@/lib/firebase/config";
+import {
+  FIVE_DAYS_SECONDS,
+  createSignedSessionToken,
+  encryptAdminPassword,
+  hashPassword,
+  verifyPassword,
+} from "@/lib/auth/session";
 import {
   canAccessGallery,
   canAccessMessages,
@@ -1208,6 +1217,219 @@ export async function deleteContactMessageAction(
   }
 }
 
+async function refreshSessionCookie(
+  uid: string,
+  role: AdminRole,
+  sessionVersion: number
+) {
+  const token = createSignedSessionToken(
+    uid,
+    role,
+    FIVE_DAYS_SECONDS * 1000,
+    sessionVersion
+  );
+  if (!token) return;
+  const hdrs = await headers();
+  const isHttps = hdrs.get("x-forwarded-proto") === "https";
+  const cookieStore = await cookies();
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    path: "/",
+    maxAge: FIVE_DAYS_SECONDS,
+  });
+}
+
+async function validateUniqueUsername(
+  db: FirebaseFirestore.Firestore,
+  rawUsername: string,
+  excludeUserId?: string
+): Promise<{ ok: true; username: string } | { ok: false; message: string }> {
+  const username = rawUsername.trim();
+  if (username.length < 3 || /\s/.test(username) || username.includes("@")) {
+    return {
+      ok: false,
+      message: "ইউজারনেম কমপক্ষে ৩ অক্ষরের, স্পেস ও '@' বিহীন হতে হবে।",
+    };
+  }
+
+  const snap = await db.collection("admin_profiles").get();
+  const normalizedTarget = username.toLowerCase();
+  const taken = snap.docs.some((doc) => {
+    if (excludeUserId && doc.id === excludeUserId) return false;
+    const existing = String(doc.data().username ?? "").trim().toLowerCase();
+    return existing.length > 0 && existing === normalizedTarget;
+  });
+
+  if (taken) {
+    return {
+      ok: false,
+      message:
+        "এই ইউজারনেমটি ইতিমধ্যেই অন্য ব্যবহারকারী নিয়েছেন (Already taken)। অনুগ্রহ করে ভিন্ন ইউজারনেম দিন।",
+    };
+  }
+
+  return { ok: true, username };
+}
+
+export async function checkUsernameAvailabilityAction(
+  rawUsername: string,
+  targetUserId?: string
+): Promise<{ available: boolean; message: string }> {
+  const session = await requireAdmin();
+  const db = getAdminFirestore();
+  if (!db) {
+    return { available: false, message: "Firebase সংযুক্ত নয়।" };
+  }
+
+  const canManage = canManageUsers(session.profile);
+  const excludeId =
+    targetUserId === "__new__" && canManage
+      ? undefined
+      : targetUserId && canManage
+        ? targetUserId
+        : session.userId;
+
+  const check = await validateUniqueUsername(db, rawUsername, excludeId);
+  return {
+    available: check.ok,
+    message: check.ok ? "এই ইউজারনেমটি ব্যবহারযোগ্য ✓" : check.message,
+  };
+}
+
+export async function updateOwnCredentialsAction(payload: {
+  current_password: string;
+  new_username: string;
+  new_password: string;
+  confirm_password: string;
+}): Promise<ActionResult> {
+  const session = await requireAdmin();
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  if (!payload.current_password) {
+    return {
+      success: false,
+      message: "নিরাপত্তার জন্য আপনার বর্তমান পাসওয়ার্ড লিখুন।",
+    };
+  }
+
+  const userRef = db.collection("admin_profiles").doc(session.userId);
+  const userSnap = await userRef.get();
+  if (!userSnap.exists) {
+    return { success: false, message: "ব্যবহারকারীর প্রোফাইল পাওয়া যায়নি।" };
+  }
+
+  const userData = userSnap.data() as {
+    username?: string | null;
+    email?: string;
+    role: AdminRole;
+    password_hash?: string;
+    password_encrypted?: string;
+    session_version?: number;
+  };
+
+  let verifiedCurrent = false;
+  if (userData.password_hash) {
+    verifiedCurrent = verifyPassword(
+      payload.current_password,
+      userData.password_hash
+    );
+  }
+  if (!verifiedCurrent && !userData.password_hash && userData.email) {
+    const apiKey = getFirebaseClientConfig().apiKey;
+    if (apiKey) {
+      const res = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(
+          apiKey
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: userData.email,
+            password: payload.current_password,
+            returnSecureToken: true,
+          }),
+        }
+      );
+      if (res.ok) verifiedCurrent = true;
+    }
+  }
+
+  if (!verifiedCurrent) {
+    return {
+      success: false,
+      message: "আপনার দেওয়া বর্তমান পাসওয়ার্ডটি সঠিক নয়।",
+    };
+  }
+
+  const usernameCheck = await validateUniqueUsername(
+    db,
+    payload.new_username,
+    session.userId
+  );
+  if (!usernameCheck.ok) {
+    return { success: false, message: usernameCheck.message };
+  }
+
+  const wantsPasswordChange = payload.new_password.length > 0;
+  if (wantsPasswordChange) {
+    if (payload.new_password.length < 6) {
+      return {
+        success: false,
+        message: "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।",
+      };
+    }
+    if (payload.new_password !== payload.confirm_password) {
+      return {
+        success: false,
+        message: "নতুন পাসওয়ার্ড এবং নিশ্চিত পাসওয়ার্ড মেলেনি।",
+      };
+    }
+  }
+
+  const usernameChanged = usernameCheck.username !== (userData.username ?? "");
+  if (!usernameChanged && !wantsPasswordChange) {
+    return {
+      success: false,
+      message: "পরিবর্তনের জন্য নতুন ইউজারনেম অথবা নতুন পাসওয়ার্ড দিন।",
+    };
+  }
+
+  const nextSessionVersion = Number(userData.session_version ?? 1) + 1;
+  const updates: Record<string, unknown> = {
+    username: usernameCheck.username,
+    session_version: nextSessionVersion,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (wantsPasswordChange) {
+    updates.password_hash = hashPassword(payload.new_password);
+    const enc = encryptAdminPassword(payload.new_password);
+    if (enc) updates.password_encrypted = enc;
+  } else if (!userData.password_encrypted) {
+    const enc = encryptAdminPassword(payload.current_password);
+    if (enc) updates.password_encrypted = enc;
+  }
+
+  try {
+    await userRef.update(updates);
+    await refreshSessionCookie(session.userId, userData.role, nextSessionVersion);
+    revalidatePath("/admin");
+    revalidatePath("/admin/account");
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/settings");
+    return {
+      success: true,
+      message: "আপনার ইউজারনেম ও পাসওয়ার্ড নিরাপত্তার সাথে হালনাগাদ হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
 export async function createAdminUserAction(payload: {
   username: string;
   full_name: string;
@@ -1235,19 +1457,18 @@ export async function createAdminUserAction(payload: {
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
-  const username = payload.username.trim();
   const fullName = payload.full_name.trim();
   const designation =
     payload.designation.trim() || getRoleLabelBn(payload.role);
   const email = payload.email.trim().toLowerCase();
   const password = payload.password;
 
-  if (username.length < 3 || /\s/.test(username)) {
-    return {
-      success: false,
-      message: "ইউজারনেম কমপক্ষে ৩ অক্ষরের এবং স্পেসবিহীন হতে হবে।",
-    };
+  const usernameCheck = await validateUniqueUsername(db, payload.username);
+  if (!usernameCheck.ok) {
+    return { success: false, message: usernameCheck.message };
   }
+  const username = usernameCheck.username;
+
   if (!fullName) {
     return { success: false, message: "ব্যবহারকারীর পূর্ণ নাম লিখুন।" };
   }
@@ -1259,19 +1480,6 @@ export async function createAdminUserAction(payload: {
   }
 
   try {
-    const existingByUsername = await db
-      .collection("admin_profiles")
-      .where("username", "==", username)
-      .limit(1)
-      .get();
-
-    if (!existingByUsername.empty) {
-      return {
-        success: false,
-        message: "এই ইউজারনেমটি ইতিমধ্যেই ব্যবহৃত হচ্ছে।",
-      };
-    }
-
     if (email) {
       const existingByEmail = await db
         .collection("admin_profiles")
@@ -1299,6 +1507,8 @@ export async function createAdminUserAction(payload: {
       role: payload.role,
       permissions: resolvedPermissions,
       password_hash: hashPassword(password),
+      password_encrypted: encryptAdminPassword(password),
+      session_version: 1,
       is_active: payload.is_active,
       created_at: now,
       updated_at: now,
@@ -1319,6 +1529,7 @@ export async function updateAdminUserAction(payload: {
   id: string;
   role: AdminRole;
   is_active: boolean;
+  username?: string;
   full_name?: string;
   designation?: string;
   new_password?: string;
@@ -1350,8 +1561,10 @@ export async function updateAdminUserAction(payload: {
     return { success: false, message: "ব্যবহারকারী খুঁজে পাওয়া যায়নি।" };
   }
   const existingData = targetSnap.data() as {
+    username?: string | null;
     role: AdminRole;
     permissions?: Partial<Record<string, unknown>>;
+    session_version?: number;
   };
 
   if (session.profile.role !== "super_admin") {
@@ -1373,12 +1586,37 @@ export async function updateAdminUserAction(payload: {
       ? resolveUserPermissions(payload.role, null)
       : resolveUserPermissions(payload.role, existingData.permissions);
 
+  let nextSessionVersion = Number(existingData.session_version ?? 1);
+  let mustInvalidateSession = !payload.is_active;
+
   const updates: Record<string, unknown> = {
     role: payload.role,
     is_active: payload.is_active,
     permissions: resolvedPermissions,
     updated_at: new Date().toISOString(),
   };
+
+  if (payload.username !== undefined) {
+    const trimmedInput = payload.username.trim();
+    if (trimmedInput !== (existingData.username ?? "")) {
+      if (session.profile.role !== "super_admin") {
+        return {
+          success: false,
+          message: "শুধুমাত্র সুপার এডমিন অন্য ব্যবহারকারীর ইউজারনেম ফোর্স পরিবর্তন করতে পারেন।",
+        };
+      }
+      const usernameCheck = await validateUniqueUsername(
+        db,
+        trimmedInput,
+        payload.id
+      );
+      if (!usernameCheck.ok) {
+        return { success: false, message: usernameCheck.message };
+      }
+      updates.username = usernameCheck.username;
+      mustInvalidateSession = true;
+    }
+  }
 
   if (payload.full_name !== undefined && payload.full_name.trim()) {
     updates.full_name = payload.full_name.trim();
@@ -1394,11 +1632,23 @@ export async function updateAdminUserAction(payload: {
       };
     }
     updates.password_hash = hashPassword(payload.new_password);
+    const enc = encryptAdminPassword(payload.new_password);
+    if (enc) updates.password_encrypted = enc;
+    mustInvalidateSession = true;
+  }
+
+  if (mustInvalidateSession) {
+    nextSessionVersion += 1;
+    updates.session_version = nextSessionVersion;
   }
 
   try {
     await targetRef.update(updates);
+    if (payload.id === session.userId && mustInvalidateSession) {
+      await refreshSessionCookie(session.userId, payload.role, nextSessionVersion);
+    }
     revalidatePath("/admin/users");
+    revalidatePath("/admin/account");
     revalidatePath("/admin/settings");
     revalidatePath("/admin");
     return { success: true, message: "ব্যবহারকারীর তথ্য ও ভূমিকা হালনাগাদ হয়েছে।" };

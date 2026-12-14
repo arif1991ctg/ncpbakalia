@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import type { AdminRole } from "@/types/database";
 
-const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+export const FIVE_DAYS_SECONDS = 5 * 24 * 60 * 60;
+const FIVE_DAYS_MS = FIVE_DAYS_SECONDS * 1000;
 
 function getSessionSecret(): string {
   const custom = process.env.ADMIN_SESSION_SECRET?.trim();
@@ -15,6 +16,46 @@ function getSessionSecret(): string {
       .digest("hex");
   }
   return "";
+}
+
+function getPasswordCipherKey(): Buffer | null {
+  const secret = getSessionSecret();
+  if (!secret) return null;
+  return crypto
+    .createHash("sha256")
+    .update(`ncp-bakalia-cred-vault:${secret}`)
+    .digest();
+}
+
+export function encryptAdminPassword(plain: string): string | null {
+  const key = getPasswordCipherKey();
+  if (!key || !plain) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `gcm1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function decryptAdminPassword(ciphertext: string): string | null {
+  const key = getPasswordCipherKey();
+  if (!key || !ciphertext || !ciphertext.startsWith("gcm1.")) return null;
+  const parts = ciphertext.split(".");
+  if (parts.length !== 4) return null;
+  const [, ivB64, tagB64, dataB64] = parts;
+  if (!ivB64 || !tagB64 || !dataB64) return null;
+
+  try {
+    const iv = Buffer.from(ivB64, "base64url");
+    const tag = Buffer.from(tagB64, "base64url");
+    const data = Buffer.from(dataB64, "base64url");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
 }
 
 export function hashPassword(password: string): string {
@@ -43,12 +84,14 @@ export interface SignedSessionPayload {
   uid: string;
   role: AdminRole;
   exp: number;
+  sv?: number;
 }
 
 export function createSignedSessionToken(
   uid: string,
   role: AdminRole,
-  ttlMs = FIVE_DAYS_MS
+  ttlMs = FIVE_DAYS_MS,
+  sessionVersion = 1
 ): string | null {
   const secret = getSessionSecret();
   if (!secret) return null;
@@ -57,6 +100,7 @@ export function createSignedSessionToken(
     uid,
     role,
     exp: Date.now() + ttlMs,
+    sv: sessionVersion,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url"

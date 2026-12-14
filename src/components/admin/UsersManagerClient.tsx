@@ -12,6 +12,9 @@ import {
   Loader2,
   UserCog,
   CheckSquare,
+  Eye,
+  EyeOff,
+  Lock,
 } from "lucide-react";
 import type { AdminProfile, AdminRole } from "@/types/database";
 import {
@@ -24,6 +27,7 @@ import {
   type AdminPermissions,
 } from "@/lib/auth/permissions";
 import {
+  checkUsernameAvailabilityAction,
   createAdminUserAction,
   deleteAdminUserAction,
   updateAdminUserAction,
@@ -168,6 +172,20 @@ export function UsersManagerClient({
     (r) => isCurrentSuperAdmin || r.value !== "super_admin"
   );
 
+  const [revealedPasswords, setRevealedPasswords] = useState<
+    Record<string, boolean>
+  >({});
+  const [showCreatePass, setShowCreatePass] = useState(false);
+  const [showEditPass, setShowEditPass] = useState(false);
+  const [createUsernameStatus, setCreateUsernameStatus] = useState<{
+    available: boolean;
+    message: string;
+  } | null>(null);
+  const [editUsernameStatus, setEditUsernameStatus] = useState<{
+    available: boolean;
+    message: string;
+  } | null>(null);
+
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<{
     username: string;
@@ -191,6 +209,7 @@ export function UsersManagerClient({
 
   const [editTarget, setEditTarget] = useState<AdminProfile | null>(null);
   const [editForm, setEditForm] = useState<{
+    username: string;
     full_name: string;
     designation: string;
     role: AdminRole;
@@ -198,6 +217,7 @@ export function UsersManagerClient({
     new_password: string;
     permissions: AdminPermissions;
   }>({
+    username: "",
     full_name: "",
     designation: "",
     role: "office_secretary",
@@ -208,7 +228,10 @@ export function UsersManagerClient({
 
   const openEditModal = (u: AdminProfile) => {
     setEditTarget(u);
+    setEditUsernameStatus(null);
+    setShowEditPass(false);
     setEditForm({
+      username: u.username ?? "",
       full_name: u.full_name,
       designation: u.designation || "",
       role: u.role,
@@ -460,6 +483,73 @@ export function UsersManagerClient({
                   </div>
                 </div>
 
+                {/* Super Admin Force Credential View Strip */}
+                {isCurrentSuperAdmin && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-2.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[#004D38]">
+                        <Lock className="h-3.5 w-3.5 text-[#006A4E]" />
+                        <span>লগইন তথ্য (সুপার এডমিন):</span>
+                      </span>
+                      <span>
+                        ইউজারনেম:{" "}
+                        <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#0D1B16] ring-1 ring-slate-200">
+                          {u.username || "—"}
+                        </code>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span>পাসওয়ার্ড:</span>
+                        <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#0D1B16] ring-1 ring-slate-200">
+                          {revealedPasswords[u.id]
+                            ? u.viewable_password ||
+                              "লগইন করলে বা ফোর্স সেট করলে দেখা যাবে"
+                            : u.viewable_password
+                              ? "••••••••"
+                              : "সংরক্ষিত নয়"}
+                        </code>
+                        {u.viewable_password && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedPasswords((prev) => ({
+                                ...prev,
+                                [u.id]: !prev[u.id],
+                              }))
+                            }
+                            aria-label={
+                              revealedPasswords[u.id]
+                                ? "পাসওয়ার্ড লুকান"
+                                : "পাসওয়ার্ড দেখুন"
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-[#006A4E]/25 bg-white px-2 py-0.5 text-[11px] font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                          >
+                            {revealedPasswords[u.id] ? (
+                              <>
+                                <EyeOff className="h-3 w-3" />
+                                <span>লুকান</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3 w-3" />
+                                <span>দেখুন</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(u)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#004D38]"
+                    >
+                      <KeyRound className="h-3 w-3" />
+                      <span>ফোর্স পরিবর্তন (ID / পাসওয়ার্ড)</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Inline Tick / Untick Permissions Grid */}
                 <div className="mt-4 border-t border-slate-100 pt-3.5">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -619,28 +709,65 @@ export function UsersManagerClient({
                     type="text"
                     required
                     value={createForm.username}
-                    onChange={(e) =>
-                      setCreateForm({ ...createForm, username: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setCreateForm({ ...createForm, username: e.target.value });
+                      setCreateUsernameStatus(null);
+                    }}
+                    onBlur={async (e) => {
+                      const val = e.target.value.trim();
+                      if (!val) return;
+                      const st = await checkUsernameAvailabilityAction(
+                        val,
+                        "__new__"
+                      );
+                      setCreateUsernameStatus(st);
+                    }}
                     placeholder="যেমন: FoysalDaptor"
                     className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 font-mono text-sm"
                   />
+                  {createUsernameStatus && (
+                    <p
+                      className={`mt-1 text-[11px] font-semibold ${
+                        createUsernameStatus.available
+                          ? "text-[#006A4E]"
+                          : "text-[#E63946]"
+                      }`}
+                    >
+                      {createUsernameStatus.message}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold">
                     পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className="text-[#E63946]">*</span>
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={createForm.password}
-                    onChange={(e) =>
-                      setCreateForm({ ...createForm, password: e.target.value })
-                    }
-                    placeholder="••••••"
-                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showCreatePass ? "text" : "password"}
+                      required
+                      minLength={6}
+                      value={createForm.password}
+                      onChange={(e) =>
+                        setCreateForm({ ...createForm, password: e.target.value })
+                      }
+                      placeholder="••••••"
+                      className="w-full rounded-xl border border-[#DBE7E1] py-2 pl-3 pr-9 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCreatePass((v) => !v)}
+                      aria-label={
+                        showCreatePass ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"
+                      }
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100"
+                    >
+                      {showCreatePass ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -730,10 +857,18 @@ export function UsersManagerClient({
               onSubmit={(e) => {
                 e.preventDefault();
                 startTransition(async () => {
-                  const res = await updateAdminUserAction({
-                    id: editTarget.id,
-                    ...editForm,
-                  });
+                  const payloadToSend = isCurrentSuperAdmin
+                    ? { id: editTarget.id, ...editForm }
+                    : {
+                        id: editTarget.id,
+                        full_name: editForm.full_name,
+                        designation: editForm.designation,
+                        role: editForm.role,
+                        is_active: editForm.is_active,
+                        new_password: editForm.new_password,
+                        permissions: editForm.permissions,
+                      };
+                  const res = await updateAdminUserAction(payloadToSend);
                   setFeedback({ ok: res.success, msg: res.message });
                   if (res.success) setEditTarget(null);
                 });
@@ -768,6 +903,94 @@ export function UsersManagerClient({
                 </div>
               </div>
 
+              {isCurrentSuperAdmin && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+                  <div className="text-xs font-bold text-amber-950">
+                    সুপার এডমিন ফোর্স ক্রেডেনশিয়াল নিয়ন্ত্রণ (User ID ও পাসওয়ার্ড)
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold">
+                        ইউজারনেম / User ID (Case-Sensitive)
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={3}
+                        value={editForm.username}
+                        onChange={(e) => {
+                          setEditForm({ ...editForm, username: e.target.value });
+                          setEditUsernameStatus(null);
+                        }}
+                        onBlur={async (e) => {
+                          const val = e.target.value.trim();
+                          if (!val || val === (editTarget.username ?? "")) {
+                            setEditUsernameStatus(null);
+                            return;
+                          }
+                          const st = await checkUsernameAvailabilityAction(
+                            val,
+                            editTarget.id
+                          );
+                          setEditUsernameStatus(st);
+                        }}
+                        className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 font-mono text-sm"
+                      />
+                      {editUsernameStatus && (
+                        <p
+                          className={`mt-1 text-[11px] font-semibold ${
+                            editUsernameStatus.available
+                              ? "text-[#006A4E]"
+                              : "text-[#E63946]"
+                          }`}
+                        >
+                          {editUsernameStatus.message}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-bold">
+                        নতুন পাসওয়ার্ড (ফোর্স পরিবর্তন)
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showEditPass ? "text" : "password"}
+                          minLength={6}
+                          value={editForm.new_password}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              new_password: e.target.value,
+                            })
+                          }
+                          placeholder={
+                            editTarget.viewable_password
+                              ? `বর্তমান: ${editTarget.viewable_password}`
+                              : "খালি রাখলে আগের পাসওয়ার্ড থাকবে"
+                          }
+                          className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2 pl-3 pr-9 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowEditPass((v) => !v)}
+                          aria-label={
+                            showEditPass ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখুন"
+                          }
+                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100"
+                        >
+                          {showEditPass ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold">ভূমিকা</label>
@@ -797,20 +1020,22 @@ export function UsersManagerClient({
                   </select>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-bold">
-                    নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)
-                  </label>
-                  <input
-                    type="password"
-                    value={editForm.new_password}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, new_password: e.target.value })
-                    }
-                    placeholder="খালি রাখলে আগের পাসওয়ার্ড থাকবে"
-                    className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
-                  />
-                </div>
+                {!isCurrentSuperAdmin && (
+                  <div>
+                    <label className="mb-1 block text-xs font-bold">
+                      নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)
+                    </label>
+                    <input
+                      type="password"
+                      value={editForm.new_password}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, new_password: e.target.value })
+                      }
+                      placeholder="খালি রাখলে আগের পাসওয়ার্ড থাকবে"
+                      className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
               </div>
 
               <PermissionTickPanel

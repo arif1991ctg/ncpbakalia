@@ -55,11 +55,13 @@ export async function getAdminSession(): Promise<{
   try {
     let uid: string | null = null;
     let tokenEmail: string | undefined;
+    let tokenSessionVersion: number | undefined;
 
     if (sessionCookie.startsWith("v1.")) {
       const verified = verifySignedSessionToken(sessionCookie);
       if (verified) {
         uid = verified.uid;
+        tokenSessionVersion = verified.sv ?? 1;
       }
     } else {
       const adminAuth = await getAdminAuth();
@@ -82,7 +84,16 @@ export async function getAdminSession(): Promise<{
     const raw = snap.data() as Omit<AdminProfile, "id" | "permissions"> & {
       password_hash?: string;
       permissions?: Partial<Record<string, unknown>>;
+      session_version?: number;
     };
+    const dbSessionVersion = Number(raw.session_version ?? 1);
+    if (
+      tokenSessionVersion !== undefined &&
+      tokenSessionVersion !== dbSessionVersion
+    ) {
+      return { session: null, isConfigured: true, reason: "unauthenticated" };
+    }
+
     const profile: AdminProfile = {
       id: snap.id,
       username: raw.username ?? null,
@@ -91,6 +102,7 @@ export async function getAdminSession(): Promise<{
       role: raw.role,
       designation: raw.designation ?? null,
       permissions: resolveUserPermissions(raw.role, raw.permissions),
+      session_version: dbSessionVersion,
       is_active: raw.is_active,
       created_at: raw.created_at,
       updated_at: raw.updated_at,

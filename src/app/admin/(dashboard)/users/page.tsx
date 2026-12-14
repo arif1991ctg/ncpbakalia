@@ -5,7 +5,9 @@ import { UsersManagerClient } from "@/components/admin/UsersManagerClient";
 
 async function UsersAdminContent() {
   const session = await requirePermission("users");
-  const users = await getAdminProfilesList();
+  const users = await getAdminProfilesList({
+    includeViewablePassword: session.profile.role === "super_admin",
+  });
   return (
     <UsersManagerClient
       users={users}

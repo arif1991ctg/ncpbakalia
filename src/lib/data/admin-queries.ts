@@ -1,6 +1,7 @@
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import { resolveUserPermissions } from "@/lib/auth/permissions";
+import { decryptAdminPassword } from "@/lib/auth/session";
 import type {
   AdminProfile,
   AnalyticsSummary,
@@ -214,7 +215,9 @@ export async function getAdminContactMessages(): Promise<ContactMessage[]> {
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
 }
 
-export async function getAdminProfilesList(): Promise<AdminProfile[]> {
+export async function getAdminProfilesList(options?: {
+  includeViewablePassword?: boolean;
+}): Promise<AdminProfile[]> {
   const db = getAdminFirestore();
   if (!db) return [];
   const snap = await db.collection("admin_profiles").get();
@@ -222,8 +225,14 @@ export async function getAdminProfilesList(): Promise<AdminProfile[]> {
     .map((d) => {
       const raw = d.data() as Omit<AdminProfile, "id" | "permissions"> & {
         password_hash?: string;
+        password_encrypted?: string;
         permissions?: Partial<Record<string, unknown>>;
+        session_version?: number;
       };
+      const viewablePassword =
+        options?.includeViewablePassword && raw.password_encrypted
+          ? decryptAdminPassword(raw.password_encrypted)
+          : null;
       return {
         id: d.id,
         username: raw.username ?? null,
@@ -232,6 +241,8 @@ export async function getAdminProfilesList(): Promise<AdminProfile[]> {
         role: raw.role,
         designation: raw.designation ?? null,
         permissions: resolveUserPermissions(raw.role, raw.permissions),
+        viewable_password: viewablePassword,
+        session_version: Number(raw.session_version ?? 1),
         is_active: raw.is_active,
         created_at: raw.created_at,
         updated_at: raw.updated_at,

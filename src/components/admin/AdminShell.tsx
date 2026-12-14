@@ -19,6 +19,7 @@ import {
   X,
   ShieldCheck,
   UserCog,
+  KeyRound,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -118,6 +119,12 @@ export function AdminShell({
       label: "সাইট সেটিংস ও পরিচিতি",
       icon: Settings,
       allowed: canSettings,
+    },
+    {
+      href: "/admin/account",
+      label: "ইউজারনেম ও পাসওয়ার্ড",
+      icon: KeyRound,
+      allowed: true,
     },
   ].filter((item) => item.allowed);
 
@@ -259,9 +266,13 @@ export function AdminShell({
                 {displayDesignation}
               </div>
             </div>
-            <span className="max-w-[105px] truncate rounded-full bg-[#006A4E]/10 px-2.5 py-1 text-[11px] font-bold text-[#006A4E] sm:max-w-none sm:px-3 sm:text-xs">
+            <Link
+              href="/admin/account"
+              title="নিজের ইউজারনেম ও পাসওয়ার্ড পরিবর্তন করুন"
+              className="max-w-[105px] truncate rounded-full bg-[#006A4E]/10 px-2.5 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white sm:max-w-none sm:px-3 sm:text-xs"
+            >
               {profile.username || profile.email}
-            </span>
+            </Link>
           </div>
         </header>
 

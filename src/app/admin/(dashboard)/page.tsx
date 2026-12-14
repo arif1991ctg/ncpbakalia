@@ -15,6 +15,7 @@ import {
   Info,
   AlertTriangle,
   UserCog,
+  KeyRound,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -184,6 +185,13 @@ async function DashboardOverviewContent({
               <span>ইউজার ও রোল টিক</span>
             </Link>
           )}
+          <Link
+            href="/admin/account"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-[#F4F8F6] px-4 py-2 text-xs font-bold text-[#004D38] hover:border-[#006A4E]"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-[#006A4E]" />
+            <span>ইউজারনেম ও পাসওয়ার্ড</span>
+          </Link>
         </div>
       </div>
 

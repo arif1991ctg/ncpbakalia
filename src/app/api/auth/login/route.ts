@@ -6,12 +6,12 @@ import {
   getFirebaseClientConfig,
 } from "@/lib/firebase/config";
 import {
+  FIVE_DAYS_SECONDS,
   createSignedSessionToken,
+  encryptAdminPassword,
   verifyPassword,
 } from "@/lib/auth/session";
 import type { AdminProfile } from "@/types/database";
-
-const FIVE_DAYS_SECONDS = 5 * 24 * 60 * 60;
 
 export async function POST(request: Request) {
   const db = getAdminFirestore();
@@ -68,6 +68,8 @@ export async function POST(request: Request) {
 
     const profileData = matchedDoc.data() as Omit<AdminProfile, "id"> & {
       password_hash?: string;
+      password_encrypted?: string;
+      session_version?: number;
     };
 
     if (!profileData.is_active) {
@@ -115,7 +117,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = createSignedSessionToken(matchedDoc.id, profileData.role);
+    // Backfill AES-256-GCM encrypted copy for legacy accounts cleanly on verified login
+    if (!profileData.password_encrypted) {
+      const encrypted = encryptAdminPassword(password);
+      if (encrypted) {
+        await matchedDoc.ref
+          .update({ password_encrypted: encrypted })
+          .catch(() => {});
+      }
+    }
+
+    const sessionVersion = Number(profileData.session_version ?? 1);
+    const token = createSignedSessionToken(
+      matchedDoc.id,
+      profileData.role,
+      FIVE_DAYS_SECONDS * 1000,
+      sessionVersion
+    );
     if (!token) {
       return NextResponse.json(
         { error: "সেশন টোকেন তৈরি করা যায়নি।" },
