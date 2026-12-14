@@ -55,10 +55,10 @@ export async function SiteFooter() {
   return (
     <footer className="mt-auto border-t-4 border-[#E63946] bg-[#003325] text-emerald-50">
       <div className="ncp-civic-pattern">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
+          <div className="grid gap-8 sm:gap-10 md:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Official Identity */}
-            <div className="space-y-4 lg:col-span-5">
+            <div className="min-w-0 space-y-4 lg:col-span-5">
               <NcpLogo variant="light" />
               <div className="space-y-1 text-sm text-emerald-100/90">
                 <p className="font-semibold text-white">{orgEn}</p>
@@ -172,14 +172,14 @@ export async function SiteFooter() {
               <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#00281D]/80 p-4 text-sm">
                 <div className="flex items-start gap-2.5">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
-                  <span className="text-emerald-100/90">{addressBn}</span>
+                  <span className="min-w-0 break-words text-emerald-100/90">{addressBn}</span>
                 </div>
                 {phone && (
                   <div className="flex items-center gap-2.5">
                     <Phone className="h-4 w-4 shrink-0 text-emerald-300" />
                     <a
                       href={`tel:${phone}`}
-                      className="text-emerald-100 transition hover:text-white"
+                      className="min-w-0 break-all text-emerald-100 transition hover:text-white"
                     >
                       {phone}
                     </a>
@@ -189,7 +189,7 @@ export async function SiteFooter() {
                   <Mail className="h-4 w-4 shrink-0 text-emerald-300" />
                   <a
                     href={`mailto:${email}`}
-                    className="font-medium text-white underline-offset-4 hover:underline"
+                    className="min-w-0 break-all font-medium text-white underline-offset-4 hover:underline"
                   >
                     {email}
                   </a>
@@ -200,27 +200,27 @@ export async function SiteFooter() {
                     href={`https://${website.replace(/^https?:\/\//, "")}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-white underline-offset-4 hover:underline"
+                    className="inline-flex min-w-0 items-center gap-1 break-all font-medium text-white underline-offset-4 hover:underline"
                   >
                     <span>{website}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
+                    <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
                   </a>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-xs text-emerald-200/80 sm:flex-row">
+          <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-center text-xs text-emerald-200/80 sm:mt-10 sm:flex-row sm:text-left">
             <p>
               © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম
               মহানগর। সর্বস্বত্ব সংরক্ষিত।
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
               <Link href="/admin" className="transition hover:text-white">
                 এডমিন ড্যাশবোর্ড
               </Link>
               <span>•</span>
-              <span>{website}</span>
+              <span className="break-all">{website}</span>
             </div>
           </div>
         </div>

@@ -119,11 +119,11 @@ export function MembersDirectoryClient({
         </div>
 
         {designations.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-[#DBE7E1] pt-3.5">
+          <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto border-t border-[#DBE7E1] pt-3.5 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <button
               type="button"
               onClick={() => setSelectedDesignation("all")}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 selectedDesignation === "all"
                   ? "bg-[#006A4E] text-white"
                   : "border border-[#DBE7E1] bg-white text-slate-700 hover:border-[#006A4E]"
@@ -136,7 +136,7 @@ export function MembersDirectoryClient({
                 key={des}
                 type="button"
                 onClick={() => setSelectedDesignation(des)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                   selectedDesignation === des
                     ? "bg-[#006A4E] text-white"
                     : "border border-[#DBE7E1] bg-white text-slate-700 hover:border-[#006A4E]"
@@ -161,12 +161,12 @@ export function MembersDirectoryClient({
           }
         />
       ) : (
-        <div className="space-y-12">
+        <div className="space-y-10 sm:space-y-12">
           {groupedByDesignation.map(([designation, groupMembers]) => (
-            <section key={designation} className="space-y-5">
-              <div className="flex items-center gap-3 border-b-2 border-[#006A4E]/15 pb-3">
-                <span className="h-6 w-1.5 rounded-full bg-[#E63946]" />
-                <h2 className="text-xl font-bold text-[#004D38] sm:text-2xl">
+            <section key={designation} className="space-y-4 sm:space-y-5">
+              <div className="flex flex-wrap items-center gap-2 border-b-2 border-[#006A4E]/15 pb-3 sm:gap-3">
+                <span className="h-5 w-1.5 rounded-full bg-[#E63946] sm:h-6" />
+                <h2 className="text-lg font-bold text-[#004D38] sm:text-2xl">
                   {designation}
                 </h2>
                 <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-bold text-[#006A4E]">
@@ -174,13 +174,13 @@ export function MembersDirectoryClient({
                 </span>
               </div>
 
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
                 {groupMembers.map((member) => (
                   <article
                     key={member.id}
                     className="group flex flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs transition duration-300 hover:-translate-y-1 hover:border-[#006A4E]/45 hover:shadow-lg"
                   >
-                    <div className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#F4F8F6]">
+                    <div className="relative aspect-[4/3.6] w-full overflow-hidden bg-[#F4F8F6] sm:aspect-[4/4.2]">
                       {member.photo_url ? (
                         <SmartImage
                           src={member.photo_url}
@@ -203,8 +203,8 @@ export function MembersDirectoryClient({
                       </div>
                     </div>
 
-                    <div className="flex flex-1 flex-col p-5">
-                      <h3 className="text-lg font-bold text-[#0D1B16]">
+                    <div className="flex flex-1 flex-col p-4 sm:p-5">
+                      <h3 className="break-words text-base font-bold text-[#0D1B16] sm:text-lg">
                         {member.full_name}
                       </h3>
 

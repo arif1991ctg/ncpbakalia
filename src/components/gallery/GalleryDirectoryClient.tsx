@@ -57,11 +57,11 @@ export function GalleryDirectoryClient({ images }: { images: GalleryImage[] }) {
   return (
     <div className="space-y-8">
       {categories.length > 0 && (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-4">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-3.5 sm:flex-wrap sm:overflow-visible sm:p-4">
           <button
             type="button"
             onClick={() => setSelectedCategory("all")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
               selectedCategory === "all"
                 ? "bg-[#006A4E] text-white"
                 : "border border-[#DBE7E1] bg-white text-slate-700 hover:border-[#006A4E]"
@@ -74,7 +74,7 @@ export function GalleryDirectoryClient({ images }: { images: GalleryImage[] }) {
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
                 selectedCategory === cat
                   ? "bg-[#006A4E] text-white"
                   : "border border-[#DBE7E1] bg-white text-slate-700 hover:border-[#006A4E]"
@@ -93,7 +93,7 @@ export function GalleryDirectoryClient({ images }: { images: GalleryImage[] }) {
           description="এডমিন ড্যাশবোর্ড থেকে ছবি আপলোড করলে এখানে প্রদর্শিত হবে।"
         />
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {filtered.map((item, idx) => (
             <button
               key={item.id}
@@ -141,7 +141,7 @@ export function GalleryDirectoryClient({ images }: { images: GalleryImage[] }) {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2.5 backdrop-blur-xs sm:p-4"
           onClick={() => setLightboxIndex(null)}
         >
           <div

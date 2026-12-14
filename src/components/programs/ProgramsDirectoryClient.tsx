@@ -39,7 +39,7 @@ export function ProgramsDirectoryClient({
     <div className="space-y-8">
       <div className="rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap gap-2">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             {[
               { id: "all", label: `সব কর্মসূচি (${toBengaliDigits(programs.length)})` },
               { id: "upcoming", label: "আসন্ন কর্মসূচি" },
@@ -50,7 +50,7 @@ export function ProgramsDirectoryClient({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition sm:text-sm ${
                   statusFilter === tab.id
                     ? "bg-[#006A4E] text-white"
                     : "border border-[#DBE7E1] bg-white text-slate-700 hover:border-[#006A4E]"

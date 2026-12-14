@@ -60,7 +60,7 @@ export async function HomeNewsSection() {
   const res = await getPublishedNews({ limit: 7 });
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
       <SectionHeading
         badge="সংবাদ ও রাজনৈতিক আপডেট"
         title="সর্বশেষ সংবাদ ও সাংগঠনিক কার্যক্রম"
@@ -70,10 +70,10 @@ export async function HomeNewsSection() {
       />
 
       {/* Category Quick Filter Pills */}
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pb-1 sm:mt-6 sm:flex-wrap sm:overflow-visible sm:pb-0">
         <Link
           href="/news"
-          className="rounded-full border border-[#006A4E] bg-[#006A4E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#004D38]"
+          className="shrink-0 whitespace-nowrap rounded-full border border-[#006A4E] bg-[#006A4E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#004D38]"
         >
           সকল সংবাদ
         </Link>
@@ -81,7 +81,7 @@ export async function HomeNewsSection() {
           <Link
             key={category}
             href={`/news?category=${encodeURIComponent(category)}`}
-            className="rounded-full border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-1.5 text-xs font-semibold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E]/10"
+            className="shrink-0 whitespace-nowrap rounded-full border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-1.5 text-xs font-semibold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E]/10"
           >
             {category}
           </Link>
@@ -136,7 +136,7 @@ export async function HomeNoticesAndProgramsSection() {
   ]);
 
   return (
-    <section className="border-y border-[#DBE7E1] bg-[#F4F8F6] py-14">
+    <section className="border-y border-[#DBE7E1] bg-[#F4F8F6] py-10 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-2">
           {/* Notice Board Column */}
@@ -245,7 +245,7 @@ export async function HomeAboutVisionSection() {
   const { data: settings, error } = await getSiteSettings();
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
       {error ? (
         <ErrorStateCard message={error} />
       ) : !settings || (!settings.about_content_bn && !settings.mission_bn) ? (
@@ -257,7 +257,7 @@ export async function HomeAboutVisionSection() {
           actionLabel="সেটিংস আপডেট করুন"
         />
       ) : (
-        <div className="overflow-hidden rounded-3xl border border-[#DBE7E1] bg-gradient-to-br from-[#004D38] via-[#006A4E] to-[#003829] p-6 text-white shadow-lg sm:p-10">
+        <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-gradient-to-br from-[#004D38] via-[#006A4E] to-[#003829] p-5 text-white shadow-lg sm:rounded-3xl sm:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold text-emerald-100">
@@ -330,7 +330,7 @@ export async function HomeLeadersSection() {
   const topLeaders = sortTopPairFirst(res.data).slice(0, 4);
 
   return (
-    <section className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 sm:pb-14 lg:px-8">
       <SectionHeading
         badge="বাকলিয়া থানা নেতৃত্ব"
         title="কমিটি নেতৃবৃন্দ"
@@ -339,7 +339,7 @@ export async function HomeLeadersSection() {
         actionLabel="সকল নেতৃবৃন্দ দেখুন"
       />
 
-      <div className="mt-8">
+      <div className="mt-6 sm:mt-8">
         {res.error ? (
           <ErrorStateCard message={res.error} />
         ) : topLeaders.length === 0 ? (
@@ -351,13 +351,13 @@ export async function HomeLeadersSection() {
             actionLabel="সদস্য যোগ করুন"
           />
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
             {topLeaders.map((member) => (
               <div
                 key={member.id}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs transition hover:-translate-y-1 hover:border-[#006A4E]/40 hover:shadow-lg"
               >
-                <div className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#F4F8F6]">
+                <div className="relative aspect-[4/3.6] w-full overflow-hidden bg-[#F4F8F6] sm:aspect-[4/4.2]">
                   {member.photo_url ? (
                     <SmartImage
                       src={member.photo_url}
@@ -416,7 +416,7 @@ export async function HomeGallerySection() {
   const res = await getGalleryImages({ limit: 6 });
 
   return (
-    <section className="border-t border-[#DBE7E1] bg-[#F4F8F6] py-14">
+    <section className="border-t border-[#DBE7E1] bg-[#F4F8F6] py-10 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           badge="দৃশ্যমান মুহূর্ত"
@@ -426,7 +426,7 @@ export async function HomeGallerySection() {
           actionLabel="সম্পূর্ণ গ্যালারি"
         />
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           {res.error ? (
             <ErrorStateCard message={res.error} />
           ) : res.data.length === 0 ? (
@@ -438,26 +438,26 @@ export async function HomeGallerySection() {
               actionLabel="ছবি আপলোড করুন"
             />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {res.data.map((img) => (
                 <Link
                   key={img.id}
                   href="/gallery"
-                  className="group relative aspect-[16/10] overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs"
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#DBE7E1] bg-white shadow-xs sm:aspect-[16/10] sm:rounded-2xl"
                 >
                   <SmartImage
                     src={img.image_url}
                     alt={img.title}
                     fill
-                    sizes="(max-width: 768px) 100vw, 33vw"
+                    sizes="(max-width: 768px) 50vw, 33vw"
                     className="object-cover transition duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#003325]/90 via-transparent to-transparent opacity-85 transition group-hover:opacity-100" />
-                  <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-                    <span className="inline-block rounded bg-[#006A4E]/90 px-2 py-0.5 text-[10px] font-semibold">
+                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-white sm:p-4">
+                    <span className="inline-block rounded bg-[#006A4E]/90 px-1.5 py-0.5 text-[9px] font-semibold sm:px-2 sm:text-[10px]">
                       {img.category}
                     </span>
-                    <h3 className="mt-1 line-clamp-1 text-sm font-bold sm:text-base">
+                    <h3 className="mt-1 line-clamp-1 text-xs font-bold sm:text-base">
                       {img.title}
                     </h3>
                   </div>

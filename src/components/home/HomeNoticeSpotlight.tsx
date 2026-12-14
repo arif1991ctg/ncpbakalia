@@ -64,7 +64,7 @@ export function HomeNoticeSpotlight({
   return (
     <section
       aria-label="গুরুত্বপূর্ণ সাংগঠনিক নোটিশ"
-      className="relative z-10 border-b border-[#DBE7E1] bg-gradient-to-b from-[#F4F8F6] to-white py-5 sm:py-7"
+      className="relative border-b border-[#DBE7E1] bg-gradient-to-b from-[#F4F8F6] to-white py-5 sm:py-7"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div
@@ -135,19 +135,19 @@ export function HomeNoticeSpotlight({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setActiveNotice(primary);
                   }}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#004D38] sm:text-sm"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#004D38] sm:flex-initial sm:text-sm"
                 >
                   {primary.attachment_url ? (
-                    <Eye className="h-4 w-4" />
+                    <Eye className="h-4 w-4 shrink-0" />
                   ) : (
-                    <FileText className="h-4 w-4" />
+                    <FileText className="h-4 w-4 shrink-0" />
                   )}
                   <span>
                     {primary.attachment_url
@@ -161,12 +161,12 @@ export function HomeNoticeSpotlight({
                     type="button"
                     onClick={(e) => handleQuickDownload(e, primary)}
                     disabled={downloadingId === primary.id}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E] bg-[#F4F8F6] px-4 py-2.5 text-xs font-bold text-[#004D38] transition hover:bg-[#006A4E] hover:text-white disabled:opacity-60 sm:text-sm"
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#006A4E] bg-[#F4F8F6] px-4 py-2.5 text-xs font-bold text-[#004D38] transition hover:bg-[#006A4E] hover:text-white disabled:opacity-60 sm:flex-initial sm:text-sm"
                   >
                     {downloadingId === primary.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                     ) : (
-                      <Download className="h-4 w-4" />
+                      <Download className="h-4 w-4 shrink-0" />
                     )}
                     <span>ডাউনলোড</span>
                   </button>
@@ -190,12 +190,12 @@ export function HomeNoticeSpotlight({
                       e.stopPropagation();
                       setActiveNotice(item);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DBE7E1] bg-white px-3 py-1 text-xs font-semibold text-[#0D1B16] transition hover:border-[#006A4E] hover:text-[#006A4E]"
+                    className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-[#DBE7E1] bg-white px-3 py-1 text-xs font-semibold text-[#0D1B16] transition hover:border-[#006A4E] hover:text-[#006A4E]"
                   >
                     {item.attachment_url && (
-                      <Paperclip className="h-3 w-3 text-[#E63946]" />
+                      <Paperclip className="h-3 w-3 shrink-0 text-[#E63946]" />
                     )}
-                    <span className="max-w-[230px] truncate">{item.title}</span>
+                    <span className="truncate sm:max-w-[230px]">{item.title}</span>
                   </button>
                 ))}
               </div>

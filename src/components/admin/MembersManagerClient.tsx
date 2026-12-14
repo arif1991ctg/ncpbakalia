@@ -185,7 +185,7 @@ export function MembersManagerClient({
                 key={member.id}
                 className="flex flex-col gap-4 p-4 transition hover:bg-[#F4F8F6]/60 sm:flex-row sm:items-center sm:justify-between sm:p-5"
               >
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                   <div className="flex flex-col gap-1">
                     <button
                       type="button"

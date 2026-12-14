@@ -85,11 +85,11 @@ export function TickerBarClient({
   return (
     <div
       aria-label="চলমান ঘোষণা ও সাংগঠনিক আপডেট"
-      className="ticker-wrapper relative border-b border-[#004D38] bg-[#004D38] text-white"
+      className="ticker-wrapper relative max-w-full overflow-hidden border-b border-[#004D38] bg-[#004D38] text-white"
     >
-      <div className="mx-auto flex max-w-7xl items-center">
+      <div className="mx-auto flex min-w-0 max-w-7xl items-center">
         {/* Left Fixed Badge */}
-        <div className="z-10 flex shrink-0 items-center gap-2 border-r border-white/15 bg-[#E63946] px-3.5 py-2 text-xs font-bold tracking-wide text-white shadow-sm sm:px-4 sm:text-sm">
+        <div className="z-10 flex shrink-0 items-center gap-1.5 border-r border-white/15 bg-[#E63946] px-2.5 py-2 text-[11px] font-bold tracking-wide text-white shadow-sm sm:gap-2 sm:px-4 sm:text-sm">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
@@ -99,7 +99,7 @@ export function TickerBarClient({
         </div>
 
         {/* Continuous LEFT-TO-RIGHT Scrolling Track (Pause on hover) */}
-        <div className="relative flex-1 overflow-hidden py-2">
+        <div className="relative min-w-0 flex-1 overflow-hidden py-2">
           <div className="ticker-track-ltr">
             {renderTrackGroup("a")}
             {renderTrackGroup("b")}

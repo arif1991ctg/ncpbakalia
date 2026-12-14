@@ -79,7 +79,7 @@ export function AdminLoginClient({
 
         {!isConfigured && <SetupRequiredBanner context="এডমিন লগইন" />}
 
-        <div className="rounded-3xl border border-white/15 bg-white p-7 shadow-2xl sm:p-8">
+        <div className="rounded-2xl border border-white/15 bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-8">
           <div className="mb-6 text-center">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#006A4E]/10 text-[#006A4E]">
               <ShieldCheck className="h-6 w-6" />

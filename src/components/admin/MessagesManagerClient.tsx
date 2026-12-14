@@ -7,7 +7,7 @@ import {
   deleteContactMessageAction,
   updateMessageStatusAction,
 } from "@/app/actions/admin";
-import { formatBengaliDate } from "@/lib/utils/bengali";
+import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 export function MessagesManagerClient({
   messages,
@@ -44,12 +44,14 @@ export function MessagesManagerClient({
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {[
-          { id: "all", label: `সকল (${messages.length})` },
+          { id: "all", label: `সকল (${toBengaliDigits(messages.length)})` },
           {
             id: "unread",
-            label: `অপঠিত (${messages.filter((m) => m.status === "unread").length})`,
+            label: `অপঠিত (${toBengaliDigits(
+              messages.filter((m) => m.status === "unread").length
+            )})`,
           },
           { id: "read", label: "পঠিত" },
           { id: "replied", label: "উত্তর প্রদান করা হয়েছে" },
@@ -58,7 +60,7 @@ export function MessagesManagerClient({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
               filter === tab.id
                 ? "bg-[#006A4E] text-white"
                 : "border border-[#DBE7E1] bg-white text-slate-700"
@@ -90,14 +92,14 @@ export function MessagesManagerClient({
           filtered.map((msg) => (
             <div
               key={msg.id}
-              className={`rounded-2xl border bg-white p-5 shadow-xs ${
+              className={`rounded-2xl border bg-white p-4 shadow-xs sm:p-5 ${
                 msg.status === "unread"
                   ? "border-l-4 border-[#DBE7E1] border-l-[#E63946]"
                   : "border-[#DBE7E1]"
               }`}
             >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-base font-bold text-[#0D1B16]">
                       {msg.name}

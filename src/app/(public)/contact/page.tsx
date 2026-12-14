@@ -45,7 +45,7 @@ async function ContactInfoPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-[#006A4E]/20 bg-gradient-to-br from-[#004D38] to-[#006A4E] p-6 text-white shadow-md sm:p-8">
+      <div className="rounded-2xl border border-[#006A4E]/20 bg-gradient-to-br from-[#004D38] to-[#006A4E] p-5 text-white shadow-md sm:p-8">
         <h2 className="text-xl font-bold sm:text-2xl">
           দাপ্তরিক যোগাযোগের তথ্য
         </h2>
@@ -57,19 +57,19 @@ async function ContactInfoPanel() {
         <div className="mt-6 space-y-4 text-sm">
           <div className="flex items-start gap-3">
             <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
-            <div>
+            <div className="min-w-0">
               <div className="font-bold text-emerald-200">কার্যালয়ের ঠিকানা</div>
-              <div className="mt-0.5 text-white/95">{address}</div>
+              <div className="mt-0.5 break-words text-white/95">{address}</div>
             </div>
           </div>
 
           <div className="flex items-start gap-3">
             <Mail className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
-            <div>
+            <div className="min-w-0">
               <div className="font-bold text-emerald-200">ইমেইল</div>
               <a
                 href={`mailto:${email}`}
-                className="mt-0.5 inline-block text-white underline-offset-4 hover:underline"
+                className="mt-0.5 inline-block break-all text-white underline-offset-4 hover:underline"
               >
                 {email}
               </a>
@@ -79,11 +79,11 @@ async function ContactInfoPanel() {
           {phone && (
             <div className="flex items-start gap-3">
               <Phone className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
-              <div>
+              <div className="min-w-0">
                 <div className="font-bold text-emerald-200">ফোন নম্বর</div>
                 <a
                   href={`tel:${phone}`}
-                  className="mt-0.5 inline-block text-white hover:underline"
+                  className="mt-0.5 inline-block break-all text-white hover:underline"
                 >
                   {phone}
                 </a>
@@ -94,18 +94,18 @@ async function ContactInfoPanel() {
           {hours && (
             <div className="flex items-start gap-3">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
-              <div>
+              <div className="min-w-0">
                 <div className="font-bold text-emerald-200">কার্যালয় সময়</div>
-                <div className="mt-0.5 text-white/95">{hours}</div>
+                <div className="mt-0.5 break-words text-white/95">{hours}</div>
               </div>
             </div>
           )}
 
           <div className="flex items-start gap-3">
             <Globe className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
-            <div>
+            <div className="min-w-0">
               <div className="font-bold text-emerald-200">ওয়েবসাইট</div>
-              <div className="mt-0.5 text-white/95">{website}</div>
+              <div className="mt-0.5 break-all text-white/95">{website}</div>
             </div>
           </div>
         </div>

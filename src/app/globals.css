@@ -28,6 +28,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
@@ -35,6 +36,16 @@ body {
   color: var(--foreground);
   font-family: var(--font-noto-bengali), var(--font-plus-jakarta), system-ui, sans-serif;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Smooth continuous LEFT-TO-RIGHT scrolling announcement bar */

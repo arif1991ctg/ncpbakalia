@@ -89,7 +89,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
       </nav>
 
       {/* Tablet Condensed Nav + Mobile Trigger */}
-      <div className="flex items-center gap-2 xl:hidden">
+      <div className="flex shrink-0 items-center gap-2 xl:hidden">
         <Link
           href="/news"
           className="hidden rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] sm:inline-flex"
@@ -110,7 +110,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav-drawer"
           aria-label={mobileOpen ? "মেনু বন্ধ করুন" : "মেনু খুলুন"}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#006A4E]/20 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#006A4E]/20 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white active:scale-95"
         >
           {mobileOpen ? (
             <X className="h-5 w-5" />
@@ -122,46 +122,57 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
 
       {/* Mobile & Tablet Navigation Drawer */}
       {mobileOpen && (
-        <nav
-          id="mobile-nav-drawer"
-          aria-label="মোবাইল নেভিগেশন"
-          className="absolute inset-x-0 top-full border-t border-[#006A4E]/15 bg-white px-4 pb-5 pt-3 shadow-lg xl:hidden"
-        >
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {NAV_ITEMS.map((item) => {
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setOpenForPath(null)}
-                  className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                    active
-                      ? "bg-[#006A4E] text-white"
-                      : "bg-[#F4F8F6] text-[#162721] hover:bg-[#006A4E]/10 hover:text-[#006A4E]"
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {active && (
-                    <span className="h-2 w-2 rounded-full bg-[#E63946]" />
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
-            <a href={`mailto:${email}`} className="font-medium text-[#006A4E]">
-              {email}
-            </a>
-            <Link
-              href="/admin"
-              onClick={() => setOpenForPath(null)}
-              className="font-semibold text-[#006A4E]"
-            >
-              এডমিন ড্যাশবোর্ড →
-            </Link>
-          </div>
-        </nav>
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setOpenForPath(null)}
+            className="fixed inset-x-0 bottom-0 top-24 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
+          />
+          <nav
+            id="mobile-nav-drawer"
+            aria-label="মোবাইল নেভিগেশন"
+            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-5.5rem)] overflow-y-auto border-t border-[#006A4E]/15 bg-white px-4 pb-5 pt-3.5 shadow-xl xl:hidden"
+          >
+            <div className="grid gap-2 sm:grid-cols-2">
+              {NAV_ITEMS.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setOpenForPath(null)}
+                    className={`flex min-h-[44px] items-center justify-between rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                      active
+                        ? "bg-[#006A4E] text-white shadow-xs"
+                        : "bg-[#F4F8F6] text-[#162721] hover:bg-[#006A4E]/10 hover:text-[#006A4E]"
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {active && (
+                      <span className="h-2 w-2 rounded-full bg-[#E63946]" />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+              <a
+                href={`mailto:${email}`}
+                className="break-all font-medium text-[#006A4E]"
+              >
+                {email}
+              </a>
+              <Link
+                href="/admin"
+                onClick={() => setOpenForPath(null)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 font-bold text-[#006A4E]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>এডমিন প্যানেল</span>
+              </Link>
+            </div>
+          </nav>
+        </>
       )}
     </>
   );
@@ -180,21 +191,21 @@ export function SiteHeader({
     <header className="sticky top-0 z-40 w-full bg-white shadow-sm">
       {/* Top Civic Utility Strip */}
       <div className="border-b border-[#004D38] bg-[#003829] text-emerald-50">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <MapPin className="h-3.5 w-3.5 text-[#E63946]" />
-              <span>{locationLabel}</span>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-1.5 text-[11px] sm:px-6 sm:text-xs lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-x-4 gap-y-1">
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
+              <MapPin className="h-3 w-3 shrink-0 text-[#E63946] sm:h-3.5 sm:w-3.5" />
+              <span className="truncate">{locationLabel}</span>
             </span>
             {todayLabel && (
-              <span className="hidden items-center gap-1.5 text-emerald-200/90 md:inline-flex">
+              <span className="hidden shrink-0 items-center gap-1.5 text-emerald-200/90 md:inline-flex">
                 <CalendarDays className="h-3.5 w-3.5 text-emerald-300" />
                 <span>{todayLabel}</span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <a
               href={`mailto:${email}`}
               className="hidden items-center gap-1.5 text-emerald-100 transition hover:text-white sm:inline-flex"
@@ -206,14 +217,15 @@ export function SiteHeader({
               href="/notices"
               className="inline-flex items-center gap-1 rounded bg-[#E63946] px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-[#C81E2B]"
             >
-              <Bell className="h-3 w-3" />
-              <span>নোটিশ বোর্ড</span>
+              <Bell className="h-3 w-3 shrink-0" />
+              <span className="sm:hidden">নোটিশ</span>
+              <span className="hidden sm:inline">নোটিশ বোর্ড</span>
             </Link>
             <Link
               href="/admin"
               className="inline-flex items-center gap-1 text-emerald-200 transition hover:text-white"
             >
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               <span>এডমিন</span>
             </Link>
           </div>
@@ -222,11 +234,11 @@ export function SiteHeader({
 
       {/* Main Navigation Bar */}
       <div className="relative border-b-2 border-[#006A4E]/15 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
           <Link
             href="/"
             aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা হোম"
-            className="shrink-0 rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#006A4E]"
+            className="min-w-0 flex-1 rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#006A4E] xl:flex-initial"
           >
             <NcpLogo />
           </Link>

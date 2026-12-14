@@ -67,14 +67,14 @@ async function CommitteeContent() {
     <div className="space-y-12">
       {/* Committee Overview */}
       {s && (s.committee_intro_title_bn || s.committee_intro_content_bn) && (
-        <div className="rounded-3xl border border-[#DBE7E1] bg-white p-6 shadow-xs sm:p-10">
+      <div className="rounded-3xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-10">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-3">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E]">
-                <Building2 className="h-4 w-4" />
-                {s.committee_name_bn} • {s.location_bn}
+              <span className="inline-flex flex-wrap items-center gap-2 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-bold text-[#006A4E]">
+                <Building2 className="h-4 w-4 shrink-0" />
+                <span>{s.committee_name_bn} • {s.location_bn}</span>
               </span>
-              <h2 className="text-2xl font-bold text-[#0D1B16] sm:text-3xl">
+              <h2 className="text-xl font-bold text-[#0D1B16] sm:text-3xl">
                 {s.committee_intro_title_bn ||
                   "বাকলিয়া থানা সাংগঠনিক কাঠামো"}
               </h2>

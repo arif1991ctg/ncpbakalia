@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Download,
@@ -37,7 +38,7 @@ export function NoticeDetailModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [notice, onClose]);
 
-  if (!notice) return null;
+  if (!notice || typeof document === "undefined") return null;
 
   const pMeta = getPriorityMeta(notice.priority);
   const attachmentUrl = notice.attachment_url;
@@ -54,32 +55,32 @@ export function NoticeDetailModal({
     }
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="notice-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 backdrop-blur-xs sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-2 backdrop-blur-xs sm:p-5"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-[#DBE7E1] bg-white shadow-2xl"
+        className="flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-[#F4F8F6] via-white to-white px-5 py-4 sm:px-7 sm:py-5">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F4F8F6] via-white to-white px-4 py-3.5 sm:gap-4 sm:px-7 sm:py-5">
           <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span
-                className={`rounded-full px-3 py-0.5 text-xs font-bold ${pMeta.badgeClass}`}
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold sm:px-3 sm:text-xs ${pMeta.badgeClass}`}
               >
                 {pMeta.label}
               </span>
-              <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-semibold text-[#006A4E]">
+              <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#006A4E] sm:text-xs">
                 {notice.category}
               </span>
               {notice.notice_number && (
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                <span className="break-words rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 sm:text-xs">
                   স্মারক নং: {notice.notice_number}
                 </span>
               )}
@@ -87,7 +88,7 @@ export function NoticeDetailModal({
 
             <h3
               id="notice-modal-title"
-              className="text-lg font-bold leading-snug text-[#0D1B16] sm:text-2xl"
+              className="break-words text-lg font-bold leading-snug text-[#0D1B16] sm:text-2xl"
             >
               {notice.title}
             </h3>
@@ -237,6 +238,7 @@ export function NoticeDetailModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

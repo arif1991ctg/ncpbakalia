@@ -74,18 +74,18 @@ export async function HeroSection() {
         className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/12 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+      <div className="relative mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
         {!heroRes.isConfigured && (
           <div className="mb-8">
             <SetupRequiredBanner context="হোমপেজের হিরো ব্যানার, সংবাদ ও অন্যান্য সকল ডায়নামিক তথ্য" />
           </div>
         )}
 
-        <div className="grid items-center gap-10 lg:grid-cols-12">
+        <div className="grid items-center gap-7 sm:gap-10 lg:grid-cols-12">
           {/* Left Hero Copy */}
-          <div className="animate-fade-up space-y-6 lg:col-span-8">
+          <div className="animate-fade-up min-w-0 space-y-5 sm:space-y-6 lg:col-span-8">
             {/* Official NCP Pill */}
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-wide text-emerald-50 backdrop-blur-sm sm:text-sm">
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-50 backdrop-blur-sm sm:px-4 sm:py-1.5 sm:text-sm">
               <span className="h-2 w-2 rounded-full bg-[#E63946]" />
               <span>
                 {hero?.badge_text ||
@@ -95,29 +95,29 @@ export async function HeroSection() {
 
             {hero ? (
               <>
-                <div className="space-y-3">
+                <div className="space-y-2.5 sm:space-y-3">
                   {hero.subtitle && (
-                    <p className="text-base font-bold tracking-wide text-emerald-200 sm:text-lg">
+                    <p className="text-sm font-bold tracking-wide text-emerald-200 sm:text-lg">
                       {hero.subtitle}
                     </p>
                   )}
-                  <h1 className="text-3xl font-bold leading-[1.2] tracking-tight text-white sm:text-4xl lg:text-5xl">
+                  <h1 className="text-[26px] font-bold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-5xl">
                     {hero.title}
                   </h1>
                 </div>
 
                 {hero.description && (
-                  <p className="max-w-2xl text-base leading-relaxed text-emerald-50/90 sm:text-lg">
+                  <p className="max-w-2xl text-sm leading-relaxed text-emerald-50/90 sm:text-lg">
                     {hero.description}
                   </p>
                 )}
               </>
             ) : (
-              <div className="space-y-3">
-                <p className="text-base font-bold tracking-wide text-emerald-200 sm:text-lg">
+              <div className="space-y-2.5 sm:space-y-3">
+                <p className="text-sm font-bold tracking-wide text-emerald-200 sm:text-lg">
                   বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর, বাংলাদেশ
                 </p>
-                <h1 className="text-3xl font-bold leading-[1.2] tracking-tight text-white sm:text-4xl lg:text-5xl">
+                <h1 className="text-[26px] font-bold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-5xl">
                   জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি
                 </h1>
                 <p className="max-w-2xl rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-emerald-100">
@@ -129,40 +129,40 @@ export async function HeroSection() {
             )}
 
             {/* Required 3 CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3.5 sm:pt-2">
               <Link
                 href="/about"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:text-base"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
               >
-                <Info className="h-4 w-4 text-[#006A4E]" />
-                <span>{hero?.cta_about_label || "আমাদের সম্পর্কে"}</span>
+                <Info className="h-4 w-4 shrink-0 text-[#006A4E]" />
+                <span className="truncate">{hero?.cta_about_label || "আমাদের সম্পর্কে"}</span>
               </Link>
 
               <Link
                 href="/news"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#E63946] px-5 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:text-base"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-base"
               >
-                <Newspaper className="h-4 w-4" />
-                <span>{hero?.cta_news_label || "সর্বশেষ সংবাদ"}</span>
-                <ArrowRight className="h-4 w-4" />
+                <Newspaper className="h-4 w-4 shrink-0" />
+                <span className="truncate">{hero?.cta_news_label || "সর্বশেষ সংবাদ"}</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               </Link>
 
               <Link
                 href="/contact"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-5 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:text-base"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/35 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:w-auto sm:px-5 sm:py-3 sm:text-base"
               >
-                <PhoneCall className="h-4 w-4" />
+                <PhoneCall className="h-4 w-4 shrink-0" />
                 <span>{hero?.cta_contact_label || "যোগাযোগ করুন"}</span>
               </Link>
             </div>
           </div>
 
           {/* Right Civic Snapshot Card (Live DB Counts) */}
-          <div className="lg:col-span-4">
-            <div className="rounded-2xl border border-white/15 bg-[#002B1F]/75 p-5 shadow-2xl backdrop-blur-md sm:p-6">
-              <div className="mb-4 flex items-center justify-between border-b border-white/15 pb-3">
+          <div className="min-w-0 lg:col-span-4">
+            <div className="rounded-2xl border border-white/15 bg-[#002B1F]/75 p-4 shadow-2xl backdrop-blur-md sm:p-6">
+              <div className="mb-3.5 flex items-center justify-between border-b border-white/15 pb-3 sm:mb-4">
                 <div className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-[#E63946]" />
+                  <Shield className="h-4 w-4 shrink-0 text-[#E63946] sm:h-5 sm:w-5" />
                   <h2 className="text-sm font-bold text-white sm:text-base">
                     সাংগঠনিক তথ্যচিত্র
                   </h2>
@@ -172,61 +172,61 @@ export async function HeroSection() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                 <Link
                   href="/news"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3.5 transition hover:border-white/25 hover:bg-white/10"
+                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
                 >
                   <div className="flex items-center justify-between text-emerald-200">
                     <Newspaper className="h-4 w-4" />
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-white">
+                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {toBengaliDigits(stats.newsCount)}
                   </div>
-                  <div className="text-xs text-emerald-100/80">প্রকাশিত সংবাদ</div>
+                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">প্রকাশিত সংবাদ</div>
                 </Link>
 
                 <Link
                   href="/leaders"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3.5 transition hover:border-white/25 hover:bg-white/10"
+                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
                 >
                   <div className="flex items-center justify-between text-emerald-200">
                     <Users className="h-4 w-4" />
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-white">
+                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {toBengaliDigits(stats.membersCount)}
                   </div>
-                  <div className="text-xs text-emerald-100/80">কমিটি সদস্য</div>
+                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">কমিটি সদস্য</div>
                 </Link>
 
                 <Link
                   href="/notices"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3.5 transition hover:border-white/25 hover:bg-white/10"
+                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
                 >
                   <div className="flex items-center justify-between text-[#E63946]">
                     <Bell className="h-4 w-4" />
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-white">
+                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {toBengaliDigits(stats.noticesCount)}
                   </div>
-                  <div className="text-xs text-emerald-100/80">দাপ্তরিক নোটিশ</div>
+                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">দাপ্তরিক নোটিশ</div>
                 </Link>
 
                 <Link
                   href="/programs"
-                  className="group rounded-xl border border-white/10 bg-white/5 p-3.5 transition hover:border-white/25 hover:bg-white/10"
+                  className="group rounded-xl border border-white/10 bg-white/5 p-3 transition hover:border-white/25 hover:bg-white/10 sm:p-3.5"
                 >
                   <div className="flex items-center justify-between text-emerald-200">
                     <CalendarCheck className="h-4 w-4" />
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" />
                   </div>
-                  <div className="mt-2 text-2xl font-bold text-white">
+                  <div className="mt-1.5 text-xl font-bold text-white sm:mt-2 sm:text-2xl">
                     {toBengaliDigits(stats.programsCount)}
                   </div>
-                  <div className="text-xs text-emerald-100/80">কর্মসূচি</div>
+                  <div className="text-[11px] text-emerald-100/80 sm:text-xs">কর্মসূচি</div>
                 </Link>
               </div>
 
