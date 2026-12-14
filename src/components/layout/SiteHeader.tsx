@@ -3,8 +3,15 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, ShieldCheck } from "lucide-react";
+import { Menu, X, UserRound } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+
+export interface HeaderUserSummary {
+  fullName: string;
+  designation: string;
+  photoUrl: string | null;
+}
 
 const NAV_ITEMS = [
   { href: "/", label: "হোম" },
@@ -34,7 +41,52 @@ function StaticDesktopNav() {
   );
 }
 
-function InteractiveNavAndDrawer({ email }: { email: string }) {
+function UserProfileCornerControl({
+  currentUser,
+  onClick,
+}: {
+  currentUser?: HeaderUserSummary | null;
+  onClick?: () => void;
+}) {
+  if (currentUser) {
+    return (
+      <Link
+        href="/admin"
+        onClick={onClick}
+        title={`${currentUser.fullName} • ${currentUser.designation}`}
+        aria-label={`${currentUser.fullName} — ড্যাশবোর্ড`}
+        className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-[#006A4E]/25 transition hover:scale-105 hover:ring-[#006A4E]"
+      >
+        <UserAvatar
+          src={currentUser.photoUrl}
+          name={currentUser.fullName}
+          size="sm"
+          showOnlineDot
+        />
+      </Link>
+    );
+  }
+
+  return (
+    <Link
+      href="/admin/login"
+      onClick={onClick}
+      title="সদস্য লগইন"
+      aria-label="সদস্য লগইন"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#006A4E]/25 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
+    >
+      <UserRound className="h-4 w-4" />
+    </Link>
+  );
+}
+
+function InteractiveNavAndDrawer({
+  email,
+  currentUser,
+}: {
+  email: string;
+  currentUser?: HeaderUserSummary | null;
+}) {
   const pathname = usePathname();
   const [openForPath, setOpenForPath] = useState<string | null>(null);
   const mobileOpen = openForPath === pathname;
@@ -78,17 +130,12 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
             </Link>
           );
         })}
-        <Link
-          href="/admin"
-          title="এডমিন প্যানেল"
-          className="ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[#006A4E]/20 bg-[#F4F8F6] px-2.5 py-1.5 text-[12px] font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          <span>এডমিন</span>
-        </Link>
+        <div className="ml-1.5 flex items-center">
+          <UserProfileCornerControl currentUser={currentUser} />
+        </div>
       </nav>
 
-      {/* Tablet Condensed Nav + Mobile Trigger */}
+      {/* Tablet Condensed Nav + Round User Avatar + Mobile Trigger */}
       <div className="flex shrink-0 items-center gap-2 xl:hidden">
         <Link
           href="/news"
@@ -102,6 +149,7 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
         >
           যোগাযোগ
         </Link>
+        <UserProfileCornerControl currentUser={currentUser} />
         <button
           type="button"
           onClick={() =>
@@ -163,12 +211,25 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
                 {email}
               </a>
               <Link
-                href="/admin"
+                href={currentUser ? "/admin" : "/admin/login"}
                 onClick={() => setOpenForPath(null)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 font-bold text-[#006A4E]"
+                className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#006A4E]/20 bg-[#F4F8F6] px-3 py-1 font-bold text-[#004D38]"
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>এডমিন প্যানেল</span>
+                {currentUser ? (
+                  <>
+                    <UserAvatar
+                      src={currentUser.photoUrl}
+                      name={currentUser.fullName}
+                      size="sm"
+                    />
+                    <span className="max-w-[140px] truncate">{currentUser.fullName}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserRound className="h-3.5 w-3.5 text-[#006A4E]" />
+                    <span>সদস্য লগইন</span>
+                  </>
+                )}
               </Link>
             </div>
           </nav>
@@ -180,10 +241,12 @@ function InteractiveNavAndDrawer({ email }: { email: string }) {
 
 export function SiteHeader({
   email = "ncpbakalia@gmail.com",
+  currentUser = null,
 }: {
   email?: string;
   locationLabel?: string;
   todayLabel?: string;
+  currentUser?: HeaderUserSummary | null;
 }) {
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
@@ -199,7 +262,7 @@ export function SiteHeader({
           </Link>
 
           <Suspense fallback={<StaticDesktopNav />}>
-            <InteractiveNavAndDrawer email={email} />
+            <InteractiveNavAndDrawer email={email} currentUser={currentUser} />
           </Suspense>
         </div>
       </div>

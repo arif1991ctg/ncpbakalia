@@ -1,12 +1,20 @@
 import React, { Suspense } from "react";
 import { requirePermission } from "@/lib/data/admin-auth";
-import { getAdminHeroSettings } from "@/lib/data/admin-queries";
+import {
+  getAdminGalleryList,
+  getAdminHeroSettings,
+} from "@/lib/data/admin-queries";
 import { HeroManagerClient } from "@/components/admin/HeroManagerClient";
 
 async function HeroAdminContent() {
   await requirePermission("hero");
-  const hero = await getAdminHeroSettings();
-  return <HeroManagerClient initialHero={hero} />;
+  const [hero, galleryImages] = await Promise.all([
+    getAdminHeroSettings(),
+    getAdminGalleryList(),
+  ]);
+  return (
+    <HeroManagerClient initialHero={hero} galleryImages={galleryImages} />
+  );
 }
 
 export default function AdminHeroPage() {

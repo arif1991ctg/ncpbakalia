@@ -25,7 +25,7 @@ export function ImageUploadField({
 }) {
   const [uploading, setUploading] = useState(false);
   const [normalizePortrait, setNormalizePortrait] = useState(
-    folder === "members"
+    folder === "members" || folder === "profiles"
   );
   const [error, setError] = useState<string | null>(null);
   const [uploadedInfo, setUploadedInfo] = useState<string | null>(null);
@@ -40,7 +40,8 @@ export function ImageUploadField({
     try {
       const { secureUrl, sizeKb } = await uploadFileToCloudinary(file, {
         folder,
-        normalizePortrait: folder === "members" && normalizePortrait,
+        normalizePortrait:
+          (folder === "members" || folder === "profiles") && normalizePortrait,
       });
       onChange(secureUrl);
       setUploadedInfo(`Cloudinary-তে সফলভাবে আপলোড হয়েছে (${sizeKb} KB)`);
@@ -57,7 +58,7 @@ export function ImageUploadField({
   };
 
   const isPdf = value.toLowerCase().endsWith(".pdf");
-  const isMemberPhoto = folder === "members";
+  const isMemberPhoto = folder === "members" || folder === "profiles";
 
   return (
     <div className="space-y-2">

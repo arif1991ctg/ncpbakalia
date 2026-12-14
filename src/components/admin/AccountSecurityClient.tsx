@@ -16,8 +16,11 @@ import type { AdminProfile } from "@/types/database";
 import { getRoleLabelBn } from "@/lib/auth/permissions";
 import {
   checkUsernameAvailabilityAction,
+  updateOwnAvatarAction,
   updateOwnCredentialsAction,
 } from "@/app/actions/admin";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 function PasswordInput({
   id,
@@ -78,6 +81,7 @@ export function AccountSecurityClient({ profile }: { profile: AdminProfile }) {
   const [isPending, startTransition] = useTransition();
 
   const [currentPassword, setCurrentPassword] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState(profile.photo_url ?? "");
   const [newUsername, setNewUsername] = useState(profile.username ?? "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -150,33 +154,76 @@ export function AccountSecurityClient({ profile }: { profile: AdminProfile }) {
 
       {/* Identity Summary */}
       <div className="rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-lg font-bold text-[#0D1B16]">
-                {profile.full_name}
-              </span>
-              {profile.designation && (
-                <span className="rounded-md bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-bold text-[#004D38]">
-                  {profile.designation}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <UserAvatar
+              src={avatarUrl}
+              name={profile.full_name}
+              size="xl"
+              showOnlineDot
+            />
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-lg font-bold text-[#0D1B16]">
+                  {profile.full_name}
                 </span>
-              )}
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#006A4E]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{getRoleLabelBn(profile.role)}</span>
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-              <span>
-                বর্তমান ইউজারনেম:{" "}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-[#0D1B16]">
-                  {profile.username || "—"}
-                </code>
-              </span>
-              <span>ইমেইল: {profile.email}</span>
+                {profile.designation && (
+                  <span className="rounded-md bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-bold text-[#004D38]">
+                    {profile.designation}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#006A4E]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>{getRoleLabelBn(profile.role)}</span>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                <span>
+                  বর্তমান ইউজারনেম:{" "}
+                  <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-[#0D1B16]">
+                    {profile.username || "—"}
+                  </code>
+                </span>
+                <span>ইমেইল: {profile.email}</span>
+              </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Round Profile Picture Upload Card */}
+      <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-base font-bold text-[#0D1B16]">
+              প্রোফাইল ছবি (টপ-রাইট গোল আইকন)
+            </h3>
+            <p className="text-xs text-slate-500">
+              ওয়েবসাইট ও ড্যাশবোর্ডের ডান দিকের শীর্ষে আপনার গোল ছবি প্রদর্শিত হবে।
+            </p>
+          </div>
+          <UserAvatar
+            src={avatarUrl}
+            name={profile.full_name}
+            size="lg"
+            showOnlineDot
+          />
+        </div>
+
+        <ImageUploadField
+          label="প্রোফাইল ছবি আপলোড / পরিবর্তন করুন"
+          folder="profiles"
+          value={avatarUrl}
+          onChange={(url) => {
+            setAvatarUrl(url);
+            setFeedback(null);
+            startTransition(async () => {
+              const res = await updateOwnAvatarAction(url);
+              setFeedback({ ok: res.success, msg: res.message });
+              if (res.success) router.refresh();
+            });
+          }}
+        />
       </div>
 
       {feedback && (

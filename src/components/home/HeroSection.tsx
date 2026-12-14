@@ -39,6 +39,8 @@ const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
 function buildHeroSlides(hero: {
   background_image_url: string | null;
   slider_images?: string[];
+  hero_mode?: "slider" | "single";
+  include_default_slides?: boolean;
   subtitle: string | null;
 } | null): HeroSlideItem[] {
   const seen = new Set<string>();
@@ -50,6 +52,18 @@ function buildHeroSlides(hero: {
     seen.add(clean);
     list.push({ url: clean, caption });
   };
+
+  if (hero?.hero_mode === "single") {
+    const singleUrl =
+      hero.background_image_url?.trim() ||
+      hero.slider_images?.[0]?.trim() ||
+      DEFAULT_HERO_SLIDES[0].url;
+    pushUnique(
+      singleUrl,
+      hero.subtitle || "জাতীয় নাগরিক পার্টি (এনসিপি) • বাকলিয়া থানা কমিটি"
+    );
+    return list;
+  }
 
   if (hero?.background_image_url) {
     pushUnique(
@@ -68,8 +82,11 @@ function buildHeroSlides(hero: {
     );
   });
 
-  // Always guarantee at least multiple bright showcase slides even when admin only uploaded 1 photo
-  if (customSlides.length === 0) {
+  const allowDefaultFallbacks = hero?.include_default_slides ?? true;
+  if (
+    list.length === 0 ||
+    (customSlides.length === 0 && allowDefaultFallbacks)
+  ) {
     for (const def of DEFAULT_HERO_SLIDES) {
       pushUnique(def.url, def.caption);
     }
@@ -86,6 +103,8 @@ export async function HeroSection() {
 
   const hero = heroRes.data;
   const slides = buildHeroSlides(hero);
+  const autoPlayEnabled =
+    hero?.hero_mode === "single" ? false : (hero?.slider_autoplay ?? true);
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-[#02241a] via-[#004D38] to-[#022c20] text-white">
@@ -129,7 +148,7 @@ export async function HeroSection() {
         <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Showcase Image Carousel (First in mobile viewport so picture is immediately crystal clear!) */}
           <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
-            <HeroCarouselClient slides={slides} />
+            <HeroCarouselClient slides={slides} autoPlayEnabled={autoPlayEnabled} />
           </div>
 
           {/* Editorial Copy & Sparkling NCP Branding */}

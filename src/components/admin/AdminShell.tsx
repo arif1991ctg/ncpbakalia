@@ -17,7 +17,6 @@ import {
   ExternalLink,
   Menu,
   X,
-  ShieldCheck,
   UserCog,
   KeyRound,
   PanelLeftClose,
@@ -30,6 +29,7 @@ import type { AdminProfile } from "@/types/database";
 import { getRoleLabelBn, hasPermission } from "@/lib/auth/permissions";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 import { NcpLogo } from "@/components/brand/NcpLogo";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { signOutAdminAction } from "@/app/actions/admin";
 
 interface NavItem {
@@ -275,8 +275,13 @@ export function AdminShell({
               onClick={() => setSidebarOpen(false)}
               className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-white/10 bg-white/8 px-3 py-2.5 text-xs transition hover:border-white/25 hover:bg-white/12"
             >
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#006A4E] text-white shadow-xs">
-                <ShieldCheck className="h-4 w-4 text-emerald-200" />
+              <div className="mt-0.5 shrink-0">
+                <UserAvatar
+                  src={profile.photo_url}
+                  name={profile.full_name}
+                  size="sm"
+                  showOnlineDot
+                />
               </div>
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="truncate text-sm font-bold text-white">
@@ -515,10 +520,16 @@ export function AdminShell({
 
             <Link
               href="/admin/account"
-              title="নিজের ইউজারনেম ও পাসওয়ার্ড পরিবর্তন করুন"
-              className="max-w-[100px] truncate rounded-full bg-[#006A4E]/10 px-2.5 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white sm:max-w-none sm:px-3 sm:text-xs"
+              title={`${profile.full_name} (${displayDesignation}) — প্রোফাইল ছবি ও নিরাপত্তা`}
+              aria-label={`${profile.full_name} প্রোফাইল ও অ্যাকাউন্ট`}
+              className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-[#006A4E]/25 transition hover:scale-105 hover:ring-[#006A4E]"
             >
-              {profile.username || profile.email}
+              <UserAvatar
+                src={profile.photo_url}
+                name={profile.full_name}
+                size="md"
+                showOnlineDot
+              />
             </Link>
           </div>
         </header>

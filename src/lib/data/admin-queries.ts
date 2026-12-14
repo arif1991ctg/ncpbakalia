@@ -245,6 +245,7 @@ export async function getAdminProfilesList(options?: {
         email: raw.email,
         role: raw.role,
         designation: raw.designation ?? null,
+        photo_url: raw.photo_url ?? null,
         permissions: resolveUserPermissions(raw.role, raw.permissions),
         viewable_password: viewablePassword,
         session_version: Number(raw.session_version ?? 1),

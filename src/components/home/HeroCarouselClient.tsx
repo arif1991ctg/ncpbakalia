@@ -11,6 +11,7 @@ export interface HeroSlideItem {
 
 interface HeroCarouselClientProps {
   slides: HeroSlideItem[];
+  autoPlayEnabled?: boolean;
   autoPlayMs?: number;
 }
 
@@ -20,6 +21,7 @@ interface HeroCarouselClientProps {
  */
 export function HeroCarouselClient({
   slides,
+  autoPlayEnabled = true,
   autoPlayMs = 4500,
 }: HeroCarouselClientProps) {
   const safeSlides = slides.filter((s) => Boolean(s.url));
@@ -31,12 +33,12 @@ export function HeroCarouselClient({
   const currentIndex = count > 0 ? activeIndex % count : 0;
 
   useEffect(() => {
-    if (count <= 1 || isPaused) return;
+    if (count <= 1 || !autoPlayEnabled || isPaused) return;
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % count);
     }, autoPlayMs);
     return () => window.clearInterval(timer);
-  }, [count, isPaused, autoPlayMs]);
+  }, [count, autoPlayEnabled, isPaused, autoPlayMs]);
 
   if (count === 0) return null;
 

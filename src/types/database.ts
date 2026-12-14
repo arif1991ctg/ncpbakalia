@@ -35,6 +35,7 @@ export interface AdminProfile {
   email: string;
   role: AdminRole;
   designation: string | null;
+  photo_url?: string | null;
   permissions?: AdminPermissions;
   viewable_password?: string | null;
   session_version?: number;
@@ -92,6 +93,9 @@ export interface HeroSettings {
   description: string | null;
   background_image_url: string | null;
   slider_images?: string[];
+  hero_mode?: "slider" | "single";
+  slider_autoplay?: boolean;
+  include_default_slides?: boolean;
   overlay_opacity: number;
   cta_about_label: string;
   cta_news_label: string;

@@ -1,4 +1,4 @@
-export type UploadFolder = "news" | "members" | "gallery" | "hero" | "notices";
+export type UploadFolder = "news" | "members" | "gallery" | "hero" | "notices" | "profiles";
 
 export interface CloudinaryUploadResult {
   secureUrl: string;

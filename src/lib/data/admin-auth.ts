@@ -101,6 +101,7 @@ export async function getAdminSession(): Promise<{
       email: raw.email,
       role: raw.role,
       designation: raw.designation ?? null,
+      photo_url: raw.photo_url ?? null,
       permissions: resolveUserPermissions(raw.role, raw.permissions),
       session_version: dbSessionVersion,
       is_active: raw.is_active,

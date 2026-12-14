@@ -193,6 +193,9 @@ export async function saveHeroBannerAction(payload: {
   description: string;
   background_image_url: string;
   slider_images?: string[];
+  hero_mode?: "slider" | "single";
+  slider_autoplay?: boolean;
+  include_default_slides?: boolean;
   overlay_opacity: number;
   cta_about_label: string;
   cta_news_label: string;
@@ -229,6 +232,9 @@ export async function saveHeroBannerAction(payload: {
     description: payload.description.trim() || null,
     background_image_url: payload.background_image_url.trim() || null,
     slider_images: normalizedSlides,
+    hero_mode: payload.hero_mode === "single" ? "single" : "slider",
+    slider_autoplay: payload.slider_autoplay ?? true,
+    include_default_slides: payload.include_default_slides ?? true,
     overlay_opacity: Math.min(
       0.95,
       Math.max(0.2, Number(payload.overlay_opacity) || 0.78)
@@ -1310,6 +1316,33 @@ export async function checkUsernameAvailabilityAction(
   };
 }
 
+export async function updateOwnAvatarAction(
+  photoUrl: string
+): Promise<ActionResult> {
+  const session = await requireAdmin();
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  try {
+    await db.collection("admin_profiles").doc(session.userId).update({
+      photo_url: photoUrl.trim() || null,
+      updated_at: new Date().toISOString(),
+    });
+    revalidatePublicSite();
+    revalidatePath("/admin");
+    revalidatePath("/admin/account");
+    revalidatePath("/admin/users");
+    return {
+      success: true,
+      message: photoUrl.trim()
+        ? "আপনার প্রোফাইল ছবি সফলভাবে সংরক্ষণ করা হয়েছে।"
+        : "আপনার প্রোফাইল ছবি সরানো হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
 export async function updateOwnCredentialsAction(payload: {
   current_password: string;
   new_username: string;
@@ -1449,6 +1482,7 @@ export async function createAdminUserAction(payload: {
   email: string;
   password: string;
   role: AdminRole;
+  photo_url?: string | null;
   is_active: boolean;
   permissions?: Partial<AdminPermissions>;
 }): Promise<ActionResult> {
@@ -1517,6 +1551,7 @@ export async function createAdminUserAction(payload: {
       designation,
       email: email || `${username.toLowerCase()}@ncp-bakalia.com`,
       role: payload.role,
+      photo_url: payload.photo_url?.trim() || null,
       permissions: resolvedPermissions,
       password_hash: hashPassword(password),
       password_encrypted: encryptAdminPassword(password),
@@ -1544,6 +1579,7 @@ export async function updateAdminUserAction(payload: {
   username?: string;
   full_name?: string;
   designation?: string;
+  photo_url?: string | null;
   new_password?: string;
   permissions?: Partial<AdminPermissions>;
 }): Promise<ActionResult> {
@@ -1636,6 +1672,9 @@ export async function updateAdminUserAction(payload: {
   if (payload.designation !== undefined && payload.designation.trim()) {
     updates.designation = payload.designation.trim();
   }
+  if (payload.photo_url !== undefined) {
+    updates.photo_url = payload.photo_url?.trim() || null;
+  }
   if (payload.new_password && payload.new_password.length > 0) {
     if (payload.new_password.length < 6) {
       return {
@@ -1659,6 +1698,7 @@ export async function updateAdminUserAction(payload: {
     if (payload.id === session.userId && mustInvalidateSession) {
       await refreshSessionCookie(session.userId, payload.role, nextSessionVersion);
     }
+    revalidatePublicSite();
     revalidatePath("/admin/users");
     revalidatePath("/admin/account");
     revalidatePath("/admin/settings");

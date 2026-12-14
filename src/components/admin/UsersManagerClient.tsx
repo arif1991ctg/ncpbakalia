@@ -33,6 +33,8 @@ import {
   updateAdminUserAction,
 } from "@/app/actions/admin";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 
 function getRoleBadgeClass(role: AdminRole): string {
   switch (role) {
@@ -194,6 +196,7 @@ export function UsersManagerClient({
     email: string;
     password: string;
     role: AdminRole;
+    photo_url: string;
     is_active: boolean;
     permissions: AdminPermissions;
   }>({
@@ -203,6 +206,7 @@ export function UsersManagerClient({
     email: "",
     password: "",
     role: "office_secretary",
+    photo_url: "",
     is_active: true,
     permissions: getDefaultPermissionsForRole("office_secretary"),
   });
@@ -213,6 +217,7 @@ export function UsersManagerClient({
     full_name: string;
     designation: string;
     role: AdminRole;
+    photo_url: string;
     is_active: boolean;
     new_password: string;
     permissions: AdminPermissions;
@@ -221,6 +226,7 @@ export function UsersManagerClient({
     full_name: "",
     designation: "",
     role: "office_secretary",
+    photo_url: "",
     is_active: true,
     new_password: "",
     permissions: getDefaultPermissionsForRole("office_secretary"),
@@ -235,6 +241,7 @@ export function UsersManagerClient({
       full_name: u.full_name,
       designation: u.designation || "",
       role: u.role,
+      photo_url: u.photo_url ?? "",
       is_active: u.is_active,
       new_password: "",
       permissions: resolveUserPermissions(u.role, u.permissions),
@@ -326,11 +333,18 @@ export function UsersManagerClient({
                 }`}
               >
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-base font-bold text-[#0D1B16]">
-                        {u.full_name}
-                      </span>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <UserAvatar
+                      src={u.photo_url}
+                      name={u.full_name}
+                      size="lg"
+                      showOnlineDot={u.is_active}
+                    />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-bold text-[#0D1B16]">
+                          {u.full_name}
+                        </span>
                       {u.designation && (
                         <span className="rounded-md bg-[#006A4E]/10 px-2 py-0.5 text-xs font-bold text-[#004D38]">
                           {u.designation}
@@ -380,6 +394,7 @@ export function UsersManagerClient({
                       )}
                       <span>ইমেইল: {u.email}</span>
                     </div>
+                  </div>
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -629,6 +644,7 @@ export function UsersManagerClient({
                       email: "",
                       password: "",
                       role: "office_secretary",
+                      photo_url: "",
                       is_active: true,
                       permissions:
                         getDefaultPermissionsForRole("office_secretary"),
@@ -786,6 +802,15 @@ export function UsersManagerClient({
                 />
               </div>
 
+              <ImageUploadField
+                label="প্রোফাইল ছবি (টপ-রাইটে গোল ছবি হিসেবে দেখাবে)"
+                folder="profiles"
+                value={createForm.photo_url}
+                onChange={(url) =>
+                  setCreateForm({ ...createForm, photo_url: url })
+                }
+              />
+
               <PermissionTickPanel
                 title="কোন কোন বিভাগের অনুমতি থাকবে (টিক ✓ বা আনটিক করুন)"
                 role={createForm.role}
@@ -864,6 +889,7 @@ export function UsersManagerClient({
                         full_name: editForm.full_name,
                         designation: editForm.designation,
                         role: editForm.role,
+                        photo_url: editForm.photo_url,
                         is_active: editForm.is_active,
                         new_password: editForm.new_password,
                         permissions: editForm.permissions,
@@ -1037,6 +1063,15 @@ export function UsersManagerClient({
                   </div>
                 )}
               </div>
+
+              <ImageUploadField
+                label="ব্যবহারকারীর প্রোফাইল ছবি (গোল অবতার)"
+                folder="profiles"
+                value={editForm.photo_url}
+                onChange={(url) =>
+                  setEditForm({ ...editForm, photo_url: url })
+                }
+              />
 
               <PermissionTickPanel
                 title="কাজের অনুমতি (টিক ✓ বা আনটিক করুন)"

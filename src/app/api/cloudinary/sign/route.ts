@@ -15,7 +15,10 @@ const FOLDER_PERMISSION_MAP: Record<
   notices: "notices_programs",
 };
 
-const ALLOWED_FOLDERS = new Set(Object.keys(FOLDER_PERMISSION_MAP));
+const ALLOWED_FOLDERS = new Set<string>([
+  ...Object.keys(FOLDER_PERMISSION_MAP),
+  "profiles",
+]);
 
 export async function POST(request: Request) {
   const auth = await getAdminSession();
@@ -41,15 +44,18 @@ export async function POST(request: Request) {
     body = {};
   }
 
-  const folderName = (
-    body.folder && ALLOWED_FOLDERS.has(body.folder) ? body.folder : "news"
-  ) as keyof typeof FOLDER_PERMISSION_MAP;
-  const requiredPermission = FOLDER_PERMISSION_MAP[folderName];
-  if (!hasPermission(auth.session.profile, requiredPermission)) {
-    return NextResponse.json(
-      { error: "এই বিভাগে ছবি বা ফাইল আপলোডের অনুমতি নেই।" },
-      { status: 403 }
-    );
+  const folderName =
+    body.folder && ALLOWED_FOLDERS.has(body.folder) ? body.folder : "news";
+
+  if (folderName !== "profiles") {
+    const requiredPermission =
+      FOLDER_PERMISSION_MAP[folderName as keyof typeof FOLDER_PERMISSION_MAP];
+    if (!hasPermission(auth.session.profile, requiredPermission)) {
+      return NextResponse.json(
+        { error: "এই বিভাগে ছবি বা ফাইল আপলোডের অনুমতি নেই।" },
+        { status: 403 }
+      );
+    }
   }
   const folder = `ncp-bakalia/${folderName}`;
   const timestamp = Math.round(Date.now() / 1000);
