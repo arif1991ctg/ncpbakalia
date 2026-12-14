@@ -24,9 +24,7 @@ import {
 } from "@/lib/data/public-queries";
 import { NEWS_CATEGORIES } from "@/types/database";
 import {
-  formatBengaliDate,
   getDayMonthPartsBn,
-  getPriorityMeta,
   getProgramStatusMeta,
 } from "@/lib/utils/bengali";
 import {
@@ -36,6 +34,27 @@ import {
 } from "@/components/ui/StateBlocks";
 import { FeaturedNewsCard, NewsCard } from "@/components/news/NewsCard";
 import { SmartImage } from "@/components/ui/SmartImage";
+import { HomeNoticeSpotlight } from "@/components/home/HomeNoticeSpotlight";
+import { HomeNoticeBoardList } from "@/components/home/HomeNoticeBoardList";
+
+export async function HomeNoticeSpotlightSection() {
+  const res = await getPublishedNotices();
+  if (!res.isConfigured || res.error || res.data.length === 0) {
+    return null;
+  }
+
+  const priorityRank = (priority: string) => {
+    if (priority === "urgent") return 0;
+    if (priority === "important") return 1;
+    return 2;
+  };
+
+  const prioritized = [...res.data]
+    .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
+    .slice(0, 3);
+
+  return <HomeNoticeSpotlight notices={prioritized} />;
+}
 
 export async function HomeNewsSection() {
   const res = await getPublishedNews({ limit: 7 });
@@ -128,7 +147,7 @@ export async function HomeNoticesAndProgramsSection() {
               actionHref="/notices"
               actionLabel="সব নোটিশ"
             />
-            <div className="mt-6 space-y-3.5">
+            <div className="mt-6">
               {noticesRes.error ? (
                 <ErrorStateCard message={noticesRes.error} />
               ) : noticesRes.data.length === 0 ? (
@@ -138,45 +157,7 @@ export async function HomeNoticesAndProgramsSection() {
                   description="দাপ্তরিক নোটিশ প্রকাশিত হলে এখানে দেখা যাবে।"
                 />
               ) : (
-                noticesRes.data.map((notice) => {
-                  const priority = getPriorityMeta(notice.priority);
-                  return (
-                    <Link
-                      key={notice.id}
-                      href={`/notices?id=${notice.id}`}
-                      className="group block rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition hover:border-[#006A4E]/40 hover:shadow-md sm:p-5"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${priority.badgeClass}`}
-                          >
-                            {priority.label}
-                          </span>
-                          {notice.notice_number && (
-                            <span className="text-xs font-medium text-slate-500">
-                              স্মারক: {notice.notice_number}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-xs text-slate-500">
-                          {formatBengaliDate(notice.published_at)}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2.5 flex items-start justify-between gap-2 text-base font-bold text-[#0D1B16] group-hover:text-[#006A4E]">
-                        <span className="line-clamp-2">{notice.title}</span>
-                        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[#006A4E] opacity-60 transition group-hover:translate-x-1 group-hover:opacity-100" />
-                      </h3>
-
-                      {notice.summary && (
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                          {notice.summary}
-                        </p>
-                      )}
-                    </Link>
-                  );
-                })
+                <HomeNoticeBoardList notices={noticesRes.data} />
               )}
             </div>
           </div>

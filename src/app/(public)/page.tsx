@@ -9,6 +9,7 @@ import {
   HomeLeadersSection,
   HomeNewsSection,
   HomeNoticesAndProgramsSection,
+  HomeNoticeSpotlightSection,
 } from "@/components/home/HomeDynamicSections";
 import { SectionSkeleton } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -31,6 +32,11 @@ export default function HomePage() {
         }
       >
         <HeroSection />
+      </Suspense>
+
+      {/* Prominent Urgent / Important Notice Spotlight */}
+      <Suspense fallback={null}>
+        <HomeNoticeSpotlightSection />
       </Suspense>
 
       {/* Featured & Latest News */}
