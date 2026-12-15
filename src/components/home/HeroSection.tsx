@@ -143,8 +143,8 @@ export async function HeroSection() {
             <HeroCarouselClient slides={slides} autoPlayEnabled={autoPlayEnabled} />
           </div>
 
-          {/* Editorial Copy & Sparkling NCP Branding */}
-          <div className="animate-fade-up order-2 min-w-0 space-y-2.5 sm:space-y-4 lg:order-1 lg:col-span-6">
+          {/* Editorial Copy & Sparkling NCP Branding (hidden on mobile per streamlined hero layout; preserved on desktop) */}
+          <div className="hidden animate-fade-up order-2 min-w-0 space-y-4 lg:order-1 lg:col-span-6 lg:block">
             {/* Sparkling NCP Pill */}
             <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-emerald-200/25 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-50 shadow-sm backdrop-blur-md sm:gap-2 sm:px-4 sm:py-1.5 sm:text-xs">
               <Sparkles className="ncp-sparkle-dot h-3.5 w-3.5 shrink-0 text-amber-300" />
@@ -243,7 +243,7 @@ export async function HeroSection() {
         </div>
 
         {/* Compact 4-Metric Organization Strip */}
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3.5">
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-6 sm:grid-cols-4 sm:gap-3.5 lg:mt-8">
           <Link
             href="/news"
             className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"
