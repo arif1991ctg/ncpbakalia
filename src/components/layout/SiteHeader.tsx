@@ -6,14 +6,17 @@ import { usePathname } from "next/navigation";
 import {
   Bell,
   CalendarDays,
+  FileSearch,
   Home,
   Images,
   Info,
+  Menu,
   Newspaper,
   PhoneCall,
   ShieldCheck,
   UserPlus,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
@@ -297,56 +300,174 @@ function InteractiveHeaderActions({
   );
 }
 
-function MobileMenuBarMarkup({
+function MobileBarShell({
   activeHref,
+  menuOpen = false,
+  onToggleMenu,
+  onCloseMenu,
 }: {
   activeHref: (href: string) => boolean;
+  menuOpen?: boolean;
+  onToggleMenu?: () => void;
+  onCloseMenu?: () => void;
 }) {
+  const leadersActive = activeHref("/leaders");
+  const galleryActive = activeHref("/gallery");
+
   return (
-    <nav
-      aria-label="মোবাইল প্রধান মেনু"
-      data-testid="mobile-top-menu"
-      className="ncp-civic-pattern relative grid grid-cols-3 gap-1.5 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_50%,#064E3B_76%,#2A151B_100%)] px-2 py-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 sm:px-4 sm:py-2 xl:hidden"
-    >
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const active = activeHref(item.href);
-        return (
+    <div className="relative xl:hidden">
+      {/* Compact Single-Row Bar: Leaders + Photo Gallery + 3-Line Menu Bar */}
+      <nav
+        aria-label="মোবাইল দ্রুত মেনু"
+        data-testid="mobile-top-menu"
+        className="ncp-civic-pattern flex items-center justify-between gap-2 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_55%,#073E31_100%)] px-2.5 py-1.5 sm:px-6 lg:px-8"
+      >
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <Link
-            key={item.href}
-            href={item.href}
-            className={`inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 py-1.5 text-[11px] font-bold tracking-tight transition active:scale-95 sm:rounded-full sm:px-3 sm:py-1.5 sm:text-[12px] ${
-              active
-                ? "border-amber-300/95 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45 ring-1 ring-white/25"
-                : `${item.mobileTone} backdrop-blur-xs hover:brightness-115`
+            href="/leaders"
+            onClick={onCloseMenu}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold tracking-tight transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+              leadersActive
+                ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
+                : "border-amber-300/70 bg-gradient-to-r from-[#92400E]/90 to-[#B45309]/85 text-white shadow-xs hover:brightness-115"
             }`}
           >
-            <Icon
-              className={`h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5 ${
-                active ? "text-amber-200" : item.iconTone
-              }`}
-              strokeWidth={2.3}
-            />
-            <span className="truncate">{item.mobileLabel}</span>
+            <Users className="h-3.5 w-3.5 shrink-0 text-amber-200" strokeWidth={2.3} />
+            <span>নেতৃবৃন্দ</span>
           </Link>
-        );
-      })}
-    </nav>
+
+          <Link
+            href="/gallery"
+            onClick={onCloseMenu}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold tracking-tight transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+              galleryActive
+                ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
+                : "border-pink-300/65 bg-gradient-to-r from-[#831843]/90 to-[#9D174D]/85 text-white shadow-xs hover:brightness-115"
+            }`}
+          >
+            <Images className="h-3.5 w-3.5 shrink-0 text-pink-200" strokeWidth={2.3} />
+            <span className="min-[390px]:hidden">গ্যালারি</span>
+            <span className="hidden min-[390px]:inline">ফটো গ্যালারি</span>
+          </Link>
+        </div>
+
+        <button
+          type="button"
+          data-testid="mobile-menu-toggle"
+          onClick={onToggleMenu}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav-drawer"
+          aria-label={menuOpen ? "মেনু বন্ধ করুন" : "সম্পূর্ণ মেনু খুলুন"}
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold text-white shadow-sm transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+            menuOpen
+              ? "border-amber-200 bg-gradient-to-r from-[#E63946] to-[#C81E2B] shadow-red-950/45"
+              : "border-emerald-200/70 bg-gradient-to-r from-[#065F46] to-[#047857] hover:brightness-115"
+          }`}
+        >
+          {menuOpen ? (
+            <X className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.6} />
+          ) : (
+            <Menu className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.6} />
+          )}
+          <span>{menuOpen ? "বন্ধ" : "মেনু"}</span>
+        </button>
+      </nav>
+
+      {/* Expandable 3-Line Menu Drawer with All Navigation Links */}
+      {menuOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={onCloseMenu}
+            className="fixed inset-0 top-[96px] z-30 bg-black/45 backdrop-blur-[1px]"
+          />
+          <div
+            id="mobile-nav-drawer"
+            data-testid="mobile-nav-drawer"
+            className="ncp-civic-pattern absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-104px)] overflow-y-auto border-b-[3px] border-[#E63946] bg-[linear-gradient(155deg,#012D21_0%,#034B37_55%,#072920_100%)] px-3 pb-3.5 pt-2.5 shadow-2xl shadow-emerald-950/60 sm:px-6"
+          >
+            <div className="mb-2 flex items-center justify-between px-0.5 text-[11px] font-semibold text-emerald-200/90">
+              <span>বাকলিয়া থানা কমিটি • সম্পূর্ণ মেনু</span>
+              <span className="h-1 w-10 rounded-full bg-gradient-to-r from-[#10B981] via-[#FBBF24] to-[#E63946]" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const active = activeHref(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onCloseMenu}
+                    className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] ${
+                      active
+                        ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
+                        : `${item.mobileTone} shadow-xs hover:brightness-115`
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        active ? "text-amber-200" : item.iconTone
+                      }`}
+                      strokeWidth={2.3}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+              <Link
+                href="/join/track"
+                onClick={onCloseMenu}
+                className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 sm:justify-center ${
+                  activeHref("/join/track")
+                    ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
+                    : "border-amber-300/70 bg-gradient-to-r from-[#0F766E]/90 to-[#065F46]/90 text-amber-100 shadow-xs hover:brightness-115"
+                }`}
+              >
+                <FileSearch className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.3} />
+                <span className="truncate">আবেদন ট্র্যাক</span>
+              </Link>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
 function StaticMobileTopMenuBar() {
-  return <MobileMenuBarMarkup activeHref={() => false} />;
+  return <MobileBarShell activeHref={() => false} />;
 }
 
 function MobileTopMenuBar() {
   const pathname = usePathname();
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const menuOpen = openPath === pathname;
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenPath(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  return <MobileMenuBarMarkup activeHref={isActive} />;
+  return (
+    <MobileBarShell
+      activeHref={isActive}
+      menuOpen={menuOpen}
+      onToggleMenu={() =>
+        setOpenPath((prev) => (prev === pathname ? null : pathname))
+      }
+      onCloseMenu={() => setOpenPath(null)}
+    />
+  );
 }
 
 export function SiteHeader({
@@ -364,7 +485,7 @@ export function SiteHeader({
         aria-hidden="true"
         className="h-[3px] w-full bg-gradient-to-r from-[#00C48C] via-[#FBBF24] to-[#E63946]"
       />
-      <div className="relative bg-[linear-gradient(108deg,#004531_0%,#006E50_48%,#05825E_78%,#004D38_100%)] backdrop-blur-md">
+      <div className="relative bg-[linear-gradient(108deg,#004531_0%,#006E50_48%,#05825E_78%,#004D38_100%)]">
         {/* Ambient civic red + gold radial glows + dot texture */}
         <div
           aria-hidden="true"
