@@ -41,8 +41,8 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "হোম",
     icon: Home,
     mobileTone:
-      "border-emerald-300/45 bg-emerald-500/25 text-white hover:bg-emerald-500/35",
-    iconTone: "text-emerald-300",
+      "border-emerald-300/60 bg-gradient-to-r from-[#065F46]/90 to-[#047857]/85 text-white hover:brightness-115",
+    iconTone: "text-emerald-200",
   },
   {
     href: "/notices",
@@ -50,7 +50,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "নোটিশ",
     icon: Bell,
     mobileTone:
-      "border-rose-300/50 bg-rose-500/25 text-white hover:bg-rose-500/35",
+      "border-rose-300/65 bg-gradient-to-r from-[#881337]/90 to-[#9F1239]/85 text-white hover:brightness-115",
     iconTone: "text-rose-200",
   },
   {
@@ -59,8 +59,8 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "নেতৃবৃন্দ",
     icon: Users,
     mobileTone:
-      "border-amber-300/50 bg-amber-500/22 text-white hover:bg-amber-500/32",
-    iconTone: "text-amber-300",
+      "border-amber-300/70 bg-gradient-to-r from-[#92400E]/90 to-[#B45309]/85 text-white hover:brightness-115",
+    iconTone: "text-amber-200",
   },
   {
     href: "/news",
@@ -68,8 +68,8 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "সংবাদ",
     icon: Newspaper,
     mobileTone:
-      "border-cyan-300/45 bg-cyan-500/22 text-white hover:bg-cyan-500/32",
-    iconTone: "text-cyan-200",
+      "border-sky-300/65 bg-gradient-to-r from-[#0C4A6E]/90 to-[#0369A1]/85 text-white hover:brightness-115",
+    iconTone: "text-sky-200",
   },
   {
     href: "/programs",
@@ -77,7 +77,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "কর্মসূচি",
     icon: CalendarDays,
     mobileTone:
-      "border-orange-300/45 bg-orange-500/22 text-white hover:bg-orange-500/32",
+      "border-orange-300/65 bg-gradient-to-r from-[#9A3412]/90 to-[#C2410C]/85 text-white hover:brightness-115",
     iconTone: "text-orange-200",
   },
   {
@@ -86,7 +86,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "কমিটি",
     icon: ShieldCheck,
     mobileTone:
-      "border-teal-300/50 bg-teal-500/25 text-white hover:bg-teal-500/35",
+      "border-teal-300/65 bg-gradient-to-r from-[#115E59]/92 to-[#0F766E]/88 text-white hover:brightness-115",
     iconTone: "text-teal-200",
   },
   {
@@ -95,7 +95,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "গ্যালারি",
     icon: Images,
     mobileTone:
-      "border-pink-300/45 bg-pink-500/22 text-white hover:bg-pink-500/32",
+      "border-pink-300/65 bg-gradient-to-r from-[#831843]/90 to-[#9D174D]/85 text-white hover:brightness-115",
     iconTone: "text-pink-200",
   },
   {
@@ -104,7 +104,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "সম্পর্কে",
     icon: Info,
     mobileTone:
-      "border-lime-300/45 bg-lime-500/20 text-white hover:bg-lime-500/30",
+      "border-lime-300/60 bg-gradient-to-r from-[#14532D]/92 to-[#15803D]/88 text-white hover:brightness-115",
     iconTone: "text-lime-200",
   },
   {
@@ -113,7 +113,7 @@ const NAV_ITEMS: NavItemConfig[] = [
     mobileLabel: "যোগাযোগ",
     icon: PhoneCall,
     mobileTone:
-      "border-red-300/50 bg-red-500/25 text-white hover:bg-red-500/35",
+      "border-red-300/65 bg-gradient-to-r from-[#7F1D1D]/90 to-[#B91C1C]/85 text-white hover:brightness-115",
     iconTone: "text-red-200",
   },
 ];
@@ -306,7 +306,7 @@ function MobileMenuBarMarkup({
     <nav
       aria-label="মোবাইল প্রধান মেনু"
       data-testid="mobile-top-menu"
-      className="ncp-civic-pattern relative grid grid-cols-3 gap-1.5 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_50%,#064E3B_76%,#2A151B_100%)] px-2 py-2 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 sm:px-4 xl:hidden"
+      className="ncp-civic-pattern relative grid grid-cols-3 gap-1.5 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_50%,#064E3B_76%,#2A151B_100%)] px-2 py-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 sm:px-4 sm:py-2 xl:hidden"
     >
       {NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -371,7 +371,7 @@ export function SiteHeader({
           className="ncp-civic-pattern pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_94%_12%,rgba(230,57,70,0.42),transparent_46%),radial-gradient(circle_at_8%_100%,rgba(251,191,36,0.20),transparent_42%)]"
         />
 
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-2 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-1.5 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
           <Link
             href="/"
             aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা হোম"
