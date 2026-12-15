@@ -45,6 +45,7 @@ import type {
   AdminRole,
   AuthorizationActionType,
   ContactMessageStatus,
+  HeroPopupConfig,
   NewsCategory,
   NoticePriority,
   ProgramStatus,
@@ -253,6 +254,7 @@ export async function saveHeroBannerAction(payload: {
   cta_about_label: string;
   cta_news_label: string;
   cta_contact_label: string;
+  popup?: HeroPopupConfig | null;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
   if (!canManageHero(session.profile)) {
@@ -278,7 +280,43 @@ export async function saveHeroBannerAction(payload: {
     : [];
 
   const now = new Date().toISOString();
-  const record = {
+  const rawPopup = payload.popup;
+  const safeCtaUrl = (() => {
+    const raw = (rawPopup?.cta_url ?? "").trim();
+    if (!raw) return "";
+    if (raw.startsWith("/") || /^https?:\/\//i.test(raw)) return raw;
+    return "";
+  })();
+  const sanitizedPopup: HeroPopupConfig | undefined = rawPopup
+    ? {
+        enabled: Boolean(rawPopup.enabled),
+        mode:
+          rawPopup.mode === "image" ||
+          rawPopup.mode === "text" ||
+          rawPopup.mode === "ad" ||
+          rawPopup.mode === "mixed"
+            ? rawPopup.mode
+            : "mixed",
+        title: (rawPopup.title ?? "").trim().slice(0, 140),
+        body: (rawPopup.body ?? "").trim().slice(0, 1200),
+        image_url: (rawPopup.image_url ?? "").trim() || null,
+        badge_label: (rawPopup.badge_label ?? "").trim().slice(0, 40),
+        cta_label: (rawPopup.cta_label ?? "").trim().slice(0, 40),
+        cta_url: safeCtaUrl.slice(0, 500),
+        frequency:
+          rawPopup.frequency === "once_per_day" ||
+          rawPopup.frequency === "always"
+            ? rawPopup.frequency
+            : "once_per_session",
+        delay_seconds: Math.min(
+          10,
+          Math.max(0, Math.round(Number(rawPopup.delay_seconds) || 1))
+        ),
+        updated_at: now,
+      }
+    : undefined;
+
+  const record: Record<string, unknown> = {
     badge_text: payload.badge_text.trim() || null,
     title,
     subtitle: payload.subtitle.trim() || null,
@@ -295,6 +333,7 @@ export async function saveHeroBannerAction(payload: {
     cta_about_label: payload.cta_about_label.trim() || "আমাদের সম্পর্কে",
     cta_news_label: payload.cta_news_label.trim() || "সর্বশেষ সংবাদ",
     cta_contact_label: payload.cta_contact_label.trim() || "যোগাযোগ করুন",
+    ...(sanitizedPopup ? { popup: sanitizedPopup } : {}),
     is_active: true,
     updated_at: now,
     updated_by: session.userId,

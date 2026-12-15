@@ -21,6 +21,7 @@ import {
   HeroCarouselClient,
   type HeroSlideItem,
 } from "@/components/home/HeroCarouselClient";
+import { HomePopupModal } from "@/components/home/HomePopupModal";
 
 const DEFAULT_HERO_SLIDES: HeroSlideItem[] = [
   {
@@ -313,6 +314,7 @@ export async function HeroSection() {
           </Link>
         </div>
       </div>
+      <HomePopupModal popup={hero?.popup ?? null} />
     </section>
   );
 }

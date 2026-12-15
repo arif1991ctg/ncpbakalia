@@ -21,7 +21,15 @@ async function HeroAdminContent() {
 
 export default function AdminHeroPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm">লোড হচ্ছে...</div>}>
+    <Suspense
+      fallback={
+        <div className="animate-pulse space-y-4">
+          <div className="h-12 rounded-2xl bg-slate-200/80" />
+          <div className="h-56 rounded-2xl bg-[#004D38]/20" />
+          <div className="h-40 rounded-2xl bg-slate-200/70" />
+        </div>
+      }
+    >
       <HeroAdminContent />
     </Suspense>
   );

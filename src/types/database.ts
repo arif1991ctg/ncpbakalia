@@ -85,6 +85,23 @@ export interface SiteSettings {
   updated_by: string | null;
 }
 
+export type PopupMode = "image" | "text" | "mixed" | "ad";
+export type PopupFrequency = "once_per_session" | "once_per_day" | "always";
+
+export interface HeroPopupConfig {
+  enabled: boolean;
+  mode: PopupMode;
+  title: string;
+  body: string;
+  image_url: string | null;
+  badge_label: string;
+  cta_label: string;
+  cta_url: string;
+  frequency: PopupFrequency;
+  delay_seconds: number;
+  updated_at?: string;
+}
+
 export interface HeroSettings {
   id: string;
   badge_text: string | null;
@@ -100,6 +117,7 @@ export interface HeroSettings {
   cta_about_label: string;
   cta_news_label: string;
   cta_contact_label: string;
+  popup?: HeroPopupConfig | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
