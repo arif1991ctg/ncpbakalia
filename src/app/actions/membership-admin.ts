@@ -8,7 +8,10 @@ import {
   isSuperAdmin,
   requireAdmin,
 } from "@/lib/data/admin-auth";
-import { submitAuthorizationRequest } from "@/lib/data/authorization-requests";
+import {
+  resolvePendingRequestsForTarget,
+  submitAuthorizationRequest,
+} from "@/lib/data/authorization-requests";
 import { decryptApplicantIdentity } from "@/lib/membership/security";
 import { MEMBERSHIP_STATUS_META } from "@/lib/membership/validation";
 import type { MembershipStatus } from "@/types/database";
@@ -313,6 +316,19 @@ export async function deleteMembershipApplicationAction(
   }
 
   try {
+    const resolved = await resolvePendingRequestsForTarget(
+      db,
+      session,
+      "membership_applications",
+      docId
+    );
+    const reqName =
+      resolved.originalRequestorName || session.profile.full_name;
+    const reqDesignation =
+      resolved.originalRequestorDesignation ||
+      session.profile.designation ||
+      "সুপার এডমিন";
+
     let deletedAppId = "";
     await db.runTransaction(async (tx) => {
       const appRef = db.collection("membership_applications").doc(docId);
@@ -333,8 +349,8 @@ export async function deleteMembershipApplicationAction(
         deleted_at: nowIso,
         deleted_by_id: session.userId,
         deleted_by_name: session.profile.full_name,
-        delete_requested_by_name: session.profile.full_name,
-        delete_requested_by_designation: session.profile.designation || "সুপার এডমিন",
+        delete_requested_by_name: reqName,
+        delete_requested_by_designation: reqDesignation,
         status_before_delete: data.status,
         updated_at: nowIso,
       });
@@ -349,7 +365,9 @@ export async function deleteMembershipApplicationAction(
         action: "deleted",
         from_status: data.status,
         to_status: null,
-        details: `সুপার এডমিন (${session.profile.full_name}) আবেদনটি আর্কাইভে (Deleted) স্থানান্তর করেছেন`,
+        details: resolved.originalRequestorName
+          ? `সুপার এডমিন (${session.profile.full_name})-এর অনুমোদনে আর্কাইভে স্থানান্তরিত হয়েছে (অনুরোধকারী: ${reqName})`
+          : `সুপার এডমিন (${session.profile.full_name}) আবেদনটি আর্কাইভে (Deleted) স্থানান্তর করেছেন`,
         actor_id: session.userId,
         actor_name: session.profile.full_name,
         actor_role: session.profile.role,

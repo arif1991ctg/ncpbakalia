@@ -71,6 +71,54 @@ export async function submitAuthorizationRequest(
   return { ok: true, duplicate: false, requestId: docRef.id };
 }
 
+export async function resolvePendingRequestsForTarget(
+  db: Firestore,
+  session: AdminSession,
+  targetCollection: string,
+  targetId: string
+): Promise<{
+  resolvedCount: number;
+  originalRequestorName: string | null;
+  originalRequestorDesignation: string | null;
+}> {
+  const now = new Date().toISOString();
+  const snap = await db
+    .collection("admin_authorization_requests")
+    .where("status", "==", "pending")
+    .get();
+
+  let resolvedCount = 0;
+  let originalRequestorName: string | null = null;
+  let originalRequestorDesignation: string | null = null;
+  const batch = db.batch();
+
+  for (const doc of snap.docs) {
+    const data = doc.data() as Partial<AdminAuthorizationRequest>;
+    if (
+      data.target_collection === targetCollection &&
+      data.target_id === targetId
+    ) {
+      if (!originalRequestorName && data.requested_by_name) {
+        originalRequestorName = data.requested_by_name;
+        originalRequestorDesignation = data.requested_by_designation ?? null;
+      }
+      batch.update(doc.ref, {
+        status: "approved",
+        reviewed_by_id: session.userId,
+        reviewed_by_name: session.profile.full_name,
+        reviewed_at: now,
+      });
+      resolvedCount += 1;
+    }
+  }
+
+  if (resolvedCount > 0) {
+    await batch.commit();
+  }
+
+  return { resolvedCount, originalRequestorName, originalRequestorDesignation };
+}
+
 export async function getPendingAuthorizationRequests(): Promise<
   AdminAuthorizationRequest[]
 > {
@@ -83,30 +131,48 @@ export async function getPendingAuthorizationRequests(): Promise<
     .where("status", "==", "pending")
     .get();
 
-  return snap.docs
-    .map((doc) => ({
-      id: doc.id,
-      ...(doc.data() as Omit<AdminAuthorizationRequest, "id">),
-    }))
+  const candidates = snap.docs.map((doc) => ({
+    id: doc.id,
+    ...(doc.data() as Omit<AdminAuthorizationRequest, "id">),
+  }));
+
+  // Exclude stale delete_membership requests whose target application is already archived
+  const membershipIds = Array.from(
+    new Set(
+      candidates
+        .filter((r) => r.action_type === "delete_membership" && r.target_id)
+        .map((r) => r.target_id!)
+    )
+  );
+  const deletedSet = new Set<string>();
+  if (membershipIds.length > 0) {
+    const docSnaps = await Promise.all(
+      membershipIds.map((id) =>
+        db.collection("membership_applications").doc(id).get()
+      )
+    );
+    docSnaps.forEach((s) => {
+      if (!s.exists || Boolean(s.data()?.is_deleted)) {
+        deletedSet.add(s.id);
+      }
+    });
+  }
+
+  return candidates
+    .filter(
+      (r) =>
+        !(
+          r.action_type === "delete_membership" &&
+          r.target_id &&
+          deletedSet.has(r.target_id)
+        )
+    )
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
 }
 
 export async function getPendingMembershipDeleteIds(): Promise<string[]> {
-  if (!getFirebaseAdminConfig().isConfigured) return [];
-  const db = getAdminFirestore();
-  if (!db) return [];
-
-  const snap = await db
-    .collection("admin_authorization_requests")
-    .where("status", "==", "pending")
-    .get();
-
-  const ids: string[] = [];
-  for (const doc of snap.docs) {
-    const data = doc.data() as Partial<AdminAuthorizationRequest>;
-    if (data.action_type === "delete_membership" && data.target_id) {
-      ids.push(data.target_id);
-    }
-  }
-  return ids;
+  const requests = await getPendingAuthorizationRequests();
+  return requests
+    .filter((r) => r.action_type === "delete_membership" && r.target_id)
+    .map((r) => r.target_id!);
 }

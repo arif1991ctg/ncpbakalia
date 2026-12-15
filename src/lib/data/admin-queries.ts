@@ -412,9 +412,36 @@ export async function getAdminShellBadges(options: {
       ? db
           .collection("admin_authorization_requests")
           .where("status", "==", "pending")
-          .count()
           .get()
-          .then((s) => Number(s.data().count ?? 0))
+          .then(async (snap) => {
+            const list = snap.docs.map((d) => d.data());
+            const memIds = Array.from(
+              new Set(
+                list
+                  .filter((r) => r.action_type === "delete_membership" && r.target_id)
+                  .map((r) => String(r.target_id))
+              )
+            );
+            const staleSet = new Set<string>();
+            if (memIds.length > 0) {
+              const memSnaps = await Promise.all(
+                memIds.map((id) =>
+                  db.collection("membership_applications").doc(id).get()
+                )
+              );
+              memSnaps.forEach((s) => {
+                if (!s.exists || Boolean(s.data()?.is_deleted)) staleSet.add(s.id);
+              });
+            }
+            return list.filter(
+              (r) =>
+                !(
+                  r.action_type === "delete_membership" &&
+                  r.target_id &&
+                  staleSet.has(String(r.target_id))
+                )
+            ).length;
+          })
       : Promise.resolve(0);
 
     const messagesPromise = options.includeMessages

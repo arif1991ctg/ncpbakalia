@@ -32,7 +32,10 @@ import {
   requireAdmin,
   type AdminSession,
 } from "@/lib/data/admin-auth";
-import { submitAuthorizationRequest } from "@/lib/data/authorization-requests";
+import {
+  resolvePendingRequestsForTarget,
+  submitAuthorizationRequest,
+} from "@/lib/data/authorization-requests";
 import {
   resolveUserPermissions,
   type AdminPermissions,
@@ -451,8 +454,10 @@ export async function deleteTickerAction(id: string): Promise<ActionResult> {
       });
     }
     await docRef.delete();
+    await resolvePendingRequestsForTarget(db, session, "ticker_messages", id);
     revalidatePublicSite();
     revalidatePath("/admin/ticker");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "টিকার বার্তা মুছে ফেলা হয়েছে।" };
   } catch (err) {
@@ -634,10 +639,12 @@ export async function deleteNewsAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    await resolvePendingRequestsForTarget(db, session, "news_articles", id);
     invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath("/admin/news");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "সংবাদটি মুছে ফেলা হয়েছে।" };
   } catch (err) {
@@ -917,11 +924,13 @@ export async function deleteMemberAction(id: string): Promise<ActionResult> {
     }
 
     await db.collection("committee_members").doc(id).delete();
+    await resolvePendingRequestsForTarget(db, session, "committee_members", id);
     invalidatePublicTags("public-members", "public-stats");
     revalidatePath("/");
     revalidatePath("/committee");
     revalidatePath("/leaders");
     revalidatePath("/admin/members");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "কমিটি সদস্য অপসারণ করা হয়েছে।" };
   } catch (err) {
@@ -1020,10 +1029,12 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    await resolvePendingRequestsForTarget(db, session, "notices", id);
     invalidatePublicTags("public-notices", "public-stats");
     revalidatePath("/");
     revalidatePath("/notices");
     revalidatePath("/admin/notices");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "নোটিশ মুছে ফেলা হয়েছে।" };
   } catch (err) {
@@ -1125,10 +1136,12 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    await resolvePendingRequestsForTarget(db, session, "programs", id);
     invalidatePublicTags("public-programs", "public-stats");
     revalidatePath("/");
     revalidatePath("/programs");
     revalidatePath("/admin/notices");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "কর্মসূচি মুছে ফেলা হয়েছে।" };
   } catch (err) {
@@ -1259,10 +1272,12 @@ export async function deleteGalleryImageAction(id: string): Promise<ActionResult
     }
 
     await docRef.delete();
+    await resolvePendingRequestsForTarget(db, session, "gallery_images", id);
     invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "ছবি মুছে ফেলা হয়েছে।" };
   } catch (err) {
@@ -1434,7 +1449,9 @@ export async function deleteContactMessageAction(
     }
 
     await db.collection("contact_messages").doc(id).delete();
+    await resolvePendingRequestsForTarget(db, session, "contact_messages", id);
     revalidatePath("/admin/messages");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, message: "বার্তাটি মুছে ফেলা হয়েছে।" };
   } catch (err) {
