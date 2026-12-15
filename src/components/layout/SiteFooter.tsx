@@ -229,18 +229,12 @@ export async function SiteFooter() {
             </div>
           </div>
 
-          <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/15 pt-6 text-center text-xs text-emerald-200/80 sm:mt-10 sm:flex-row sm:text-left">
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/15 pt-5 text-center text-xs text-emerald-200/80 sm:mt-10 sm:flex-row sm:text-left">
             <p>
               © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম
               মহানগর। সর্বস্বত্ব সংরক্ষিত।
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              <Link href="/admin" prefetch={false} className="transition hover:text-white">
-                এডমিন ড্যাশবোর্ড
-              </Link>
-              <span>•</span>
-              <span className="break-all">{website}</span>
-            </div>
+            <span className="break-all">{website}</span>
           </div>
         </div>
       </div>

@@ -128,22 +128,22 @@ export async function HeroSection() {
         className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-5 sm:px-6 sm:pb-14 sm:pt-10 lg:px-8 lg:pb-16 lg:pt-12">
+      <div className="relative mx-auto max-w-7xl px-4 pb-5 pt-3.5 sm:px-6 sm:pb-12 sm:pt-9 lg:px-8 lg:pb-14 lg:pt-11">
         {!heroRes.isConfigured && (
-          <div className="mb-6">
+          <div className="mb-5">
             <SetupRequiredBanner context="হোমপেজের হিরো ব্যানার, সংবাদ ও অন্যান্য সকল ডায়নামিক তথ্য" />
           </div>
         )}
 
         {/* Main Hero Grid: Bright Sliding Carousel on top for mobile, side-by-side for desktop */}
-        <div className="grid items-center gap-6 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="grid items-center gap-4 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Showcase Image Carousel (First in mobile viewport so picture is immediately crystal clear!) */}
           <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
             <HeroCarouselClient slides={slides} autoPlayEnabled={autoPlayEnabled} />
           </div>
 
           {/* Editorial Copy & Sparkling NCP Branding */}
-          <div className="animate-fade-up order-2 min-w-0 space-y-4 sm:space-y-5 lg:order-1 lg:col-span-6">
+          <div className="animate-fade-up order-2 min-w-0 space-y-3 sm:space-y-4 lg:order-1 lg:col-span-6">
             {/* Sparkling NCP Pill */}
             <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-emerald-200/25 bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-emerald-50 shadow-sm backdrop-blur-md sm:px-4 sm:text-xs">
               <Sparkles className="ncp-sparkle-dot h-3.5 w-3.5 shrink-0 text-amber-300" />
@@ -182,9 +182,7 @@ export async function HeroSection() {
                   নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার
                 </h1>
                 <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
-                  {heroRes.isConfigured
-                    ? "বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।"
-                    : "ডাটাবেস সংযোগ করার পর এডমিন ড্যাশবোর্ড থেকে এই হিরো ব্যানারের ছবি, শিরোনাম ও বার্তা সরাসরি পরিবর্তন করা যাবে।"}
+                  বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।
                 </p>
               </div>
             )}
@@ -223,20 +221,20 @@ export async function HeroSection() {
           </div>
         </div>
 
-        {/* Sleek Glassmorphic 4-Metric Organization Bar */}
-        <div className="mt-7 grid grid-cols-2 gap-2.5 sm:mt-10 sm:grid-cols-4 sm:gap-4">
+        {/* Compact 4-Metric Organization Strip */}
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3.5">
           <Link
             href="/news"
-            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
-              <Newspaper className="h-5 w-5" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-200 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Newspaper className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+              <div className="text-base font-extrabold leading-none text-white sm:text-xl">
                 {toBengaliDigits(stats.newsCount)}
               </div>
-              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+              <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
                 প্রকাশিত সংবাদ
               </div>
             </div>
@@ -244,16 +242,16 @@ export async function HeroSection() {
 
           <Link
             href="/leaders"
-            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
-              <Users className="h-5 w-5" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-200 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Users className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+              <div className="text-base font-extrabold leading-none text-white sm:text-xl">
                 {toBengaliDigits(stats.membersCount)}
               </div>
-              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+              <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
                 কমিটি সদস্য
               </div>
             </div>
@@ -261,16 +259,16 @@ export async function HeroSection() {
 
           <Link
             href="/notices"
-            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E63946]/20 text-rose-200">
-              <Bell className="h-5 w-5" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E63946]/20 text-rose-200 sm:h-10 sm:w-10 sm:rounded-xl">
+              <Bell className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+              <div className="text-base font-extrabold leading-none text-white sm:text-xl">
                 {toBengaliDigits(stats.noticesCount)}
               </div>
-              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+              <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
                 দাপ্তরিক নোটিশ
               </div>
             </div>
@@ -278,16 +276,16 @@ export async function HeroSection() {
 
           <Link
             href="/programs"
-            className="group flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:p-4"
+            className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-200">
-              <CalendarCheck className="h-5 w-5" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-200 sm:h-10 sm:w-10 sm:rounded-xl">
+              <CalendarCheck className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-lg font-extrabold leading-none text-white sm:text-2xl">
+              <div className="text-base font-extrabold leading-none text-white sm:text-xl">
                 {toBengaliDigits(stats.programsCount)}
               </div>
-              <div className="mt-1 truncate text-[11px] font-medium text-emerald-100/80 sm:text-xs">
+              <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
                 কর্মসূচি
               </div>
             </div>

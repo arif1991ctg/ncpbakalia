@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, UserRound } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
@@ -14,15 +14,15 @@ export interface HeaderUserSummary {
 }
 
 const NAV_ITEMS = [
-  { href: "/", label: "হোম" },
-  { href: "/about", label: "আমাদের সম্পর্কে" },
-  { href: "/committee", label: "কমিটি পরিচিতি" },
-  { href: "/leaders", label: "নেতৃবৃন্দ" },
-  { href: "/news", label: "সংবাদ ও আপডেট" },
-  { href: "/programs", label: "কর্মসূচি" },
-  { href: "/notices", label: "নোটিশ বোর্ড" },
-  { href: "/gallery", label: "ফটো গ্যালারি" },
-  { href: "/contact", label: "যোগাযোগ" },
+  { href: "/", label: "হোম", mobileLabel: "হোম" },
+  { href: "/notices", label: "নোটিশ বোর্ড", mobileLabel: "নোটিশ" },
+  { href: "/leaders", label: "নেতৃবৃন্দ", mobileLabel: "নেতৃবৃন্দ" },
+  { href: "/news", label: "সংবাদ ও আপডেট", mobileLabel: "সংবাদ" },
+  { href: "/programs", label: "কর্মসূচি", mobileLabel: "কর্মসূচি" },
+  { href: "/committee", label: "কমিটি পরিচিতি", mobileLabel: "কমিটি" },
+  { href: "/gallery", label: "ফটো গ্যালারি", mobileLabel: "গ্যালারি" },
+  { href: "/about", label: "আমাদের সম্পর্কে", mobileLabel: "আমাদের সম্পর্কে" },
+  { href: "/contact", label: "যোগাযোগ", mobileLabel: "যোগাযোগ" },
 ];
 
 function StaticDesktopNav() {
@@ -41,43 +41,30 @@ function StaticDesktopNav() {
   );
 }
 
-function UserProfileCornerControl({
+function LoggedInAvatarControl({
   currentUser,
   onClick,
 }: {
   currentUser?: HeaderUserSummary | null;
   onClick?: () => void;
 }) {
-  if (currentUser) {
-    return (
-      <Link
-        href="/admin"
-        prefetch={false}
-        onClick={onClick}
-        title={`${currentUser.fullName} • ${currentUser.designation}`}
-        aria-label={`${currentUser.fullName} — ড্যাশবোর্ড`}
-        className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-[#006A4E]/25 transition hover:scale-105 hover:ring-[#006A4E]"
-      >
-        <UserAvatar
-          src={currentUser.photoUrl}
-          name={currentUser.fullName}
-          size="sm"
-          showOnlineDot
-        />
-      </Link>
-    );
-  }
+  if (!currentUser) return null;
 
   return (
     <Link
-      href="/admin/login"
+      href="/admin"
       prefetch={false}
       onClick={onClick}
-      title="সদস্য লগইন"
-      aria-label="সদস্য লগইন"
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#006A4E]/25 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
+      title={`${currentUser.fullName} • ${currentUser.designation}`}
+      aria-label={`${currentUser.fullName} প্রোফাইল`}
+      className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-[#006A4E]/25 transition hover:scale-105 hover:ring-[#006A4E]"
     >
-      <UserRound className="h-4 w-4" />
+      <UserAvatar
+        src={currentUser.photoUrl}
+        name={currentUser.fullName}
+        size="sm"
+        showOnlineDot
+      />
     </Link>
   );
 }
@@ -194,26 +181,16 @@ function InteractiveNavAndDrawer({
             </Link>
           );
         })}
-        <div className="ml-1.5 flex items-center">
-          <UserProfileCornerControl currentUser={activeUser} />
-        </div>
+        {activeUser && (
+          <div className="ml-1.5 flex items-center">
+            <LoggedInAvatarControl currentUser={activeUser} />
+          </div>
+        )}
       </nav>
 
-      {/* Tablet Condensed Nav + Round User Avatar + Mobile Trigger */}
+      {/* Mobile & Tablet Right Controls */}
       <div className="flex shrink-0 items-center gap-2 xl:hidden">
-        <Link
-          href="/news"
-          className="hidden rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] sm:inline-flex"
-        >
-          সর্বশেষ সংবাদ
-        </Link>
-        <Link
-          href="/contact"
-          className="hidden rounded-lg bg-[#E63946] px-3 py-1.5 text-xs font-bold text-white sm:inline-flex"
-        >
-          যোগাযোগ
-        </Link>
-        <UserProfileCornerControl currentUser={activeUser} />
+        <LoggedInAvatarControl currentUser={activeUser} />
         <button
           type="button"
           onClick={() =>
@@ -221,8 +198,8 @@ function InteractiveNavAndDrawer({
           }
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav-drawer"
-          aria-label={mobileOpen ? "মেনু বন্ধ করুন" : "মেনু খুলুন"}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#006A4E]/20 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white active:scale-95"
+          aria-label={mobileOpen ? "মেনু বন্ধ করুন" : "সব মেনু দেখুন"}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#006A4E]/20 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white active:scale-95"
         >
           {mobileOpen ? (
             <X className="h-5 w-5" />
@@ -232,20 +209,20 @@ function InteractiveNavAndDrawer({
         </button>
       </div>
 
-      {/* Mobile & Tablet Navigation Drawer */}
+      {/* Mobile & Tablet Dropdown Drawer */}
       {mobileOpen && (
         <>
           <div
             aria-hidden="true"
             onClick={() => setOpenForPath(null)}
-            className="fixed inset-x-0 bottom-0 top-16 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
+            className="fixed inset-x-0 bottom-0 top-24 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
           />
           <nav
             id="mobile-nav-drawer"
-            aria-label="মোবাইল নেভিগেশন"
-            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-5.5rem)] overflow-y-auto border-t border-[#006A4E]/15 bg-white px-4 pb-5 pt-3.5 shadow-xl xl:hidden"
+            aria-label="মোবাইল পূর্ণাঙ্গ মেনু"
+            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-6.5rem)] overflow-y-auto border-t border-[#006A4E]/15 bg-white px-4 pb-4 pt-3 shadow-xl xl:hidden"
           >
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               {NAV_ITEMS.map((item) => {
                 const active = isActive(item.href);
                 return (
@@ -253,54 +230,67 @@ function InteractiveNavAndDrawer({
                     key={item.href}
                     href={item.href}
                     onClick={() => setOpenForPath(null)}
-                    className={`flex min-h-[44px] items-center justify-between rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                    className={`flex min-h-[42px] items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
                       active
                         ? "bg-[#006A4E] text-white shadow-xs"
                         : "bg-[#F4F8F6] text-[#162721] hover:bg-[#006A4E]/10 hover:text-[#006A4E]"
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span className="truncate">{item.label}</span>
                     {active && (
-                      <span className="h-2 w-2 rounded-full bg-[#E63946]" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#E63946]" />
                     )}
                   </Link>
                 );
               })}
             </div>
-            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
               <a
                 href={`mailto:${email}`}
                 className="break-all font-medium text-[#006A4E]"
               >
                 {email}
               </a>
-              <Link
-                href={activeUser ? "/admin" : "/admin/login"}
-                prefetch={false}
-                onClick={() => setOpenForPath(null)}
-                className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#006A4E]/20 bg-[#F4F8F6] px-3 py-1 font-bold text-[#004D38]"
-              >
-                {activeUser ? (
-                  <>
-                    <UserAvatar
-                      src={activeUser.photoUrl}
-                      name={activeUser.fullName}
-                      size="sm"
-                    />
-                    <span className="max-w-[140px] truncate">{activeUser.fullName}</span>
-                  </>
-                ) : (
-                  <>
-                    <UserRound className="h-3.5 w-3.5 text-[#006A4E]" />
-                    <span>সদস্য লগইন</span>
-                  </>
-                )}
-              </Link>
+              <span className="text-[11px] font-medium text-slate-500">
+                বাকলিয়া থানা কমিটি • চট্টগ্রাম
+              </span>
             </div>
           </nav>
         </>
       )}
     </>
+  );
+}
+
+function MobileTopMenuStrip() {
+  const pathname = usePathname();
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  return (
+    <nav
+      aria-label="মোবাইল দ্রুত মেনু"
+      className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-[#006A4E]/10 bg-[#F7FBF9] px-3 py-1.5 xl:hidden"
+    >
+      {NAV_ITEMS.map((item) => {
+        const active = isActive(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold transition ${
+              active
+                ? "bg-[#006A4E] text-white shadow-2xs"
+                : "border border-[#DBE7E1] bg-white text-[#162721] hover:border-[#006A4E]/40 hover:text-[#006A4E]"
+            }`}
+          >
+            {item.mobileLabel}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -315,8 +305,7 @@ export function SiteHeader({
 }) {
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
-      {/* Main Navigation Bar (clean top header without civic utility strip) */}
-      <div className="relative border-b-2 border-[#006A4E]/15 bg-white/95 backdrop-blur-md">
+      <div className="relative border-b border-[#006A4E]/15 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
           <Link
             href="/"
@@ -330,6 +319,11 @@ export function SiteHeader({
             <InteractiveNavAndDrawer email={email} currentUser={currentUser} />
           </Suspense>
         </div>
+
+        {/* Clean scrollable top menu strip visible on mobile & tablet */}
+        <Suspense fallback={null}>
+          <MobileTopMenuStrip />
+        </Suspense>
       </div>
     </header>
   );

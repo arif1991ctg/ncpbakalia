@@ -34,9 +34,7 @@ async function AboutContent() {
       <EmptyStateCard
         icon={<Compass className="h-6 w-6" />}
         title="সংগঠনের বিস্তারিত তথ্য এখনো যুক্ত করা হয়নি"
-        description="এডমিন ড্যাশবোর্ডের সেটিংস বিভাগ থেকে আমাদের সম্পর্কে, লক্ষ্য ও মূলনীতি যুক্ত করুন।"
-        actionHref="/admin/settings"
-        actionLabel="এডমিন সেটিংসে যান"
+        description="শীঘ্রই জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটির বিস্তারিত পরিচিতি ও মূলনীতি এখানে প্রকাশ করা হবে।"
       />
     );
   }

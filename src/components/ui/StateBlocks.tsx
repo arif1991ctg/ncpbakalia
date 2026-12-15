@@ -19,24 +19,24 @@ export function SectionHeading({
 }) {
   return (
     <div
-      className={`flex flex-col gap-3 ${
+      className={`flex gap-3 ${
         align === "center"
-          ? "items-center text-center"
-          : "sm:flex-row sm:items-end sm:justify-between"
+          ? "flex-col items-center text-center"
+          : "flex-wrap items-end justify-between"
       }`}
     >
-      <div className={align === "center" ? "max-w-2xl" : "max-w-2xl"}>
+      <div className="max-w-2xl">
         {badge && (
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#006A4E]/20 bg-[#006A4E]/8 px-3 py-1 text-xs font-semibold text-[#006A4E]">
+          <div className="mb-1.5 inline-flex items-center gap-2 rounded-full border border-[#006A4E]/20 bg-[#006A4E]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#006A4E] sm:mb-2 sm:px-3 sm:py-1 sm:text-xs">
             <span className="h-1.5 w-1.5 rounded-full bg-[#E63946]" />
             {badge}
           </div>
         )}
-        <h2 className="text-2xl font-bold tracking-tight text-[#0D1B16] sm:text-3xl">
+        <h2 className="text-xl font-bold tracking-tight text-[#0D1B16] sm:text-3xl">
           {title}
         </h2>
         {subtitle && (
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:mt-1.5 sm:text-base">
             {subtitle}
           </p>
         )}
@@ -44,10 +44,10 @@ export function SectionHeading({
       {actionHref && actionLabel && (
         <Link
           href={actionHref}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#006A4E]/25 bg-white px-4 py-2 text-sm font-semibold text-[#006A4E] transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#006A4E]/25 bg-white px-3 py-1.5 text-xs font-bold text-[#006A4E] transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white sm:rounded-lg sm:px-4 sm:py-2 sm:text-sm"
         >
           <span>{actionLabel}</span>
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
         </Link>
       )}
     </div>

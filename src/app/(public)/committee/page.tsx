@@ -47,9 +47,7 @@ async function CommitteeContent() {
       <EmptyStateCard
         icon={<Building2 className="h-6 w-6" />}
         title="কমিটি পরিচিতির তথ্য এখনো যুক্ত করা হয়নি"
-        description="এডমিন ড্যাশবোর্ডের সেটিংস থেকে কমিটির পরিচিতি ও ওয়ার্ড ইউনিট এবং সদস্য তালিকা যোগ করুন।"
-        actionHref="/admin/settings"
-        actionLabel="কমিটি তথ্য সেট করুন"
+        description="শীঘ্রই বাকলিয়া থানা কমিটির সাংগঠনিক কাঠামো ও দায়িত্বশীল নেতৃত্বের তালিকা এখানে যুক্ত করা হবে।"
       />
     );
   }
