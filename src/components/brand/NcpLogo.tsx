@@ -5,21 +5,29 @@ interface NcpLogoProps {
   variant?: "dark" | "light";
   compact?: boolean;
   iconOnly?: boolean;
+  vibrant?: boolean;
 }
 
 export function NcpLogo({
   variant = "dark",
   compact = false,
   iconOnly = false,
+  vibrant = false,
 }: NcpLogoProps) {
   const titleColor = variant === "light" ? "text-white" : "text-[#004D38]";
   const subColor =
-    variant === "light" ? "text-emerald-100/90" : "text-[#E63946]";
+    variant === "light"
+      ? vibrant
+        ? "text-amber-200 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]"
+        : "text-emerald-100/90"
+      : "text-[#E63946]";
   const metaColor =
     variant === "light" ? "text-emerald-200/75" : "text-slate-600";
   const ringClass =
     variant === "light"
-      ? "bg-white ring-2 ring-white/80"
+      ? vibrant
+        ? "bg-white ring-2 ring-amber-300/90 shadow-md shadow-black/25"
+        : "bg-white ring-2 ring-white/80"
       : "bg-white ring-2 ring-[#006A4E]/15";
 
   return (
