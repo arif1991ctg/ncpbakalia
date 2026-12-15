@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { ArrowRight, Sparkles, UserPlus, X } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
@@ -25,19 +25,112 @@ const NAV_ITEMS = [
   { href: "/contact", label: "যোগাযোগ", mobileLabel: "যোগাযোগ" },
 ];
 
-function StaticDesktopNav() {
+function JoinNcpButton({ onClick }: { onClick?: () => void }) {
   return (
-    <nav aria-label="প্রধান নেভিগেশন" className="hidden items-center gap-0.5 xl:flex 2xl:gap-1">
-      {NAV_ITEMS.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className="whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold text-[#162721] transition hover:bg-[#006A4E]/8 hover:text-[#006A4E] 2xl:px-3 2xl:text-[14px]"
-        >
-          {item.label}
-        </Link>
-      ))}
-    </nav>
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid="join-ncp-btn"
+      className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#006A4E] via-[#047857] to-[#E63946] px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white shadow-sm shadow-[#006A4E]/20 ring-1 ring-white/40 transition hover:brightness-110 active:scale-95 sm:px-4 sm:py-2 sm:text-xs"
+    >
+      <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-200 transition group-hover:scale-110" />
+      <span>JOIN NCP</span>
+    </button>
+  );
+}
+
+function JoinNcpModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="join-ncp-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[#006A4E]/20 bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#006A4E] via-[#10B981] to-[#E63946]" />
+        <div className="p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-extrabold tracking-wider text-[#006A4E]">
+              <Sparkles className="h-3.5 w-3.5 text-[#E63946]" />
+              <span>JOIN NCP • বাকলিয়া থানা</span>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="বন্ধ করুন"
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <h2
+            id="join-ncp-modal-title"
+            className="mt-3 text-lg font-extrabold text-[#004D38] sm:text-xl"
+          >
+            জাতীয় নাগরিক পার্টি (এনসিপি)-তে যোগ দিন
+          </h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            বাকলিয়া থানা কমিটির অনলাইন সদস্য নিবন্ধন ও আবেদন প্রক্রিয়া
+            শীঘ্রই এখানে যুক্ত করা হচ্ছে। সরাসরি সাংগঠনিক যোগাযোগের জন্য
+            দপ্তর সম্পাদকের সাথে যোগাযোগ করতে পারেন।
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/contact"
+              onClick={onClose}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#005840] sm:text-sm"
+            >
+              <span>যোগাযোগ পাতায় যান</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+            >
+              বন্ধ করুন
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StaticHeaderNavAndCta() {
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <nav
+        aria-label="প্রধান নেভিগেশন"
+        className="hidden items-center gap-0.5 xl:flex 2xl:gap-1"
+      >
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold text-[#162721] transition hover:bg-[#006A4E]/8 hover:text-[#006A4E] 2xl:px-2.5 2xl:text-[13.5px]"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+      <JoinNcpButton />
+    </div>
   );
 }
 
@@ -69,29 +162,27 @@ function LoggedInAvatarControl({
   );
 }
 
-function InteractiveNavAndDrawer({
-  email,
+function InteractiveHeaderActions({
   currentUser,
 }: {
-  email: string;
   currentUser?: HeaderUserSummary | null;
 }) {
   const pathname = usePathname();
-  const [openForPath, setOpenForPath] = useState<string | null>(null);
+  const [joinOpen, setJoinOpen] = useState(false);
   const [clientUser, setClientUser] = useState<HeaderUserSummary | null>(
     currentUser ?? null
   );
-  const mobileOpen = openForPath === pathname;
 
   const activeUser = currentUser ?? clientUser;
 
   useEffect(() => {
+    if (!joinOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenForPath(null);
+      if (e.key === "Escape") setJoinOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [joinOpen]);
 
   useEffect(() => {
     if (currentUser || typeof document === "undefined") return;
@@ -168,7 +259,7 @@ function InteractiveNavAndDrawer({
             <Link
               key={item.href}
               href={item.href}
-              className={`relative whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-semibold transition 2xl:px-3 2xl:text-[14px] ${
+              className={`relative whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold transition 2xl:px-2.5 2xl:text-[13.5px] ${
                 active
                   ? "bg-[#006A4E] text-white shadow-xs"
                   : "text-[#162721] hover:bg-[#006A4E]/8 hover:text-[#006A4E]"
@@ -176,93 +267,25 @@ function InteractiveNavAndDrawer({
             >
               {item.label}
               {active && (
-                <span className="absolute bottom-1 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-[#E63946]" />
+                <span className="absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-[#E63946]" />
               )}
             </Link>
           );
         })}
-        {activeUser && (
-          <div className="ml-1.5 flex items-center">
-            <LoggedInAvatarControl currentUser={activeUser} />
-          </div>
-        )}
       </nav>
 
-      {/* Mobile & Tablet Right Controls */}
-      <div className="flex shrink-0 items-center gap-2 xl:hidden">
+      {/* Right CTA (+ Avatar only if signed-in admin) */}
+      <div className="flex shrink-0 items-center gap-2">
+        <JoinNcpButton onClick={() => setJoinOpen(true)} />
         <LoggedInAvatarControl currentUser={activeUser} />
-        <button
-          type="button"
-          onClick={() =>
-            setOpenForPath((prev) => (prev === pathname ? null : pathname))
-          }
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-nav-drawer"
-          aria-label={mobileOpen ? "মেনু বন্ধ করুন" : "সব মেনু দেখুন"}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#006A4E]/20 bg-[#F4F8F6] text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white active:scale-95"
-        >
-          {mobileOpen ? (
-            <X className="h-5 w-5" />
-          ) : (
-            <Menu className="h-5 w-5" />
-          )}
-        </button>
       </div>
 
-      {/* Mobile & Tablet Dropdown Drawer */}
-      {mobileOpen && (
-        <>
-          <div
-            aria-hidden="true"
-            onClick={() => setOpenForPath(null)}
-            className="fixed inset-x-0 bottom-0 top-24 z-30 bg-black/30 backdrop-blur-[1px] xl:hidden"
-          />
-          <nav
-            id="mobile-nav-drawer"
-            aria-label="মোবাইল পূর্ণাঙ্গ মেনু"
-            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-6.5rem)] overflow-y-auto border-t border-[#006A4E]/15 bg-white px-4 pb-4 pt-3 shadow-xl xl:hidden"
-          >
-            <div className="grid grid-cols-2 gap-2">
-              {NAV_ITEMS.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setOpenForPath(null)}
-                    className={`flex min-h-[42px] items-center justify-between rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm ${
-                      active
-                        ? "bg-[#006A4E] text-white shadow-xs"
-                        : "bg-[#F4F8F6] text-[#162721] hover:bg-[#006A4E]/10 hover:text-[#006A4E]"
-                    }`}
-                  >
-                    <span className="truncate">{item.label}</span>
-                    {active && (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#E63946]" />
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
-              <a
-                href={`mailto:${email}`}
-                className="break-all font-medium text-[#006A4E]"
-              >
-                {email}
-              </a>
-              <span className="text-[11px] font-medium text-slate-500">
-                বাকলিয়া থানা কমিটি • চট্টগ্রাম
-              </span>
-            </div>
-          </nav>
-        </>
-      )}
+      <JoinNcpModal open={joinOpen} onClose={() => setJoinOpen(false)} />
     </>
   );
 }
 
-function MobileTopMenuStrip() {
+function MobileTopMenuBar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -271,8 +294,9 @@ function MobileTopMenuStrip() {
 
   return (
     <nav
-      aria-label="মোবাইল দ্রুত মেনু"
-      className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-[#006A4E]/10 bg-[#F7FBF9] px-3 py-1.5 xl:hidden"
+      aria-label="মোবাইল প্রধান মেনু"
+      data-testid="mobile-top-menu"
+      className="flex flex-wrap items-center justify-center gap-1.5 border-t border-[#006A4E]/12 bg-[#F4F9F6] px-2.5 py-2 xl:hidden"
     >
       {NAV_ITEMS.map((item) => {
         const active = isActive(item.href);
@@ -280,10 +304,10 @@ function MobileTopMenuStrip() {
           <Link
             key={item.href}
             href={item.href}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold transition ${
+            className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11.5px] font-bold transition ${
               active
                 ? "bg-[#006A4E] text-white shadow-2xs"
-                : "border border-[#DBE7E1] bg-white text-[#162721] hover:border-[#006A4E]/40 hover:text-[#006A4E]"
+                : "border border-[#D5E4DC] bg-white text-[#162721] hover:border-[#006A4E]/50 hover:text-[#006A4E]"
             }`}
           >
             {item.mobileLabel}
@@ -295,7 +319,6 @@ function MobileTopMenuStrip() {
 }
 
 export function SiteHeader({
-  email = "ncpbakalia@gmail.com",
   currentUser = null,
 }: {
   email?: string;
@@ -305,8 +328,13 @@ export function SiteHeader({
 }) {
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-xs">
-      <div className="relative border-b border-[#006A4E]/15 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
+      {/* Crisp Civic Tricolor Top Accent */}
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-[#006A4E] via-[#10B981] to-[#E63946]"
+      />
+      <div className="relative border-b border-[#006A4E]/15 bg-gradient-to-r from-[#F3FBF7]/95 via-white to-[#FFF7F7]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-2 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
           <Link
             href="/"
             aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা হোম"
@@ -315,14 +343,14 @@ export function SiteHeader({
             <NcpLogo compact />
           </Link>
 
-          <Suspense fallback={<StaticDesktopNav />}>
-            <InteractiveNavAndDrawer email={email} currentUser={currentUser} />
+          <Suspense fallback={<StaticHeaderNavAndCta />}>
+            <InteractiveHeaderActions currentUser={currentUser} />
           </Suspense>
         </div>
 
-        {/* Clean scrollable top menu strip visible on mobile & tablet */}
+        {/* All mobile & tablet menu options visible directly without horizontal sliding */}
         <Suspense fallback={null}>
-          <MobileTopMenuStrip />
+          <MobileTopMenuBar />
         </Suspense>
       </div>
     </header>

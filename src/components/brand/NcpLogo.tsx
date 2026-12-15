@@ -23,10 +23,12 @@ export function NcpLogo({
       : "bg-white ring-2 ring-[#006A4E]/15";
 
   return (
-    <div className="inline-flex min-w-0 max-w-full items-center gap-2.5 select-none sm:gap-3">
+    <div className="inline-flex min-w-0 max-w-full items-center gap-2 select-none sm:gap-3">
       <div
         className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full p-0.5 shadow-sm ${ringClass} ${
-          compact ? "h-10 w-10 sm:h-11 sm:w-11" : "h-10 w-10 sm:h-12 sm:w-12"
+          compact
+            ? "h-9 w-9 min-[360px]:h-10 min-[360px]:w-10 sm:h-11 sm:w-11"
+            : "h-10 w-10 sm:h-12 sm:w-12"
         }`}
       >
         <Image
@@ -43,13 +45,15 @@ export function NcpLogo({
         <div className="min-w-0 leading-tight">
           <div
             className={`font-bold tracking-tight ${
-              compact ? "text-sm sm:text-base" : "text-[13px] leading-snug sm:text-lg"
+              compact
+                ? "truncate text-[12.5px] min-[360px]:text-[13.5px] sm:text-base"
+                : "text-[13px] leading-snug sm:text-lg"
             } ${titleColor}`}
           >
             জাতীয় নাগরিক পার্টি (এনসিপি)
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-[11px] font-semibold sm:text-[13px]">
-            <span className={subColor}>বাকলিয়া থানা কমিটি</span>
+          <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] font-semibold min-[360px]:text-[11px] sm:text-[13px]">
+            <span className={`truncate ${subColor}`}>বাকলিয়া থানা কমিটি</span>
             {!compact && (
               <span className={`hidden 2xl:inline font-medium ${metaColor}`}>
                 • চট্টগ্রাম মহানগর
