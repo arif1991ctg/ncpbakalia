@@ -23,6 +23,7 @@ import {
   PanelLeftOpen,
   Clock,
   Globe,
+  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -50,11 +51,15 @@ interface NavGroup {
 
 export function AdminShell({
   profile,
-  badges = { pendingCount: 0, unreadMessagesCount: 0 },
+  badges = { pendingCount: 0, unreadMessagesCount: 0, pendingMembershipCount: 0 },
   children,
 }: {
   profile: AdminProfile;
-  badges?: { pendingCount: number; unreadMessagesCount: number };
+  badges?: {
+    pendingCount: number;
+    unreadMessagesCount: number;
+    pendingMembershipCount?: number;
+  };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -69,6 +74,7 @@ export function AdminShell({
   const canGallery = hasPermission(profile, "gallery");
   const canMessages = hasPermission(profile, "messages");
   const canMembers = hasPermission(profile, "members");
+  const canMembership = hasPermission(profile, "membership");
   const canHero = hasPermission(profile, "hero");
   const canUsers = hasPermission(profile, "users");
   const canSettings = hasPermission(profile, "settings");
@@ -139,6 +145,15 @@ export function AdminShell({
       id: "organization",
       title: "সংগঠন ও নিয়ন্ত্রণ",
       items: [
+        {
+          href: "/admin/membership",
+          label: "সদস্যপদ আবেদন",
+          shortLabel: "সদস্য আবেদন",
+          icon: UserPlus,
+          allowed: canMembership,
+          badge: canMembership ? (badges.pendingMembershipCount ?? 0) : 0,
+          badgeTone: "amber",
+        },
         {
           href: "/admin/members",
           label: "কমিটি ও নেতৃবৃন্দ",

@@ -9,6 +9,7 @@ import {
   Bell,
   CalendarCheck,
   Sparkles,
+  UserPlus,
 } from "lucide-react";
 import {
   getHeroSettings,
@@ -187,8 +188,16 @@ export async function HeroSection() {
               </div>
             )}
 
-            {/* 3 Accessible CTA Buttons */}
+            {/* 4 Balanced Civic CTA Buttons (2x2 on mobile) */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3">
+              <Link
+                href="/join"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#E63946] to-[#C81E2B] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-md ring-1 ring-white/25 transition hover:-translate-y-0.5 hover:brightness-110 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+              >
+                <UserPlus className="h-4 w-4 shrink-0" />
+                <span className="truncate">Join NCP • সদস্য হোন</span>
+              </Link>
+
               <Link
                 href="/about"
                 className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
@@ -201,7 +210,7 @@ export async function HeroSection() {
 
               <Link
                 href="/news"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2.5 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/25 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
                 <Newspaper className="h-4 w-4 shrink-0" />
                 <span className="truncate">
@@ -212,10 +221,12 @@ export async function HeroSection() {
 
               <Link
                 href="/contact"
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:w-auto sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
                 <PhoneCall className="h-4 w-4 shrink-0" />
-                <span>{hero?.cta_contact_label || "যোগাযোগ করুন"}</span>
+                <span className="truncate">
+                  {hero?.cta_contact_label || "যোগাযোগ করুন"}
+                </span>
               </Link>
             </div>
           </div>

@@ -1,0 +1,950 @@
+"use client";
+
+import React, { useMemo, useState, useTransition } from "react";
+import {
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Eye,
+  FileSpreadsheet,
+  Filter,
+  History,
+  Loader2,
+  Lock,
+  Phone,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  deleteMembershipApplicationAction,
+  logMembershipExportAction,
+  revealApplicantIdentityAction,
+  updateMembershipApplicationAction,
+} from "@/app/actions/membership-admin";
+import {
+  getInterestLabelBn,
+  getProfessionLabelBn,
+  getWardLabelBn,
+  MEMBERSHIP_STATUS_META,
+  MEMBERSHIP_WARD_OPTIONS,
+  sanitizeCsvCell,
+} from "@/lib/membership/validation";
+import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import type {
+  MembershipApplication,
+  MembershipAuditLog,
+  MembershipStatus,
+} from "@/types/database";
+
+const STATUS_KEYS: ReadonlyArray<MembershipStatus> = [
+  "pending",
+  "under_review",
+  "approved",
+  "rejected",
+];
+
+export function MembershipManagerClient({
+  applications,
+  auditLogs,
+  canViewSensitive,
+}: {
+  applications: MembershipApplication[];
+  auditLogs: MembershipAuditLog[];
+  canViewSensitive: boolean;
+}) {
+  const [rows, setRows] = useState<MembershipApplication[]>(applications);
+  const [logs, setLogs] = useState<MembershipAuditLog[]>(auditLogs);
+  const [activeTab, setActiveTab] = useState<"applications" | "audit">(
+    "applications"
+  );
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [wardFilter, setWardFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [draftStatus, setDraftStatus] = useState<MembershipStatus>("pending");
+  const [draftNotes, setDraftNotes] = useState<string>("");
+  const [revealedIdentity, setRevealedIdentity] = useState<{
+    docId: string;
+    type: string;
+    number: string;
+  } | null>(null);
+  const [revealing, setRevealing] = useState(false);
+
+  const [feedback, setFeedback] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const stats = useMemo(() => {
+    const counts: Record<MembershipStatus | "total", number> = {
+      total: rows.length,
+      pending: 0,
+      under_review: 0,
+      approved: 0,
+      rejected: 0,
+    };
+    for (const r of rows) {
+      if (r.status in counts) counts[r.status] += 1;
+    }
+    return counts;
+  }, [rows]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (wardFilter !== "all" && r.ward !== wardFilter) return false;
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        r.full_name.toLowerCase().includes(q) ||
+        r.mobile.toLowerCase().includes(q) ||
+        r.mobile_normalized.toLowerCase().includes(q) ||
+        r.application_id.toLowerCase().includes(q) ||
+        r.area_name.toLowerCase().includes(q)
+      );
+    });
+  }, [rows, searchQuery, wardFilter, statusFilter]);
+
+  const selectedApp = useMemo(
+    () => rows.find((r) => r.id === selectedId) ?? null,
+    [rows, selectedId]
+  );
+
+  const selectedAppLogs = useMemo(() => {
+    if (!selectedApp) return [];
+    return logs.filter(
+      (l) =>
+        l.application_doc_id === selectedApp.id ||
+        l.application_id === selectedApp.application_id
+    );
+  }, [logs, selectedApp]);
+
+  const openDetailModal = (app: MembershipApplication) => {
+    setSelectedId(app.id);
+    setDraftStatus(app.status);
+    setDraftNotes(app.admin_notes ?? "");
+    setRevealedIdentity(null);
+    setFeedback(null);
+  };
+
+  const handleSaveReview = () => {
+    if (!selectedApp) return;
+    setFeedback(null);
+
+    startTransition(async () => {
+      const res = await updateMembershipApplicationAction({
+        docId: selectedApp.id,
+        status: draftStatus,
+        adminNotes: draftNotes,
+      });
+
+      setFeedback({ ok: res.success, msg: res.message });
+      if (res.success) {
+        const now = new Date().toISOString();
+        setRows((prev) =>
+          prev.map((item) =>
+            item.id === selectedApp.id
+              ? {
+                  ...item,
+                  status: draftStatus,
+                  admin_notes: draftNotes.trim() || null,
+                  reviewed_at: now,
+                  updated_at: now,
+                }
+              : item
+          )
+        );
+        setLogs((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            application_doc_id: selectedApp.id,
+            application_id: selectedApp.application_id,
+            action:
+              selectedApp.status !== draftStatus
+                ? "status_updated"
+                : "note_updated",
+            from_status: selectedApp.status,
+            to_status: draftStatus,
+            details: `${MEMBERSHIP_STATUS_META[draftStatus].labelBn} হিসেবে হালনাগাদ`,
+            actor_id: "current",
+            actor_name: "বর্তমান অ্যাডমিন",
+            actor_role: "admin",
+            created_at: now,
+          },
+          ...prev,
+        ]);
+      }
+    });
+  };
+
+  const handleRevealIdentity = async () => {
+    if (!selectedApp || !canViewSensitive) return;
+    setRevealing(true);
+    try {
+      const res = await revealApplicantIdentityAction(selectedApp.id);
+      if (res.success && res.identityNumber) {
+        setRevealedIdentity({
+          docId: selectedApp.id,
+          type: (res.identityType || selectedApp.identity_type).toUpperCase(),
+          number: res.identityNumber,
+        });
+      } else {
+        setFeedback({ ok: false, msg: res.message });
+      }
+    } finally {
+      setRevealing(false);
+    }
+  };
+
+  const handleDelete = (app: MembershipApplication) => {
+    if (
+      !canViewSensitive ||
+      !window.confirm(
+        `আপনি কি নিশ্চিতভাবে ${app.full_name} (${app.application_id})-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`
+      )
+    ) {
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await deleteMembershipApplicationAction(app.id);
+      setFeedback({ ok: res.success, msg: res.message });
+      if (res.success) {
+        setRows((prev) => prev.filter((item) => item.id !== app.id));
+        if (selectedId === app.id) setSelectedId(null);
+      }
+    });
+  };
+
+  const handleExportCsv = async () => {
+    if (filtered.length === 0) return;
+
+    const headers = [
+      "Application ID",
+      "Full Name",
+      "Father Name",
+      "Mother Name",
+      "Date of Birth",
+      "Age",
+      "Mobile",
+      "Email",
+      "Ward",
+      "Area",
+      "Present Address",
+      "Profession",
+      "Interested In",
+      "Previous Involvement",
+      "Motivation",
+      "Status",
+      "Admin Notes",
+      "Submitted At",
+    ];
+
+    const csvLines = [
+      headers.map(sanitizeCsvCell).join(","),
+      ...filtered.map((r) =>
+        [
+          r.application_id,
+          r.full_name,
+          r.father_name ?? "",
+          r.mother_name ?? "",
+          r.date_of_birth,
+          r.age_at_submission,
+          r.mobile,
+          r.email ?? "",
+          r.ward,
+          r.area_name,
+          r.present_address,
+          r.profession,
+          r.interested_in,
+          r.previous_involvement ?? "",
+          r.motivation ?? "",
+          r.status,
+          r.admin_notes ?? "",
+          r.created_at,
+        ]
+          .map(sanitizeCsvCell)
+          .join(",")
+      ),
+    ];
+
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ncp-bakalia-membership-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    await logMembershipExportAction({
+      exportedCount: filtered.length,
+      filterSummary: `ward=${wardFilter}, status=${statusFilter}`,
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Export */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="text-xl font-extrabold text-[#0D1B16] sm:text-2xl">
+            সদস্যপদ আবেদন ব্যবস্থাপনা (Join NCP)
+          </h2>
+          <p className="text-xs text-slate-600 sm:text-sm">
+            ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ থেকে প্রাপ্ত সদস্যপদ আবেদনসমূহ যাচাই,
+            অনুমোদন ও অডিট করুন
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab("applications")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              activeTab === "applications"
+                ? "bg-[#006A4E] text-white shadow-xs"
+                : "border border-[#DBE7E1] bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <ClipboardList className="h-4 w-4" />
+            <span>আবেদন ({toBengaliDigits(rows.length)})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("audit")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              activeTab === "audit"
+                ? "bg-[#006A4E] text-white shadow-xs"
+                : "border border-[#DBE7E1] bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <History className="h-4 w-4" />
+            <span>অডিট লগ ({toBengaliDigits(logs.length)})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#004D38] shadow-2xs transition hover:bg-emerald-50 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-[#006A4E]" />
+            <span>CSV / Excel ({toBengaliDigits(filtered.length)})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Quick Filters */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3">
+        {[
+          {
+            id: "all",
+            label: "মোট আবেদন",
+            val: stats.total,
+            tone: "border-[#DBE7E1] bg-white text-[#0D1B16]",
+          },
+          {
+            id: "pending",
+            label: "অপেক্ষমাণ",
+            val: stats.pending,
+            tone: "border-amber-200 bg-amber-50/70 text-amber-900",
+          },
+          {
+            id: "under_review",
+            label: "পর্যালোচনাধীন",
+            val: stats.under_review,
+            tone: "border-sky-200 bg-sky-50/70 text-sky-900",
+          },
+          {
+            id: "approved",
+            label: "অনুমোদিত",
+            val: stats.approved,
+            tone: "border-emerald-200 bg-emerald-50/70 text-emerald-900",
+          },
+          {
+            id: "rejected",
+            label: "বাতিল",
+            val: stats.rejected,
+            tone: "border-red-200 bg-red-50/70 text-red-900",
+          },
+        ].map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            onClick={() => {
+              setStatusFilter(card.id);
+              setActiveTab("applications");
+            }}
+            className={`rounded-2xl border p-3 text-left transition ${card.tone} ${
+              statusFilter === card.id ? "ring-2 ring-[#006A4E]" : ""
+            }`}
+          >
+            <div className="text-[11px] font-bold opacity-80">{card.label}</div>
+            <div className="mt-1 text-xl font-black sm:text-2xl">
+              {toBengaliDigits(card.val)}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {feedback && (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-bold sm:text-sm ${
+            feedback.ok
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-[#E63946]/35 bg-red-50 text-red-900"
+          }`}
+        >
+          <span>{feedback.msg}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="rounded p-1 hover:bg-black/5"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {activeTab === "audit" ? (
+        <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
+          <h3 className="flex items-center gap-2 text-base font-extrabold text-[#0D1B16]">
+            <History className="h-4 w-4 text-[#006A4E]" />
+            <span>প্রশাসনিক কার্যক্রমের অডিট লগ</span>
+          </h3>
+          {logs.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">
+              এখনো কোনো অডিট লগ রেকর্ড নেই।
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {logs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-col justify-between gap-1 py-3 text-xs sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-[#F4F8F6] px-2 py-0.5 font-mono font-bold text-[#004D38]">
+                        {log.application_id}
+                      </span>
+                      <span className="font-bold text-[#0D1B16]">
+                        {log.details}
+                      </span>
+                    </div>
+                    <div className="text-slate-500">
+                      পরিচালক: <span className="font-semibold">{log.actor_name}</span>{" "}
+                      ({log.actor_role})
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-[11px] text-slate-400">
+                    {formatBengaliDate(log.created_at)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* Search & Filters */}
+          <div className="grid gap-3 rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:grid-cols-12 sm:p-4">
+            <div className="relative sm:col-span-6">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="নাম, মোবাইল নম্বর, আবেদন আইডি বা এলাকা দিয়ে খুঁজুন..."
+                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] py-2 pl-9 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:text-sm"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 sm:col-span-3">
+              <Filter className="h-4 w-4 shrink-0 text-[#006A4E]" />
+              <select
+                value={wardFilter}
+                onChange={(e) => setWardFilter(e.target.value)}
+                aria-label="ওয়ার্ড ফিল্টার"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+              >
+                <option value="all">সকল ওয়ার্ড</option>
+                {MEMBERSHIP_WARD_OPTIONS.map((w) => (
+                  <option key={w.value} value={w.value}>
+                    {w.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-3">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label="স্ট্যাটাস ফিল্টার"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+              >
+                <option value="all">সকল স্ট্যাটাস</option>
+                {STATUS_KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {MEMBERSHIP_STATUS_META[key].labelBn}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Responsive List (Desktop Table + Mobile Cards) */}
+          {filtered.length === 0 ? (
+            <div className="rounded-2xl border border-[#DBE7E1] bg-white p-10 text-center text-sm text-slate-500">
+              নির্বাচিত ফিল্টার অনুযায়ী কোনো সদস্যপদ আবেদন পাওয়া যায়নি।
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs lg:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead className="border-b border-[#DBE7E1] bg-[#F4F8F6] text-xs font-bold text-[#004D38]">
+                      <tr>
+                        <th className="px-4 py-3">আবেদন আইডি</th>
+                        <th className="px-4 py-3">আবেদনকারী ও বয়স</th>
+                        <th className="px-4 py-3">মোবাইল</th>
+                        <th className="px-4 py-3">ওয়ার্ড ও এলাকা</th>
+                        <th className="px-4 py-3">পেশা ও আগ্রহ</th>
+                        <th className="px-4 py-3">অবস্থা</th>
+                        <th className="px-4 py-3 text-right">পদক্ষেপ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filtered.map((app) => {
+                        const meta =
+                          MEMBERSHIP_STATUS_META[app.status] ??
+                          MEMBERSHIP_STATUS_META.pending;
+                        return (
+                          <tr
+                            key={app.id}
+                            className="transition hover:bg-[#F8FBFA]"
+                          >
+                            <td className="px-4 py-3 font-mono text-xs font-bold text-[#004D38]">
+                              <div>{app.application_id}</div>
+                              <div className="font-sans text-[11px] font-normal text-slate-400">
+                                {formatBengaliDate(app.created_at)}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-[#0D1B16]">
+                                {app.full_name}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                বয়স: {toBengaliDigits(app.age_at_submission)} বছর
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
+                              {app.mobile}
+                            </td>
+                            <td className="px-4 py-3 text-xs">
+                              <div className="font-bold text-[#006A4E]">
+                                {getWardLabelBn(app.ward)}
+                              </div>
+                              <div className="text-slate-500">
+                                {app.area_name}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-xs text-slate-600">
+                              <div className="font-semibold">
+                                {getProfessionLabelBn(app.profession)}
+                              </div>
+                              <div>{getInterestLabelBn(app.interested_in)}</div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
+                              >
+                                {meta.labelBn}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(app)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  <span>পর্যালোচনা</span>
+                                </button>
+                                {canViewSensitive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(app)}
+                                    title="মুছে ফেলুন"
+                                    className="rounded-lg border border-red-200 p-1.5 text-[#E63946] transition hover:bg-red-50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Mobile Card View */}
+              <div className="space-y-3 lg:hidden">
+                {filtered.map((app) => {
+                  const meta =
+                    MEMBERSHIP_STATUS_META[app.status] ??
+                    MEMBERSHIP_STATUS_META.pending;
+                  return (
+                    <div
+                      key={app.id}
+                      className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono text-[11px] font-bold text-[#006A4E]">
+                            {app.application_id}
+                          </div>
+                          <div className="truncate text-base font-extrabold text-[#0D1B16]">
+                            {app.full_name}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {getWardLabelBn(app.ward)} • {app.area_name}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${meta.badgeClass}`}
+                        >
+                          {meta.labelBn}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                        <a
+                          href={`tel:${app.mobile}`}
+                          className="inline-flex items-center gap-1 font-bold text-[#004D38]"
+                        >
+                          <Phone className="h-3.5 w-3.5" />
+                          <span>{app.mobile}</span>
+                        </a>
+                        <span className="text-slate-500">
+                          বয়স {toBengaliDigits(app.age_at_submission)} বছর
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openDetailModal(app)}
+                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-3 py-2 text-xs font-bold text-white"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>বিস্তারিত ও সিদ্ধান্ত</span>
+                        </button>
+                        {canViewSensitive && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(app)}
+                            aria-label="মুছে ফেলুন"
+                            className="rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-[#E63946]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* Detail & Review Modal */}
+      {selectedApp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs sm:p-6"
+          onClick={() => setSelectedId(null)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#DBE7E1] bg-white px-5 py-4">
+              <div>
+                <div className="font-mono text-xs font-bold text-[#006A4E]">
+                  {selectedApp.application_id}
+                </div>
+                <h3 className="text-lg font-extrabold text-[#0D1B16]">
+                  {selectedApp.full_name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedId(null)}
+                aria-label="বন্ধ করুন"
+                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-5 sm:p-6">
+              {/* Applicant Info Grid */}
+              <div className="grid gap-3 rounded-2xl border border-[#E6EFEA] bg-[#F9FCFA] p-4 text-xs sm:grid-cols-2 sm:text-sm">
+                <div>
+                  <span className="font-semibold text-slate-500">পিতার নাম: </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.father_name || "প্রদান করা হয়নি"}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">মাতার নাম: </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.mother_name || "প্রদান করা হয়নি"}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">জন্মতারিখ: </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.date_of_birth} ({toBengaliDigits(selectedApp.age_at_submission)}{" "}
+                    বছর)
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">মোবাইল: </span>
+                  <a
+                    href={`tel:${selectedApp.mobile}`}
+                    className="font-bold text-[#006A4E] underline"
+                  >
+                    {selectedApp.mobile}
+                  </a>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">ইমেইল: </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.email || "নেই"}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">ওয়ার্ড ও এলাকা: </span>
+                  <span className="font-bold text-[#004D38]">
+                    {getWardLabelBn(selectedApp.ward)} • {selectedApp.area_name}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="font-semibold text-slate-500">
+                    বর্তমান ঠিকানা:{" "}
+                  </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.present_address}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">পেশা: </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {getProfessionLabelBn(selectedApp.profession)}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">
+                    আগ্রহের ক্ষেত্র:{" "}
+                  </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {getInterestLabelBn(selectedApp.interested_in)}
+                  </span>
+                </div>
+                {selectedApp.previous_involvement && (
+                  <div className="sm:col-span-2">
+                    <span className="font-semibold text-slate-500">
+                      পূর্ববর্তী সংগঠন:{" "}
+                    </span>
+                    <span className="text-[#0D1B16]">
+                      {selectedApp.previous_involvement}
+                    </span>
+                  </div>
+                )}
+                {selectedApp.motivation && (
+                  <div className="sm:col-span-2">
+                    <span className="font-semibold text-slate-500">
+                      যোগদানের কারণ:{" "}
+                    </span>
+                    <span className="text-[#0D1B16]">
+                      {selectedApp.motivation}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Restricted Sensitive Identity Box */}
+              <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-950 sm:text-sm">
+                    <Lock className="h-4 w-4 text-amber-700" />
+                    <span>পরিচয়পত্র তথ্য (NID / BRC — সংবেদনশীল)</span>
+                  </div>
+                  {selectedApp.has_identity_number ? (
+                    <span className="font-mono text-xs font-bold text-amber-900">
+                      {selectedApp.identity_type.toUpperCase()}:{" "}
+                      {revealedIdentity?.docId === selectedApp.id
+                        ? revealedIdentity.number
+                        : selectedApp.identity_masked || "********"}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-600">
+                      সংযুক্ত করা হয়নি
+                    </span>
+                  )}
+                </div>
+
+                {selectedApp.has_identity_number && (
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200/70 pt-2.5 text-xs">
+                    {canViewSensitive ? (
+                      <>
+                        <span className="text-amber-900">
+                          নিরাপদ অডিট লগ সংরক্ষণের মাধ্যমে ডিক্রিপ্ট হবে।
+                        </span>
+                        {revealedIdentity?.docId !== selectedApp.id && (
+                          <button
+                            type="button"
+                            onClick={handleRevealIdentity}
+                            disabled={revealing}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 font-bold text-white transition hover:bg-amber-800"
+                          >
+                            {revealing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <ShieldCheck className="h-3.5 w-3.5" />
+                            )}
+                            <span>যাচাইয়ের জন্য দেখুন</span>
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex items-center gap-1.5 font-semibold text-amber-900">
+                        <ShieldAlert className="h-4 w-4 shrink-0" />
+                        <span>
+                          পূর্ণ নম্বর দেখার অনুমতি শুধুমাত্র অনুমোদিত এডমিনের জন্য।
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Status & Notes Control */}
+              <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4">
+                <div className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
+                  আবেদনের স্ট্যাটাস ও প্রশাসনিক নোট
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {STATUS_KEYS.map((st) => {
+                    const active = draftStatus === st;
+                    const meta = MEMBERSHIP_STATUS_META[st];
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setDraftStatus(st)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                          active
+                            ? "border-[#006A4E] bg-[#006A4E] text-white shadow-xs"
+                            : `${meta.badgeClass} opacity-80 hover:opacity-100`
+                        }`}
+                      >
+                        {meta.labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin_internal_notes"
+                    className="mb-1 block text-xs font-bold text-slate-700"
+                  >
+                    অভ্যন্তরীণ প্রশাসনিক নোট (শুধুমাত্র অ্যাডমিনদের জন্য)
+                  </label>
+                  <textarea
+                    id="admin_internal_notes"
+                    rows={3}
+                    value={draftNotes}
+                    onChange={(e) => setDraftNotes(e.target.value)}
+                    placeholder="যাচাই-বাছাই সংক্রান্ত মন্তব্য বা রেফারেন্স নোট লিখুন..."
+                    className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={handleSaveReview}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60 sm:text-sm"
+                  >
+                    {isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    <span>সিদ্ধান্ত সংরক্ষণ করুন</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Application Audit History */}
+              <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
+                  <Clock className="h-3.5 w-3.5 text-[#006A4E]" />
+                  <span>এই আবেদনের অডিট ইতিহাস</span>
+                </div>
+                {selectedAppLogs.length === 0 ? (
+                  <p className="text-xs text-slate-500">কোনো লগ নেই।</p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs">
+                    {selectedAppLogs.map((l) => (
+                      <li
+                        key={l.id}
+                        className="flex flex-wrap items-center justify-between gap-2 text-slate-600"
+                      >
+                        <span>
+                          <span className="font-bold text-[#0D1B16]">
+                            {l.actor_name}:
+                          </span>{" "}
+                          {l.details}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {formatBengaliDate(l.created_at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

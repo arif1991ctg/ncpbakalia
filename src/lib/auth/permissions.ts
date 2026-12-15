@@ -7,6 +7,7 @@ export type AdminPermissionKey =
   | "ticker"
   | "gallery"
   | "messages"
+  | "membership"
   | "hero"
   | "settings"
   | "approve_publish"
@@ -50,6 +51,11 @@ export const ADMIN_PERMISSION_LIST: Array<{
     description: "যোগাযোগ ফর্ম থেকে আসা বার্তা দেখা ও স্ট্যাটাস পরিবর্তন",
   },
   {
+    key: "membership",
+    label: "সদস্যপদ আবেদন (Join NCP)",
+    description: "নতুন সদস্য আবেদন পর্যালোচনা, স্ট্যাটাস, নোট ও এক্সপোর্ট",
+  },
+  {
     key: "hero",
     label: "হিরো ব্যানার",
     description: "হোমপেজের প্রধান ব্যানার ও ছবি পরিবর্তন",
@@ -78,6 +84,7 @@ export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
   ticker: true,
   gallery: true,
   messages: true,
+  membership: true,
   hero: true,
   settings: true,
   approve_publish: true,
@@ -94,6 +101,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     ticker: true,
     gallery: false,
     messages: true,
+    membership: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -106,6 +114,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     ticker: true,
     gallery: true,
     messages: false,
+    membership: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -118,6 +127,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     ticker: true,
     gallery: true,
     messages: false,
+    membership: false,
     hero: false,
     settings: false,
     approve_publish: false,

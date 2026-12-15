@@ -5,7 +5,7 @@ import type { AdminRole } from "@/types/database";
 export const FIVE_DAYS_SECONDS = 5 * 24 * 60 * 60;
 const FIVE_DAYS_MS = FIVE_DAYS_SECONDS * 1000;
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const custom = process.env.ADMIN_SESSION_SECRET?.trim();
   if (custom) return custom;
   const fb = getFirebaseAdminConfig();
@@ -18,17 +18,20 @@ function getSessionSecret(): string {
   return "";
 }
 
-function getPasswordCipherKey(): Buffer | null {
+function deriveCipherKey(domain = "ncp-bakalia-cred-vault"): Buffer | null {
   const secret = getSessionSecret();
   if (!secret) return null;
   return crypto
     .createHash("sha256")
-    .update(`ncp-bakalia-cred-vault:${secret}`)
+    .update(`${domain}:${secret}`)
     .digest();
 }
 
-export function encryptAdminPassword(plain: string): string | null {
-  const key = getPasswordCipherKey();
+export function encryptSensitiveText(
+  plain: string,
+  domain = "ncp-bakalia-cred-vault"
+): string | null {
+  const key = deriveCipherKey(domain);
   if (!key || !plain) return null;
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -37,8 +40,11 @@ export function encryptAdminPassword(plain: string): string | null {
   return `gcm1.${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
 }
 
-export function decryptAdminPassword(ciphertext: string): string | null {
-  const key = getPasswordCipherKey();
+export function decryptSensitiveText(
+  ciphertext: string,
+  domain = "ncp-bakalia-cred-vault"
+): string | null {
+  const key = deriveCipherKey(domain);
   if (!key || !ciphertext || !ciphertext.startsWith("gcm1.")) return null;
   const parts = ciphertext.split(".");
   if (parts.length !== 4) return null;
@@ -56,6 +62,14 @@ export function decryptAdminPassword(ciphertext: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function encryptAdminPassword(plain: string): string | null {
+  return encryptSensitiveText(plain, "ncp-bakalia-cred-vault");
+}
+
+export function decryptAdminPassword(ciphertext: string): string | null {
+  return decryptSensitiveText(ciphertext, "ncp-bakalia-cred-vault");
 }
 
 export function hashPassword(password: string): string {

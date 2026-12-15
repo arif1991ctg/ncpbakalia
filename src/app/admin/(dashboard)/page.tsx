@@ -21,6 +21,7 @@ import {
   Sparkles,
   Settings,
   Activity,
+  UserPlus,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -31,6 +32,7 @@ import {
   canApproveContent,
   canManageHero,
   canManageMembers,
+  canManageMembership,
   canManageSiteConfig,
   canManageUsers,
   getRoleLabelBn,
@@ -111,17 +113,27 @@ async function DashboardOverviewContent({
       href: canManageMembers(profile) ? "/admin/members" : "/admin",
     },
     {
-      label: "অপঠিত বার্তা",
-      value: toBengaliDigits(stats.unreadMessages),
-      sub:
-        stats.unreadMessages > 0
-          ? "নাগরিক ইনবক্স পর্যালোচনার অপেক্ষায়"
-          : "সব বার্তা পর্যালোচিত",
-      progress: stats.unreadMessages > 0 ? Math.min(100, stats.unreadMessages * 20) : 10,
+      label: "সদস্যপদ আবেদন",
+      value: toBengaliDigits(stats.pendingMembershipApplications ?? 0),
+      sub: `মোট আবেদন ${toBengaliDigits(stats.totalMembershipApplications ?? 0)} টি (অপেক্ষমাণ)`,
+      progress:
+        (stats.totalMembershipApplications ?? 0) > 0
+          ? Math.min(
+              100,
+              Math.max(
+                15,
+                Math.round(
+                  ((stats.pendingMembershipApplications ?? 0) /
+                    Math.max(1, stats.totalMembershipApplications ?? 1)) *
+                    100
+                )
+              )
+            )
+          : 10,
       barColor: "bg-[#E63946]",
-      icon: Mail,
+      icon: UserPlus,
       iconBg: "bg-[#E63946]/12 text-[#E63946]",
-      href: canAccessMessages(profile) ? "/admin/messages" : "/admin",
+      href: canManageMembership(profile) ? "/admin/membership" : "/admin",
     },
   ];
 
@@ -157,6 +169,14 @@ async function DashboardOverviewContent({
       icon: ImageIcon,
       tone: "bg-purple-50 text-purple-700",
       allowed: canAccessGallery(profile),
+    },
+    {
+      title: "সদস্যপদ আবেদন",
+      desc: "Join NCP যাচাই ও অনুমোদন",
+      href: "/admin/membership",
+      icon: UserPlus,
+      tone: "bg-emerald-50 text-[#006A4E]",
+      allowed: canManageMembership(profile),
     },
     {
       title: "কমিটি ও নেতৃবৃন্দ",

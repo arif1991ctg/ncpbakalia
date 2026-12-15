@@ -198,3 +198,14 @@ export function canAccessTicker(subject: PermissionSubject): boolean {
 export function canAccessMessages(subject: PermissionSubject): boolean {
   return hasPermission(subject, "messages");
 }
+
+export function canManageMembership(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "membership");
+}
+
+export function canViewSensitiveMembershipIdentity(
+  subject: PermissionSubject
+): boolean {
+  const role = typeof subject === "string" ? subject : subject.role;
+  return role === "super_admin" || role === "admin";
+}

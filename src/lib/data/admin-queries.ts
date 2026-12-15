@@ -33,6 +33,8 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     totalPrograms: 0,
     totalGallery: 0,
     unreadMessages: 0,
+    pendingMembershipApplications: 0,
+    totalMembershipApplications: 0,
     topNews: [],
     topPages: [],
     categoryCounts: [],
@@ -57,6 +59,8 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     programsCountSnap,
     galleryCountSnap,
     unreadCountSnap,
+    membershipPendingSnap,
+    membershipTotalSnap,
   ] = await Promise.all([
     db.collection("analytics_meta").doc("totals").get(),
     Promise.all(
@@ -75,6 +79,12 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
       .where("status", "==", "unread")
       .count()
       .get(),
+    db
+      .collection("membership_applications")
+      .where("status", "==", "pending")
+      .count()
+      .get(),
+    db.collection("membership_applications").count().get(),
   ]);
 
   const totalViews = Number(totalsSnap.data()?.total_views ?? 0);
@@ -111,6 +121,8 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     totalPrograms: programsCountSnap.data().count,
     totalGallery: galleryCountSnap.data().count,
     unreadMessages: unreadCountSnap.data().count,
+    pendingMembershipApplications: membershipPendingSnap.data().count,
+    totalMembershipApplications: membershipTotalSnap.data().count,
     topNews: newsRows.slice(0, 5).map((n) => ({
       id: n.id,
       title: n.title,
@@ -354,12 +366,27 @@ export async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
 export async function getAdminShellBadges(options: {
   includePending: boolean;
   includeMessages: boolean;
-}): Promise<{ pendingCount: number; unreadMessagesCount: number }> {
+  includeMembership?: boolean;
+}): Promise<{
+  pendingCount: number;
+  unreadMessagesCount: number;
+  pendingMembershipCount: number;
+}> {
   if (!getFirebaseAdminConfig().isConfigured) {
-    return { pendingCount: 0, unreadMessagesCount: 0 };
+    return {
+      pendingCount: 0,
+      unreadMessagesCount: 0,
+      pendingMembershipCount: 0,
+    };
   }
   const db = getAdminFirestore();
-  if (!db) return { pendingCount: 0, unreadMessagesCount: 0 };
+  if (!db) {
+    return {
+      pendingCount: 0,
+      unreadMessagesCount: 0,
+      pendingMembershipCount: 0,
+    };
+  }
 
   try {
     const pendingPromise = options.includePending
@@ -383,12 +410,23 @@ export async function getAdminShellBadges(options: {
           .then((s) => Number(s.data().count ?? 0))
       : Promise.resolve(0);
 
-    const [pendingCount, unreadMessagesCount] = await Promise.all([
-      pendingPromise,
-      messagesPromise,
-    ]);
-    return { pendingCount, unreadMessagesCount };
+    const membershipPromise = options.includeMembership
+      ? db
+          .collection("membership_applications")
+          .where("status", "==", "pending")
+          .count()
+          .get()
+          .then((s) => Number(s.data().count ?? 0))
+      : Promise.resolve(0);
+
+    const [pendingCount, unreadMessagesCount, pendingMembershipCount] =
+      await Promise.all([pendingPromise, messagesPromise, membershipPromise]);
+    return { pendingCount, unreadMessagesCount, pendingMembershipCount };
   } catch {
-    return { pendingCount: 0, unreadMessagesCount: 0 };
+    return {
+      pendingCount: 0,
+      unreadMessagesCount: 0,
+      pendingMembershipCount: 0,
+    };
   }
 }

@@ -147,6 +147,24 @@ export async function SiteFooter() {
               <ul className="mb-5 flex flex-wrap gap-2 text-xs">
                 <li>
                   <Link
+                    href="/join"
+                    prefetch={false}
+                    className="rounded-md border border-[#E63946]/40 bg-[#E63946]/20 px-2.5 py-1 font-bold text-white transition hover:bg-[#E63946]"
+                  >
+                    Join NCP (সদস্য হোন)
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/join/track"
+                    prefetch={false}
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    আবেদন ট্র্যাক
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/programs"
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
@@ -234,7 +252,17 @@ export async function SiteFooter() {
               © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম
               মহানগর। সর্বস্বত্ব সংরক্ষিত।
             </p>
-            <span className="break-all">{website}</span>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/privacy"
+                prefetch={false}
+                className="underline-offset-4 transition hover:text-white hover:underline"
+              >
+                গোপনীয়তা নীতি
+              </Link>
+              <span>•</span>
+              <span className="break-all">{website}</span>
+            </div>
           </div>
         </div>
       </div>

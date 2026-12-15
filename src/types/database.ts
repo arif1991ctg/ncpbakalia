@@ -215,6 +215,83 @@ export interface ContactMessage {
   created_at: string;
 }
 
+export type MembershipWard = "Ward 17" | "Ward 18" | "Ward 19" | "Ward 35";
+
+export type MembershipProfession =
+  | "Student"
+  | "Business"
+  | "Service Holder"
+  | "Teacher"
+  | "Other";
+
+export type MembershipInterest =
+  | "General Membership"
+  | "Volunteer Activities"
+  | "Organizational Activities";
+
+export type MembershipStatus =
+  | "pending"
+  | "under_review"
+  | "approved"
+  | "rejected";
+
+export type MembershipIdentityType = "none" | "nid" | "brc";
+
+export interface MembershipApplication {
+  id: string;
+  application_id: string;
+  full_name: string;
+  father_name: string | null;
+  mother_name: string | null;
+  date_of_birth: string;
+  age_at_submission: number;
+  identity_type: MembershipIdentityType;
+  identity_masked: string | null;
+  has_identity_number: boolean;
+  mobile: string;
+  mobile_normalized: string;
+  email: string | null;
+  present_address: string;
+  area_name: string;
+  ward: MembershipWard;
+  profession: MembershipProfession;
+  interested_in: MembershipInterest;
+  previous_involvement: string | null;
+  motivation: string | null;
+  consent_accepted: boolean;
+  consent_at: string;
+  status: MembershipStatus;
+  admin_notes: string | null;
+  reviewed_by_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_by_role: AdminRole | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type MembershipAuditAction =
+  | "submitted"
+  | "status_updated"
+  | "note_updated"
+  | "identity_viewed"
+  | "exported_csv"
+  | "deleted";
+
+export interface MembershipAuditLog {
+  id: string;
+  application_doc_id: string | null;
+  application_id: string;
+  action: MembershipAuditAction;
+  from_status: MembershipStatus | null;
+  to_status: MembershipStatus | null;
+  details: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  created_at: string;
+}
+
 export type ReviewableCollection =
   | "news_articles"
   | "notices"
@@ -248,6 +325,8 @@ export interface AnalyticsSummary {
   totalPrograms: number;
   totalGallery: number;
   unreadMessages: number;
+  pendingMembershipApplications?: number;
+  totalMembershipApplications?: number;
   topNews: Array<{
     id: string;
     title: string;

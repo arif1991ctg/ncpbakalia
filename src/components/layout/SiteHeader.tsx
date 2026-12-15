@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Sparkles, UserPlus, X } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
@@ -25,90 +25,20 @@ const NAV_ITEMS = [
   { href: "/contact", label: "যোগাযোগ", mobileLabel: "যোগাযোগ" },
 ];
 
-function JoinNcpButton({ onClick }: { onClick?: () => void }) {
+function JoinNcpButton({ active = false }: { active?: boolean }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      href="/join"
       data-testid="join-ncp-btn"
-      className="group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#006A4E] via-[#047857] to-[#E63946] px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white shadow-sm shadow-[#006A4E]/20 ring-1 ring-white/40 transition hover:brightness-110 active:scale-95 sm:px-4 sm:py-2 sm:text-xs"
+      className={`group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#006A4E] via-[#047857] to-[#E63946] px-3 py-1.5 text-[11px] font-extrabold tracking-wider text-white shadow-sm shadow-[#006A4E]/20 transition hover:brightness-110 active:scale-95 sm:px-4 sm:py-2 sm:text-xs ${
+        active
+          ? "ring-2 ring-[#004D38] ring-offset-2"
+          : "ring-1 ring-white/40"
+      }`}
     >
       <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-200 transition group-hover:scale-110" />
       <span>JOIN NCP</span>
-    </button>
-  );
-}
-
-function JoinNcpModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  if (!open) return null;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="join-ncp-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[#006A4E]/20 bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#006A4E] via-[#10B981] to-[#E63946]" />
-        <div className="p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#006A4E]/10 px-3 py-1 text-xs font-extrabold tracking-wider text-[#006A4E]">
-              <Sparkles className="h-3.5 w-3.5 text-[#E63946]" />
-              <span>JOIN NCP • বাকলিয়া থানা</span>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="বন্ধ করুন"
-              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <h2
-            id="join-ncp-modal-title"
-            className="mt-3 text-lg font-extrabold text-[#004D38] sm:text-xl"
-          >
-            জাতীয় নাগরিক পার্টি (এনসিপি)-তে যোগ দিন
-          </h2>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-            বাকলিয়া থানা কমিটির অনলাইন সদস্য নিবন্ধন ও আবেদন প্রক্রিয়া
-            শীঘ্রই এখানে যুক্ত করা হচ্ছে। সরাসরি সাংগঠনিক যোগাযোগের জন্য
-            দপ্তর সম্পাদকের সাথে যোগাযোগ করতে পারেন।
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/contact"
-              onClick={onClose}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#005840] sm:text-sm"
-            >
-              <span>যোগাযোগ পাতায় যান</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
-            >
-              বন্ধ করুন
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </Link>
   );
 }
 
@@ -168,21 +98,11 @@ function InteractiveHeaderActions({
   currentUser?: HeaderUserSummary | null;
 }) {
   const pathname = usePathname();
-  const [joinOpen, setJoinOpen] = useState(false);
   const [clientUser, setClientUser] = useState<HeaderUserSummary | null>(
     currentUser ?? null
   );
 
   const activeUser = currentUser ?? clientUser;
-
-  useEffect(() => {
-    if (!joinOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setJoinOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [joinOpen]);
 
   useEffect(() => {
     if (currentUser || typeof document === "undefined") return;
@@ -276,11 +196,9 @@ function InteractiveHeaderActions({
 
       {/* Right CTA (+ Avatar only if signed-in admin) */}
       <div className="flex shrink-0 items-center gap-2">
-        <JoinNcpButton onClick={() => setJoinOpen(true)} />
+        <JoinNcpButton active={pathname.startsWith("/join")} />
         <LoggedInAvatarControl currentUser={activeUser} />
       </div>
-
-      <JoinNcpModal open={joinOpen} onClose={() => setJoinOpen(false)} />
     </>
   );
 }

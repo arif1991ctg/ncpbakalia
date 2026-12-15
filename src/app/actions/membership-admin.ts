@@ -1,0 +1,308 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import {
+  canManageMembership,
+  canViewSensitiveMembershipIdentity,
+  requireAdmin,
+} from "@/lib/data/admin-auth";
+import { decryptApplicantIdentity } from "@/lib/membership/security";
+import { MEMBERSHIP_STATUS_META } from "@/lib/membership/validation";
+import type { MembershipStatus } from "@/types/database";
+
+export interface MembershipActionResult {
+  success: boolean;
+  message: string;
+}
+
+const ALLOWED_STATUSES: ReadonlyArray<MembershipStatus> = [
+  "pending",
+  "under_review",
+  "approved",
+  "rejected",
+];
+
+function getErrorText(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
+export async function updateMembershipApplicationAction(input: {
+  docId: string;
+  status: MembershipStatus;
+  adminNotes: string;
+}): Promise<MembershipActionResult> {
+  const session = await requireAdmin();
+  if (!canManageMembership(session.profile)) {
+    return {
+      success: false,
+      message: "সদস্য আবেদন পরিচালনার অনুমতি আপনার নেই।",
+    };
+  }
+
+  if (!input.docId || !ALLOWED_STATUSES.includes(input.status)) {
+    return { success: false, message: "অবৈধ আবেদন বা স্ট্যাটাস মান।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return { success: false, message: "ডাটাবেস সংযোগ পাওয়া যায়নি।" };
+  }
+
+  const cleanNotes = input.adminNotes.trim().slice(0, 1500) || null;
+  const nowIso = new Date().toISOString();
+
+  try {
+    const docRef = db.collection("membership_applications").doc(input.docId);
+    const snap = await docRef.get();
+    if (!snap.exists) {
+      return { success: false, message: "আবেদনটি খুঁজে পাওয়া যায়নি।" };
+    }
+
+    const prev = snap.data() as {
+      application_id: string;
+      status: MembershipStatus;
+      admin_notes: string | null;
+    };
+
+    const statusChanged = prev.status !== input.status;
+    const notesChanged = (prev.admin_notes ?? null) !== cleanNotes;
+
+    if (!statusChanged && !notesChanged) {
+      return { success: true, message: "কোনো পরিবর্তন সনাক্ত হয়নি।" };
+    }
+
+    await docRef.update({
+      status: input.status,
+      admin_notes: cleanNotes,
+      reviewed_by_id: session.userId,
+      reviewed_by_name: session.profile.full_name,
+      reviewed_by_role: session.profile.role,
+      reviewed_at: nowIso,
+      updated_at: nowIso,
+    });
+
+    const action = statusChanged ? "status_updated" : "note_updated";
+    const statusLabel = MEMBERSHIP_STATUS_META[input.status].labelBn;
+    const prevLabel = MEMBERSHIP_STATUS_META[prev.status]?.labelBn ?? prev.status;
+    const detailParts: string[] = [];
+    if (statusChanged) {
+      detailParts.push(`স্ট্যাটাস পরিবর্তন: ${prevLabel} → ${statusLabel}`);
+    }
+    if (notesChanged) {
+      detailParts.push(
+        cleanNotes
+          ? `প্রশাসনিক নোট হালনাগাদ (${cleanNotes.slice(0, 60)}${cleanNotes.length > 60 ? "..." : ""})`
+          : "প্রশাসনিক নোট মুছে ফেলা হয়েছে"
+      );
+    }
+
+    await db.collection("membership_audit_logs").add({
+      application_doc_id: input.docId,
+      application_id: prev.application_id,
+      action,
+      from_status: prev.status,
+      to_status: input.status,
+      details: detailParts.join(" • "),
+      actor_id: session.userId,
+      actor_name: session.profile.full_name,
+      actor_role: session.profile.role,
+      created_at: nowIso,
+    });
+
+    revalidatePath("/admin/membership");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: "আবেদনের স্ট্যাটাস ও প্রশাসনিক নোট সফলভাবে সংরক্ষণ করা হয়েছে।",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: `হালনাগাদ করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}
+
+export async function revealApplicantIdentityAction(docId: string): Promise<{
+  success: boolean;
+  message: string;
+  identityType?: string;
+  identityNumber?: string;
+}> {
+  const session = await requireAdmin();
+  if (
+    !canManageMembership(session.profile) ||
+    !canViewSensitiveMembershipIdentity(session.profile)
+  ) {
+    return {
+      success: false,
+      message:
+        "সংবেদনশীল এনআইডি/বিআরসি নম্বর দেখার অনুমতি শুধুমাত্র অনুমোদিত এডমিনদের জন্য সংরক্ষিত।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return { success: false, message: "ডাটাবেস সংযোগ পাওয়া যায়নি।" };
+  }
+
+  try {
+    const snap = await db.collection("membership_applications").doc(docId).get();
+    if (!snap.exists) {
+      return { success: false, message: "আবেদন পাওয়া যায়নি।" };
+    }
+
+    const row = snap.data() as {
+      application_id: string;
+      identity_type?: string;
+      identity_number_encrypted?: string | null;
+    };
+
+    if (!row.identity_number_encrypted) {
+      return {
+        success: false,
+        message: "এই আবেদনে কোনো এনআইডি বা জন্ম নিবন্ধন নম্বর সংযুক্ত নেই।",
+      };
+    }
+
+    const plain = decryptApplicantIdentity(row.identity_number_encrypted);
+    if (!plain) {
+      return {
+        success: false,
+        message: "সংরক্ষিত পরিচয়পত্র নম্বর ডিক্রিপ্ট করা যায়নি।",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    await db.collection("membership_audit_logs").add({
+      application_doc_id: docId,
+      application_id: row.application_id,
+      action: "identity_viewed",
+      from_status: null,
+      to_status: null,
+      details: `অনুমোদিত এডমিন (${session.profile.full_name}) সংবেদনশীল ${row.identity_type?.toUpperCase() || "ID"} নম্বর যাচাইয়ের জন্য দেখেছেন`,
+      actor_id: session.userId,
+      actor_name: session.profile.full_name,
+      actor_role: session.profile.role,
+      created_at: nowIso,
+    });
+
+    revalidatePath("/admin/membership");
+
+    return {
+      success: true,
+      message: "যাচাইয়ের জন্য পরিচয়পত্র নম্বর লোড হয়েছে।",
+      identityType: row.identity_type,
+      identityNumber: plain,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: `তথ্য পড়তে ত্রুটি হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}
+
+export async function logMembershipExportAction(input: {
+  exportedCount: number;
+  filterSummary: string;
+}): Promise<void> {
+  const session = await requireAdmin();
+  if (!canManageMembership(session.profile)) return;
+
+  const db = getAdminFirestore();
+  if (!db) return;
+
+  try {
+    await db.collection("membership_audit_logs").add({
+      application_doc_id: null,
+      application_id: "BULK_EXPORT",
+      action: "exported_csv",
+      from_status: null,
+      to_status: null,
+      details: `${input.exportedCount}টি আবেদন CSV/Excel ফাইলে এক্সপোর্ট করা হয়েছে (${input.filterSummary})`,
+      actor_id: session.userId,
+      actor_name: session.profile.full_name,
+      actor_role: session.profile.role,
+      created_at: new Date().toISOString(),
+    });
+  } catch {
+    // Non-blocking audit log error
+  }
+}
+
+export async function deleteMembershipApplicationAction(
+  docId: string
+): Promise<MembershipActionResult> {
+  const session = await requireAdmin();
+  if (
+    !canManageMembership(session.profile) ||
+    !canViewSensitiveMembershipIdentity(session.profile)
+  ) {
+    return {
+      success: false,
+      message: "আবেদন স্থায়ীভাবে মুছে ফেলার অনুমতি আপনার নেই।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return { success: false, message: "ডাটাবেস সংযোগ পাওয়া যায়নি।" };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  try {
+    let deletedAppId = "";
+    await db.runTransaction(async (tx) => {
+      const appRef = db.collection("membership_applications").doc(docId);
+      const snap = await tx.get(appRef);
+      if (!snap.exists) {
+        throw new Error("NOT_FOUND");
+      }
+      const data = snap.data() as {
+        application_id: string;
+        mobile_normalized?: string;
+        status: MembershipStatus;
+      };
+      deletedAppId = data.application_id;
+
+      tx.delete(appRef);
+      if (data.mobile_normalized) {
+        tx.delete(db.collection("membership_phones").doc(data.mobile_normalized));
+      }
+
+      const logRef = db.collection("membership_audit_logs").doc();
+      tx.set(logRef, {
+        application_doc_id: docId,
+        application_id: data.application_id,
+        action: "deleted",
+        from_status: data.status,
+        to_status: null,
+        details: "অ্যাডমিন প্যানেল থেকে আবেদনটি স্থায়ীভাবে মুছে ফেলা হয়েছে",
+        actor_id: session.userId,
+        actor_name: session.profile.full_name,
+        actor_role: session.profile.role,
+        created_at: nowIso,
+      });
+    });
+
+    revalidatePath("/admin/membership");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: `আবেদন (${deletedAppId}) মুছে ফেলা হয়েছে।`,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.message === "NOT_FOUND") {
+      return { success: false, message: "আবেদনটি খুঁজে পাওয়া যায়নি।" };
+    }
+    return {
+      success: false,
+      message: `মুছে ফেলতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}

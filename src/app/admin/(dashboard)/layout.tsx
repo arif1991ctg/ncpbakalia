@@ -19,6 +19,7 @@ async function AuthenticatedAdminShell({
   const badges = await getAdminShellBadges({
     includePending: hasPermission(session.profile, "approve_publish"),
     includeMessages: hasPermission(session.profile, "messages"),
+    includeMembership: hasPermission(session.profile, "membership"),
   });
 
   return (
