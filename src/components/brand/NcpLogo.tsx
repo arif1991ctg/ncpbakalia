@@ -1,11 +1,15 @@
+"use client";
+
 import React from "react";
 import Image from "next/image";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 interface NcpLogoProps {
   variant?: "dark" | "light";
   compact?: boolean;
   iconOnly?: boolean;
   vibrant?: boolean;
+  translate?: boolean;
 }
 
 export function NcpLogo({
@@ -13,7 +17,10 @@ export function NcpLogo({
   compact = false,
   iconOnly = false,
   vibrant = false,
+  translate = false,
 }: NcpLogoProps) {
+  const [lang] = useSiteLanguage();
+  const isEn = translate && lang === "en";
   const titleColor = variant === "light" ? "text-white" : "text-[#004D38]";
   const subColor =
     variant === "light"
@@ -31,17 +38,21 @@ export function NcpLogo({
       : "bg-white ring-2 ring-[#006A4E]/15";
 
   return (
-    <div className="inline-flex min-w-0 max-w-full items-center gap-2 select-none sm:gap-3">
+    <div className="inline-flex min-w-0 max-w-full items-center gap-2 select-none sm:gap-2.5">
       <div
         className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full p-0.5 shadow-sm ${ringClass} ${
           compact
-            ? "h-9 w-9 min-[360px]:h-10 min-[360px]:w-10 sm:h-11 sm:w-11"
+            ? "h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 sm:h-10 sm:w-10"
             : "h-10 w-10 sm:h-12 sm:w-12"
         }`}
       >
         <Image
           src="/images/ncp-logo.png"
-          alt="জাতীয় নাগরিক পার্টি (এনসিপি) লোগো"
+          alt={
+            isEn
+              ? "National Citizen Party (NCP) Logo"
+              : "জাতীয় নাগরিক পার্টি (এনসিপি) লোগো"
+          }
           width={96}
           height={96}
           priority
@@ -54,17 +65,21 @@ export function NcpLogo({
           <div
             className={`font-bold tracking-tight ${
               compact
-                ? "truncate text-[12.5px] min-[360px]:text-[13.5px] sm:text-base"
+                ? "truncate text-[12px] min-[380px]:text-[13px] sm:text-[15px] xl:text-[14.5px] 2xl:text-base"
                 : "text-[13px] leading-snug sm:text-lg"
             } ${titleColor}`}
           >
-            জাতীয় নাগরিক পার্টি (এনসিপি)
+            {isEn
+              ? "National Citizen Party (NCP)"
+              : "জাতীয় নাগরিক পার্টি (এনসিপি)"}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-[10.5px] font-semibold min-[360px]:text-[11px] sm:text-[13px]">
-            <span className={`truncate ${subColor}`}>বাকলিয়া থানা কমিটি</span>
+          <div className="flex flex-wrap items-center gap-x-2 text-[10px] font-semibold min-[380px]:text-[11px] sm:text-[12.5px]">
+            <span className={`truncate ${subColor}`}>
+              {isEn ? "Bakalia Thana Committee" : "বাকলিয়া থানা কমিটি"}
+            </span>
             {!compact && (
               <span className={`hidden 2xl:inline font-medium ${metaColor}`}>
-                • চট্টগ্রাম মহানগর
+                {isEn ? "• Chattogram Metropolitan" : "• চট্টগ্রাম মহানগর"}
               </span>
             )}
           </div>

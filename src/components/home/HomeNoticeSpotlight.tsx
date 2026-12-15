@@ -21,12 +21,14 @@ import {
 } from "@/lib/utils/attachments";
 import { NoticeDetailModal } from "@/components/notices/NoticeDetailModal";
 import { optimizeCloudinaryUrl } from "@/lib/utils/images";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function HomeNoticeSpotlight({
   notices,
 }: {
   notices: NoticeItem[];
 }) {
+  const [lang] = useSiteLanguage();
   const [activeNotice, setActiveNotice] = useState<NoticeItem | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -76,7 +78,7 @@ export function HomeNoticeSpotlight({
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-base font-extrabold text-[#0D1B16] sm:text-xl">
-                সাংগঠনিক নোটিশ
+                {lang === "en" ? "Organizational Notices" : "সাংগঠনিক নোটিশ"}
               </h2>
             </div>
           </div>
@@ -85,7 +87,7 @@ export function HomeNoticeSpotlight({
             href="/notices"
             className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#006A4E]/25 bg-white px-3 py-1 text-xs font-bold text-[#006A4E] shadow-2xs transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white"
           >
-            <span>সব নোটিশ</span>
+            <span>{lang === "en" ? "All Notices" : "সব নোটিশ"}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -169,7 +171,15 @@ export function HomeNoticeSpotlight({
                 ) : (
                   <FileText className="h-4 w-4 shrink-0" />
                 )}
-                <span>{primary.attachment_url ? "ফাইল দেখুন" : "বিস্তারিত দেখুন"}</span>
+                <span>
+                  {primary.attachment_url
+                    ? lang === "en"
+                      ? "View File"
+                      : "ফাইল দেখুন"
+                    : lang === "en"
+                      ? "View Details"
+                      : "বিস্তারিত দেখুন"}
+                </span>
               </button>
 
               {primary.attachment_url && (
@@ -184,7 +194,7 @@ export function HomeNoticeSpotlight({
                   ) : (
                     <Download className="h-4 w-4 shrink-0" />
                   )}
-                  <span>ডাউনলোড</span>
+                  <span>{lang === "en" ? "Download" : "ডাউনলোড"}</span>
                 </button>
               )}
             </div>
@@ -213,7 +223,7 @@ export function HomeNoticeSpotlight({
                     )}
                   </div>
                   <span className="shrink-0 text-[11px] font-bold text-[#006A4E]">
-                    দেখুন →
+                    {lang === "en" ? "View →" : "দেখুন →"}
                   </span>
                 </button>
               ))}

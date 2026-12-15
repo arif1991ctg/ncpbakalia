@@ -21,6 +21,10 @@ import {
 } from "lucide-react";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import {
+  LanguageSwitch,
+  useSiteLanguage,
+} from "@/components/i18n/LanguageProvider";
 
 export interface HeaderUserSummary {
   fullName: string;
@@ -31,7 +35,9 @@ export interface HeaderUserSummary {
 interface NavItemConfig {
   href: string;
   label: string;
+  labelEn: string;
   mobileLabel: string;
+  mobileLabelEn: string;
   icon: LucideIcon;
   mobileTone: string;
   iconTone: string;
@@ -41,7 +47,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/",
     label: "হোম",
+    labelEn: "Home",
     mobileLabel: "হোম",
+    mobileLabelEn: "Home",
     icon: Home,
     mobileTone:
       "border-emerald-300/60 bg-gradient-to-r from-[#065F46]/90 to-[#047857]/85 text-white hover:brightness-115",
@@ -50,7 +58,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/notices",
     label: "নোটিশ বোর্ড",
+    labelEn: "Notices",
     mobileLabel: "নোটিশ",
+    mobileLabelEn: "Notices",
     icon: Bell,
     mobileTone:
       "border-rose-300/65 bg-gradient-to-r from-[#881337]/90 to-[#9F1239]/85 text-white hover:brightness-115",
@@ -59,7 +69,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/leaders",
     label: "নেতৃবৃন্দ",
+    labelEn: "Leaders",
     mobileLabel: "নেতৃবৃন্দ",
+    mobileLabelEn: "Leaders",
     icon: Users,
     mobileTone:
       "border-amber-300/70 bg-gradient-to-r from-[#92400E]/90 to-[#B45309]/85 text-white hover:brightness-115",
@@ -68,7 +80,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/news",
     label: "সংবাদ ও আপডেট",
+    labelEn: "News",
     mobileLabel: "সংবাদ",
+    mobileLabelEn: "News",
     icon: Newspaper,
     mobileTone:
       "border-sky-300/65 bg-gradient-to-r from-[#0C4A6E]/90 to-[#0369A1]/85 text-white hover:brightness-115",
@@ -77,7 +91,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/programs",
     label: "কর্মসূচি",
+    labelEn: "Programs",
     mobileLabel: "কর্মসূচি",
+    mobileLabelEn: "Programs",
     icon: CalendarDays,
     mobileTone:
       "border-orange-300/65 bg-gradient-to-r from-[#9A3412]/90 to-[#C2410C]/85 text-white hover:brightness-115",
@@ -86,7 +102,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/committee",
     label: "কমিটি পরিচিতি",
+    labelEn: "Committee",
     mobileLabel: "কমিটি",
+    mobileLabelEn: "Committee",
     icon: ShieldCheck,
     mobileTone:
       "border-teal-300/65 bg-gradient-to-r from-[#115E59]/92 to-[#0F766E]/88 text-white hover:brightness-115",
@@ -95,7 +113,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/gallery",
     label: "ফটো গ্যালারি",
+    labelEn: "Gallery",
     mobileLabel: "গ্যালারি",
+    mobileLabelEn: "Gallery",
     icon: Images,
     mobileTone:
       "border-pink-300/65 bg-gradient-to-r from-[#831843]/90 to-[#9D174D]/85 text-white hover:brightness-115",
@@ -104,7 +124,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/about",
     label: "আমাদের সম্পর্কে",
+    labelEn: "About",
     mobileLabel: "সম্পর্কে",
+    mobileLabelEn: "About",
     icon: Info,
     mobileTone:
       "border-lime-300/60 bg-gradient-to-r from-[#14532D]/92 to-[#15803D]/88 text-white hover:brightness-115",
@@ -113,7 +135,9 @@ const NAV_ITEMS: NavItemConfig[] = [
   {
     href: "/contact",
     label: "যোগাযোগ",
+    labelEn: "Contact",
     mobileLabel: "যোগাযোগ",
+    mobileLabelEn: "Contact",
     icon: PhoneCall,
     mobileTone:
       "border-red-300/65 bg-gradient-to-r from-[#7F1D1D]/90 to-[#B91C1C]/85 text-white hover:brightness-115",
@@ -122,40 +146,49 @@ const NAV_ITEMS: NavItemConfig[] = [
 ];
 
 function JoinNcpButton({ active = false }: { active?: boolean }) {
+  const [lang] = useSiteLanguage();
   return (
     <Link
       href="/join"
       data-testid="join-ncp-btn"
-      className={`group relative inline-flex shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r from-[#E63946] via-[#F43F5E] to-[#C81E2B] px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white shadow-md shadow-red-950/40 transition hover:brightness-110 active:scale-95 sm:px-3.5 sm:py-2 sm:text-xs ${
+      className={`group relative inline-flex shrink-0 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full bg-gradient-to-r from-[#E63946] via-[#F43F5E] to-[#C81E2B] px-2 py-1 text-[10.5px] font-extrabold tracking-wide text-white shadow-md shadow-red-950/40 transition hover:brightness-110 active:scale-95 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:py-1.5 min-[380px]:text-[11px] sm:px-3 sm:py-1.5 sm:text-xs xl:px-2.5 2xl:px-3.5 ${
         active
           ? "ring-2 ring-white ring-offset-2 ring-offset-[#004D38]"
           : "ring-2 ring-amber-200/90"
       }`}
     >
-      <UserPlus className="h-3.5 w-3.5 shrink-0 text-amber-200 transition group-hover:scale-110" />
+      <UserPlus className="h-3 w-3 shrink-0 text-amber-200 transition group-hover:scale-110 min-[380px]:h-3.5 min-[380px]:w-3.5" />
       <span className="sm:hidden">JOIN NCP</span>
-      <span className="hidden sm:inline">Join NCP • সদস্য হোন</span>
+      <span className="hidden sm:inline xl:hidden">
+        {lang === "en" ? "Join NCP • Be a Member" : "Join NCP • সদস্য হোন"}
+      </span>
+      <span className="hidden xl:inline 2xl:hidden">JOIN NCP</span>
+      <span className="hidden 2xl:inline">
+        {lang === "en" ? "Join NCP • Be a Member" : "Join NCP • সদস্য হোন"}
+      </span>
     </Link>
   );
 }
 
 function StaticHeaderNavAndCta() {
+  const [lang] = useSiteLanguage();
   return (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
       <nav
-        aria-label="প্রধান নেভিগেশন"
+        aria-label={lang === "en" ? "Primary navigation" : "প্রধান নেভিগেশন"}
         className="hidden items-center gap-0.5 xl:flex 2xl:gap-1"
       >
         {NAV_ITEMS.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold text-emerald-50/95 transition hover:bg-white/15 hover:text-white 2xl:px-2.5 2xl:text-[13.5px]"
+            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-semibold text-emerald-50/95 transition hover:bg-white/15 hover:text-white 2xl:px-2.5 2xl:text-[13.5px]"
           >
-            {item.label}
+            {lang === "en" ? item.labelEn : item.label}
           </Link>
         ))}
       </nav>
+      <LanguageSwitch />
       <JoinNcpButton />
     </div>
   );
@@ -195,6 +228,7 @@ function InteractiveHeaderActions({
   currentUser?: HeaderUserSummary | null;
 }) {
   const pathname = usePathname();
+  const [lang] = useSiteLanguage();
   const [clientUser, setClientUser] = useState<HeaderUserSummary | null>(
     currentUser ?? null
   );
@@ -267,7 +301,7 @@ function InteractiveHeaderActions({
     <>
       {/* Desktop Navigation */}
       <nav
-        aria-label="প্রধান নেভিগেশন"
+        aria-label={lang === "en" ? "Primary navigation" : "প্রধান নেভিগেশন"}
         className="hidden items-center gap-0.5 xl:flex 2xl:gap-1"
       >
         {NAV_ITEMS.map((item) => {
@@ -276,13 +310,13 @@ function InteractiveHeaderActions({
             <Link
               key={item.href}
               href={item.href}
-              className={`relative whitespace-nowrap rounded-lg px-2 py-1.5 text-[12.5px] font-semibold transition 2xl:px-2.5 2xl:text-[13.5px] ${
+              className={`relative whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-semibold transition 2xl:px-2.5 2xl:text-[13.5px] ${
                 active
                   ? "bg-gradient-to-r from-[#E63946] to-[#C81E2B] text-white shadow-sm shadow-red-950/35 ring-1 ring-amber-300/80"
                   : "text-emerald-50/95 hover:bg-white/15 hover:text-white"
               }`}
             >
-              {item.label}
+              {lang === "en" ? item.labelEn : item.label}
               {active && (
                 <span className="absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-amber-300" />
               )}
@@ -291,8 +325,9 @@ function InteractiveHeaderActions({
         })}
       </nav>
 
-      {/* Right CTA (+ Avatar only if signed-in admin) */}
-      <div className="flex shrink-0 items-center gap-2">
+      {/* Right Language Switch + CTA (+ Avatar only if signed-in admin) */}
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <LanguageSwitch />
         <JoinNcpButton active={pathname.startsWith("/join")} />
         <LoggedInAvatarControl currentUser={activeUser} />
       </div>
@@ -311,6 +346,7 @@ function MobileBarShell({
   onToggleMenu?: () => void;
   onCloseMenu?: () => void;
 }) {
+  const [lang] = useSiteLanguage();
   const leadersActive = activeHref("/leaders");
   const galleryActive = activeHref("/gallery");
 
@@ -318,7 +354,7 @@ function MobileBarShell({
     <div className="relative xl:hidden">
       {/* Compact Single-Row Bar: Leaders + Photo Gallery + 3-Line Menu Bar */}
       <nav
-        aria-label="মোবাইল দ্রুত মেনু"
+        aria-label={lang === "en" ? "Mobile quick menu" : "মোবাইল দ্রুত মেনু"}
         data-testid="mobile-top-menu"
         className="ncp-civic-pattern flex items-center justify-between gap-2 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_55%,#073E31_100%)] px-2.5 py-1.5 sm:px-6 lg:px-8"
       >
@@ -333,7 +369,7 @@ function MobileBarShell({
             }`}
           >
             <Users className="h-3.5 w-3.5 shrink-0 text-amber-200" strokeWidth={2.3} />
-            <span>নেতৃবৃন্দ</span>
+            <span>{lang === "en" ? "Leaders" : "নেতৃবৃন্দ"}</span>
           </Link>
 
           <Link
@@ -346,8 +382,12 @@ function MobileBarShell({
             }`}
           >
             <Images className="h-3.5 w-3.5 shrink-0 text-pink-200" strokeWidth={2.3} />
-            <span className="min-[390px]:hidden">গ্যালারি</span>
-            <span className="hidden min-[390px]:inline">ফটো গ্যালারি</span>
+            <span className="min-[390px]:hidden">
+              {lang === "en" ? "Gallery" : "গ্যালারি"}
+            </span>
+            <span className="hidden min-[390px]:inline">
+              {lang === "en" ? "Photo Gallery" : "ফটো গ্যালারি"}
+            </span>
           </Link>
         </div>
 
@@ -357,7 +397,15 @@ function MobileBarShell({
           onClick={onToggleMenu}
           aria-expanded={menuOpen}
           aria-controls="mobile-nav-drawer"
-          aria-label={menuOpen ? "মেনু বন্ধ করুন" : "সম্পূর্ণ মেনু খুলুন"}
+          aria-label={
+            menuOpen
+              ? lang === "en"
+                ? "Close menu"
+                : "মেনু বন্ধ করুন"
+              : lang === "en"
+                ? "Open full menu"
+                : "সম্পূর্ণ মেনু খুলুন"
+          }
           className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold text-white shadow-sm transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
             menuOpen
               ? "border-amber-200 bg-gradient-to-r from-[#E63946] to-[#C81E2B] shadow-red-950/45"
@@ -369,7 +417,15 @@ function MobileBarShell({
           ) : (
             <Menu className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.6} />
           )}
-          <span>{menuOpen ? "বন্ধ" : "মেনু"}</span>
+          <span>
+            {menuOpen
+              ? lang === "en"
+                ? "Close"
+                : "বন্ধ"
+              : lang === "en"
+                ? "Menu"
+                : "মেনু"}
+          </span>
         </button>
       </nav>
 
@@ -391,7 +447,11 @@ function MobileBarShell({
               className="ncp-civic-pattern pointer-events-none absolute inset-0"
             />
             <div className="relative mb-2 flex items-center justify-between px-0.5 text-[11px] font-semibold text-emerald-200/95">
-              <span>বাকলিয়া থানা কমিটি • সম্পূর্ণ মেনু</span>
+              <span>
+                {lang === "en"
+                  ? "Bakalia Thana Committee • Full Menu"
+                  : "বাকলিয়া থানা কমিটি • সম্পূর্ণ মেনু"}
+              </span>
               <span className="h-1 w-10 rounded-full bg-gradient-to-r from-[#10B981] via-[#FBBF24] to-[#E63946]" />
             </div>
             <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -415,7 +475,9 @@ function MobileBarShell({
                       }`}
                       strokeWidth={2.3}
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">
+                      {lang === "en" ? item.labelEn : item.label}
+                    </span>
                   </Link>
                 );
               })}
@@ -429,7 +491,9 @@ function MobileBarShell({
                 }`}
               >
                 <FileSearch className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.3} />
-                <span className="truncate">আবেদন ট্র্যাক</span>
+                <span className="truncate">
+                  {lang === "en" ? "Track Application" : "আবেদন ট্র্যাক"}
+                </span>
               </Link>
             </div>
           </div>
@@ -496,13 +560,13 @@ export function SiteHeader({
           className="ncp-civic-pattern pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_94%_12%,rgba(230,57,70,0.42),transparent_46%),radial-gradient(circle_at_8%_100%,rgba(251,191,36,0.20),transparent_42%)]"
         />
 
-        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-2 px-2.5 py-1.5 sm:gap-4 sm:px-6 sm:py-2.5 lg:px-8">
+        <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-1.5 px-2 py-1.5 sm:gap-3 sm:px-6 sm:py-2.5 xl:px-5 2xl:px-8">
           <Link
             href="/"
             aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা হোম"
             className="min-w-0 flex-1 rounded-lg focus:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-300 xl:flex-initial"
           >
-            <NcpLogo compact variant="light" vibrant />
+            <NcpLogo compact variant="light" vibrant translate />
           </Link>
 
           <Suspense fallback={<StaticHeaderNavAndCta />}>

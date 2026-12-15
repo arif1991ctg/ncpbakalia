@@ -15,6 +15,7 @@ import {
   getOrganizationStats,
 } from "@/lib/data/public-queries";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { LocalizedDigits, T } from "@/components/i18n/LanguageProvider";
 import { SetupRequiredBanner } from "@/components/ui/StateBlocks";
 import {
   HeroCarouselClient,
@@ -176,13 +177,22 @@ export async function HeroSection() {
             ) : (
               <div className="space-y-2 sm:space-y-3">
                 <p className="hidden text-xs font-bold tracking-wide text-emerald-200 sm:block sm:text-base">
-                  বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর, বাংলাদেশ
+                  <T
+                    bn="বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর, বাংলাদেশ"
+                    en="Bakalia Thana Committee — Chattogram Metropolitan, Bangladesh"
+                  />
                 </p>
                 <h1 className="text-[22px] font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
-                  নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার
+                  <T
+                    bn="নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার"
+                    en="Committed to Building a Just New Bangladesh with Civic Dignity"
+                  />
                 </h1>
                 <p className="max-w-xl text-xs leading-relaxed text-emerald-50/90 sm:text-base">
-                  বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।
+                  <T
+                    bn="বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।"
+                    en="United organizational effort for citizens' rights, good governance, and democratic values across every ward of Bakalia Thana."
+                  />
                 </p>
               </div>
             )}
@@ -195,7 +205,10 @@ export async function HeroSection() {
               >
                 <Info className="h-3.5 w-3.5 shrink-0 text-[#006A4E] sm:h-4 sm:w-4" />
                 <span className="truncate">
-                  {hero?.cta_about_label || "আমাদের সম্পর্কে"}
+                  <T
+                    bn={hero?.cta_about_label || "আমাদের সম্পর্কে"}
+                    en="About Us"
+                  />
                 </span>
               </Link>
 
@@ -205,7 +218,10 @@ export async function HeroSection() {
               >
                 <Newspaper className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span className="truncate">
-                  {hero?.cta_news_label || "সর্বশেষ সংবাদ"}
+                  <T
+                    bn={hero?.cta_news_label || "সর্বশেষ সংবাদ"}
+                    en="Latest News"
+                  />
                 </span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               </Link>
@@ -215,7 +231,12 @@ export async function HeroSection() {
                 className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
                 <PhoneCall className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                <span>{hero?.cta_contact_label || "যোগাযোগ করুন"}</span>
+                <span>
+                  <T
+                    bn={hero?.cta_contact_label || "যোগাযোগ করুন"}
+                    en="Contact Us"
+                  />
+                </span>
               </Link>
             </div>
           </div>
@@ -232,10 +253,10 @@ export async function HeroSection() {
             </div>
             <div className="min-w-0">
               <div className="text-base font-extrabold leading-none text-white sm:text-xl">
-                {toBengaliDigits(stats.newsCount)}
+                <LocalizedDigits value={stats.newsCount} />
               </div>
               <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
-                প্রকাশিত সংবাদ
+                <T bn="প্রকাশিত সংবাদ" en="Published News" />
               </div>
             </div>
           </Link>
@@ -249,10 +270,10 @@ export async function HeroSection() {
             </div>
             <div className="min-w-0">
               <div className="text-base font-extrabold leading-none text-white sm:text-xl">
-                {toBengaliDigits(stats.membersCount)}
+                <LocalizedDigits value={stats.membersCount} />
               </div>
               <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
-                কমিটি সদস্য
+                <T bn="কমিটি সদস্য" en="Committee Members" />
               </div>
             </div>
           </Link>
@@ -266,10 +287,10 @@ export async function HeroSection() {
             </div>
             <div className="min-w-0">
               <div className="text-base font-extrabold leading-none text-white sm:text-xl">
-                {toBengaliDigits(stats.noticesCount)}
+                <LocalizedDigits value={stats.noticesCount} />
               </div>
               <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
-                দাপ্তরিক নোটিশ
+                <T bn="দাপ্তরিক নোটিশ" en="Official Notices" />
               </div>
             </div>
           </Link>
@@ -283,10 +304,10 @@ export async function HeroSection() {
             </div>
             <div className="min-w-0">
               <div className="text-base font-extrabold leading-none text-white sm:text-xl">
-                {toBengaliDigits(stats.programsCount)}
+                <LocalizedDigits value={stats.programsCount} />
               </div>
               <div className="mt-0.5 truncate text-[10px] font-medium text-emerald-100/80 sm:mt-1 sm:text-xs">
-                কর্মসূচি
+                <T bn="কর্মসূচি" en="Programs" />
               </div>
             </div>
           </Link>

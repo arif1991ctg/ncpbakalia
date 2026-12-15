@@ -16,6 +16,7 @@ import {
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { NcpLogo } from "@/components/brand/NcpLogo";
+import { T } from "@/components/i18n/LanguageProvider";
 
 export async function SiteFooter() {
   const [{ data: settings }, membersRes] = await Promise.all([
@@ -69,16 +70,17 @@ export async function SiteFooter() {
           <div className="grid gap-8 sm:gap-10 md:grid-cols-2 lg:grid-cols-12">
             {/* Column 1: Official Identity */}
             <div className="min-w-0 space-y-4 lg:col-span-5">
-              <NcpLogo variant="light" />
+              <NcpLogo variant="light" translate />
               <div className="space-y-1 text-sm text-emerald-100/90">
                 <p className="font-semibold text-white">{orgEn}</p>
                 <p>{committeeEn}</p>
                 <p>{locationEn}</p>
               </div>
               <p className="max-w-md text-xs leading-relaxed text-emerald-200/80 sm:text-sm">
-                জনগণের নাগরিক অধিকার, সামাজিক ন্যায়বিচার ও স্বচ্ছ গণতান্ত্রিক নেতৃত্ব
-                প্রতিষ্ঠায় চট্টগ্রাম মহানগরের বাকলিয়া থানা পর্যায়ে নিবেদিত সাংগঠনিক
-                প্ল্যাটফর্ম।
+                <T
+                  bn="জনগণের নাগরিক অধিকার, সামাজিক ন্যায়বিচার ও স্বচ্ছ গণতান্ত্রিক নেতৃত্ব প্রতিষ্ঠায় চট্টগ্রাম মহানগরের বাকলিয়া থানা পর্যায়ে নিবেদিত সাংগঠনিক প্ল্যাটফর্ম।"
+                  en="A dedicated organizational platform in Bakalia Thana, Chattogram Metropolitan for citizens' rights, social justice, and transparent democratic leadership."
+                />
               </p>
 
               {/* Social Links */}
@@ -107,32 +109,32 @@ export async function SiteFooter() {
             <div className="lg:col-span-3">
               <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
                 <span className="h-4 w-1 rounded-full bg-[#E63946]" />
-                গুরুত্বপূর্ণ পাতা
+                <T bn="গুরুত্বপূর্ণ পাতা" en="Quick Links" />
               </h3>
               <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-emerald-100/90 md:grid-cols-1">
                 <li>
                   <Link href="/" prefetch={false} className="transition hover:text-white">
-                    হোম
+                    <T bn="হোম" en="Home" />
                   </Link>
                 </li>
                 <li>
                   <Link href="/about" prefetch={false} className="transition hover:text-white">
-                    আমাদের সম্পর্কে
+                    <T bn="আমাদের সম্পর্কে" en="About Us" />
                   </Link>
                 </li>
                 <li>
                   <Link href="/committee" prefetch={false} className="transition hover:text-white">
-                    কমিটি পরিচিতি
+                    <T bn="কমিটি পরিচিতি" en="Committee" />
                   </Link>
                 </li>
                 <li>
                   <Link href="/leaders" prefetch={false} className="transition hover:text-white">
-                    নেতৃবৃন্দ
+                    <T bn="নেতৃবৃন্দ" en="Leaders" />
                   </Link>
                 </li>
                 <li>
                   <Link href="/news" prefetch={false} className="transition hover:text-white">
-                    সংবাদ ও আপডেট
+                    <T bn="সংবাদ ও আপডেট" en="News & Updates" />
                   </Link>
                 </li>
               </ul>
@@ -142,7 +144,7 @@ export async function SiteFooter() {
             <div className="lg:col-span-4">
               <h3 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-white">
                 <span className="h-4 w-1 rounded-full bg-[#E63946]" />
-                কার্যক্রম ও যোগাযোগ
+                <T bn="কার্যক্রম ও যোগাযোগ" en="Activities & Contact" />
               </h3>
               <ul className="mb-5 flex flex-wrap gap-2 text-xs">
                 <li>
@@ -151,7 +153,7 @@ export async function SiteFooter() {
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
-                    আবেদন ট্র্যাক
+                    <T bn="আবেদন ট্র্যাক" en="Track Application" />
                   </Link>
                 </li>
                 <li>
@@ -160,7 +162,7 @@ export async function SiteFooter() {
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
-                    কর্মসূচি
+                    <T bn="কর্মসূচি" en="Programs" />
                   </Link>
                 </li>
                 <li>
@@ -169,7 +171,7 @@ export async function SiteFooter() {
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
-                    নোটিশ বোর্ড
+                    <T bn="নোটিশ বোর্ড" en="Notices" />
                   </Link>
                 </li>
                 <li>
@@ -178,7 +180,7 @@ export async function SiteFooter() {
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
-                    ফটো গ্যালারি
+                    <T bn="ফটো গ্যালারি" en="Photo Gallery" />
                   </Link>
                 </li>
                 <li>
@@ -187,7 +189,7 @@ export async function SiteFooter() {
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
-                    যোগাযোগ
+                    <T bn="যোগাযোগ" en="Contact" />
                   </Link>
                 </li>
               </ul>
@@ -240,8 +242,10 @@ export async function SiteFooter() {
 
           <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/15 pt-5 text-center text-xs text-emerald-200/80 sm:mt-10 sm:flex-row sm:text-left">
             <p>
-              © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম
-              মহানগর। সর্বস্বত্ব সংরক্ষিত।
+              <T
+                bn="© ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি) – বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর। সর্বস্বত্ব সংরক্ষিত।"
+                en="© 2026 National Citizen Party (NCP) – Bakalia Thana Committee, Chattogram Metropolitan. All rights reserved."
+              />
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
@@ -249,7 +253,7 @@ export async function SiteFooter() {
                 prefetch={false}
                 className="underline-offset-4 transition hover:text-white hover:underline"
               >
-                গোপনীয়তা নীতি
+                <T bn="গোপনীয়তা নীতি" en="Privacy Policy" />
               </Link>
               <span>•</span>
               <span className="break-all">{website}</span>
