@@ -384,13 +384,17 @@ function MobileBarShell({
           <div
             id="mobile-nav-drawer"
             data-testid="mobile-nav-drawer"
-            className="ncp-civic-pattern absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-104px)] overflow-y-auto border-b-[3px] border-[#E63946] bg-[linear-gradient(155deg,#012D21_0%,#034B37_55%,#072920_100%)] px-3 pb-3.5 pt-2.5 shadow-2xl shadow-emerald-950/60 sm:px-6"
+            className="absolute inset-x-0 top-full z-40 max-h-[calc(100dvh-104px)] overflow-y-auto border-b-[3px] border-[#E63946] bg-[#023426] bg-[linear-gradient(155deg,#012D21_0%,#034B37_55%,#072920_100%)] px-3 pb-3.5 pt-2.5 shadow-2xl shadow-emerald-950/75 sm:px-6"
           >
-            <div className="mb-2 flex items-center justify-between px-0.5 text-[11px] font-semibold text-emerald-200/90">
+            <div
+              aria-hidden="true"
+              className="ncp-civic-pattern pointer-events-none absolute inset-0"
+            />
+            <div className="relative mb-2 flex items-center justify-between px-0.5 text-[11px] font-semibold text-emerald-200/95">
               <span>বাকলিয়া থানা কমিটি • সম্পূর্ণ মেনু</span>
               <span className="h-1 w-10 rounded-full bg-gradient-to-r from-[#10B981] via-[#FBBF24] to-[#E63946]" />
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-3">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeHref(item.href);
