@@ -269,6 +269,13 @@ export interface MembershipApplication {
   reviewed_by_name: string | null;
   reviewed_by_role: AdminRole | null;
   reviewed_at: string | null;
+  is_deleted?: boolean;
+  deleted_at?: string | null;
+  deleted_by_id?: string | null;
+  deleted_by_name?: string | null;
+  delete_requested_by_name?: string | null;
+  delete_requested_by_designation?: string | null;
+  status_before_delete?: MembershipStatus | null;
   created_at: string;
   updated_at: string;
 }
@@ -279,7 +286,8 @@ export type MembershipAuditAction =
   | "note_updated"
   | "identity_viewed"
   | "exported_csv"
-  | "deleted";
+  | "deleted"
+  | "restored";
 
 export interface MembershipAuditLog {
   id: string;

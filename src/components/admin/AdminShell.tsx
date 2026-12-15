@@ -508,6 +508,18 @@ export function AdminShell({
               </Link>
             )}
 
+            {canMembership && (badges.pendingMembershipCount ?? 0) > 0 && (
+              <Link
+                href="/admin/membership?status=pending"
+                title="নতুন সদস্যপদ আবেদন"
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-100"
+              >
+                <UserPlus className="h-3 w-3 text-[#006A4E]" />
+                <span className="hidden sm:inline">আবেদন:</span>
+                <span>{toBengaliDigits(badges.pendingMembershipCount ?? 0)}</span>
+              </Link>
+            )}
+
             {canMessages && badges.unreadMessagesCount > 0 && (
               <Link
                 href="/admin/messages"

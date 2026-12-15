@@ -11,13 +11,20 @@ import {
 } from "@/lib/data/membership-queries";
 import { MembershipManagerClient } from "@/components/admin/MembershipManagerClient";
 
-async function MembershipAdminContent() {
+async function MembershipAdminContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ open?: string; status?: string }>;
+}) {
   await connection();
-  const session = await requirePermission("membership");
+  const [session, sp] = await Promise.all([
+    requirePermission("membership"),
+    searchParamsPromise,
+  ]);
   const superAdmin = isSuperAdmin(session.profile);
   const [applications, auditLogs, pendingDeleteIds] = await Promise.all([
-    getAdminMembershipApplications(),
-    getAdminMembershipAuditLogs(150),
+    getAdminMembershipApplications({ includeDeleted: superAdmin }),
+    getAdminMembershipAuditLogs(400),
     getPendingMembershipDeleteIds(),
   ]);
 
@@ -28,14 +35,20 @@ async function MembershipAdminContent() {
       canViewSensitive={superAdmin}
       isSuperAdmin={superAdmin}
       pendingDeleteIds={pendingDeleteIds}
+      initialSelectedId={sp?.open ?? null}
+      initialStatusFilter={sp?.status ?? "all"}
     />
   );
 }
 
-export default function AdminMembershipPage() {
+export default function AdminMembershipPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ open?: string; status?: string }>;
+}) {
   return (
     <Suspense fallback={<div className="p-6 text-sm">লোড হচ্ছে...</div>}>
-      <MembershipAdminContent />
+      <MembershipAdminContent searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

@@ -259,39 +259,34 @@ async function DashboardOverviewContent({
         </div>
       )}
 
-      {/* Modern Hero Welcome Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#002B1F] via-[#004D38] to-[#006A4E] p-5 text-white shadow-lg sm:p-7">
+      {/* Compact Hero Welcome Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#002B1F] via-[#004D38] to-[#006A4E] p-4 text-white shadow-lg sm:p-5">
         <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/8 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-[#E63946]/15 blur-2xl" />
 
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2.5">
+        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-1 font-bold text-emerald-100 backdrop-blur-xs">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-0.5 font-bold text-emerald-100 backdrop-blur-xs">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B74]" />
                 <span>{displayDesignation}</span>
               </span>
-              <span className="rounded-full bg-black/20 px-2.5 py-1 font-semibold text-emerald-200">
+              <span className="rounded-full bg-black/20 px-2.5 py-0.5 font-semibold text-emerald-200">
                 রোল: {getRoleLabelBn(role)}
               </span>
               {todayBn && (
-                <span className="hidden rounded-full bg-white/10 px-2.5 py-1 text-emerald-100 sm:inline-block">
+                <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-emerald-100 sm:inline-block">
                   {todayBn}
                 </span>
               )}
             </div>
 
-            <h2 className="text-xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-2xl">
               স্বাগতম, {profile.full_name}
             </h2>
-            <p className="max-w-2xl text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
-              জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি — ডিজিটাল
-              সাংগঠনিক কন্ট্রোল প্যানেল। নিচের অনুমোদিত টুলগুলো থেকে দ্রুত
-              তথ্য হালনাগাদ করুন।
-            </p>
 
-            {/* Primary CTA Buttons tailored cleanly per user */}
-            <div className="flex flex-wrap gap-2 pt-1.5">
+            {/* Primary CTA Buttons */}
+            <div className="flex flex-wrap gap-2 pt-0.5">
               {canAccessNews(profile) && (
                 <Link
                   href="/admin/news"
@@ -368,19 +363,73 @@ async function DashboardOverviewContent({
         </div>
       )}
 
-      {isApprover && totalPendingAuthorizations > 0 && (
-        <div
-          id="pending-authorizations"
-          className="space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E63946]/35 bg-gradient-to-r from-red-50 via-amber-50 to-white px-4 py-3.5 text-xs font-extrabold text-[#7F1D1D] shadow-xs sm:px-5 sm:text-sm">
-            <div className="flex items-center gap-2.5">
-              <BellRing className="h-5 w-5 shrink-0 text-[#E63946]" />
-              <span>
-                বিজ্ঞপ্তি: আপনার অনুমোদনের (Super Admin Authorization) জন্য{" "}
-                {toBengaliDigits(totalPendingAuthorizations)}টি কাজ ও অনুরোধ
-                অপেক্ষমাণ রয়েছে!
-              </span>
+      {isApprover && (
+        <div id="pending-authorizations" className="space-y-3">
+          {/* Unified Notification Dashboard Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DBE7E1] bg-white px-4 py-2.5 shadow-2xs">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
+              <BellRing
+                className={`h-4 w-4 shrink-0 ${
+                  totalPendingAuthorizations > 0 ||
+                  (stats.pendingMembershipApplications ?? 0) > 0 ||
+                  stats.unreadMessages > 0
+                    ? "text-[#E63946]"
+                    : "text-[#006A4E]"
+                }`}
+              />
+              <span>নোটিফিকেশন ড্যাশবোর্ড</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <a
+                href="#pending-authorizations"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                  pendingAuthRequests.length > 0
+                    ? "border border-[#E63946]/30 bg-red-50 text-[#C81E2B]"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <span>অনুমোদন অনুরোধ:</span>
+                <span>{toBengaliDigits(pendingAuthRequests.length)}</span>
+              </a>
+
+              <a
+                href="#pending-authorizations"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                  pendingItems.length > 0
+                    ? "border border-amber-300 bg-amber-50 text-amber-900"
+                    : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                <span>পোস্ট অনুমোদন:</span>
+                <span>{toBengaliDigits(pendingItems.length)}</span>
+              </a>
+
+              <Link
+                href="/admin/membership?status=pending"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                  (stats.pendingMembershipApplications ?? 0) > 0
+                    ? "border border-emerald-300 bg-emerald-50 text-[#004D38] hover:bg-emerald-100"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <span>নতুন সদস্য আবেদন:</span>
+                <span>
+                  {toBengaliDigits(stats.pendingMembershipApplications ?? 0)}
+                </span>
+              </Link>
+
+              <Link
+                href="/admin/messages"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                  stats.unreadMessages > 0
+                    ? "border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <span>অপঠিত বার্তা:</span>
+                <span>{toBengaliDigits(stats.unreadMessages)}</span>
+              </Link>
             </div>
           </div>
 

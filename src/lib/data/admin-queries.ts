@@ -59,8 +59,7 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     programsCountSnap,
     galleryCountSnap,
     unreadCountSnap,
-    membershipPendingSnap,
-    membershipTotalSnap,
+    membershipSnap,
   ] = await Promise.all([
     db.collection("analytics_meta").doc("totals").get(),
     Promise.all(
@@ -79,12 +78,7 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
       .where("status", "==", "unread")
       .count()
       .get(),
-    db
-      .collection("membership_applications")
-      .where("status", "==", "pending")
-      .count()
-      .get(),
-    db.collection("membership_applications").count().get(),
+    db.collection("membership_applications").get(),
   ]);
 
   const totalViews = Number(totalsSnap.data()?.total_views ?? 0);
@@ -110,6 +104,13 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     count: Number(d.data().count ?? 0),
   }));
 
+  const activeMembershipDocs = membershipSnap.docs.filter(
+    (d) => !d.data().is_deleted
+  );
+  const pendingMembershipCount = activeMembershipDocs.filter(
+    (d) => (d.data().status ?? "pending") === "pending"
+  ).length;
+
   return {
     totalViews,
     recent7DaysViews,
@@ -121,8 +122,8 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     totalPrograms: programsCountSnap.data().count,
     totalGallery: galleryCountSnap.data().count,
     unreadMessages: unreadCountSnap.data().count,
-    pendingMembershipApplications: membershipPendingSnap.data().count,
-    totalMembershipApplications: membershipTotalSnap.data().count,
+    pendingMembershipApplications: pendingMembershipCount,
+    totalMembershipApplications: activeMembershipDocs.length,
     topNews: newsRows.slice(0, 5).map((n) => ({
       id: n.id,
       title: n.title,
@@ -429,9 +430,8 @@ export async function getAdminShellBadges(options: {
       ? db
           .collection("membership_applications")
           .where("status", "==", "pending")
-          .count()
           .get()
-          .then((s) => Number(s.data().count ?? 0))
+          .then((s) => s.docs.filter((d) => !d.data().is_deleted).length)
       : Promise.resolve(0);
 
     const [

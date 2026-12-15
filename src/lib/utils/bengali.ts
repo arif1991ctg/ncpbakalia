@@ -78,10 +78,20 @@ export function formatBengaliDate(
   }
 
   if (options?.includeTime) {
-    const hour = toBengaliDigits(getPart("hour"));
+    const hour12 = Number(getPart("hour"));
+    const period = getPart("dayPeriod");
+    const hour24 =
+      period === "PM" ? (hour12 === 12 ? 12 : hour12 + 12) : hour12 === 12 ? 0 : hour12;
+    const hour = toBengaliDigits(hour12);
     const minute = toBengaliDigits(getPart("minute"));
-    const dayPeriod = getPart("dayPeriod") === "AM" ? "সকাল" : "বিকাল/রাত";
-    result = `${result} • ${dayPeriod} ${hour}:${minute}`;
+
+    let dayPeriodBn = "রাত";
+    if (hour24 >= 5 && hour24 < 12) dayPeriodBn = "সকাল";
+    else if (hour24 >= 12 && hour24 < 15) dayPeriodBn = "দুপুর";
+    else if (hour24 >= 15 && hour24 < 18) dayPeriodBn = "বিকাল";
+    else if (hour24 >= 18 && hour24 < 20) dayPeriodBn = "সন্ধ্যা";
+
+    result = `${result} • ${dayPeriodBn} ${hour}:${minute}`;
   }
 
   return result;

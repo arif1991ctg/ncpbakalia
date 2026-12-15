@@ -36,6 +36,7 @@ function invalidateAllPublic() {
 }
 
 function revalidateAllAdmin() {
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   revalidatePath("/admin/membership");
   revalidatePath("/admin/members");
@@ -137,7 +138,17 @@ export async function reviewAuthorizationRequestAction(
             status: MembershipStatus;
           };
 
-          tx.delete(appRef);
+          // Soft-archive so Super Admin retains the deleted application file & audit history
+          tx.update(appRef, {
+            is_deleted: true,
+            deleted_at: now,
+            deleted_by_id: session.userId,
+            deleted_by_name: session.profile.full_name,
+            delete_requested_by_name: req.requested_by_name,
+            delete_requested_by_designation: req.requested_by_designation,
+            status_before_delete: appData.status,
+            updated_at: now,
+          });
           if (appData.mobile_normalized) {
             tx.delete(
               db.collection("membership_phones").doc(appData.mobile_normalized)
@@ -150,7 +161,7 @@ export async function reviewAuthorizationRequestAction(
             action: "deleted",
             from_status: appData.status,
             to_status: null,
-            details: `সুপার এডমিনের (${session.profile.full_name}) অনুমোদনে আবেদনটি স্থায়ীভাবে মুছে ফেলা হয়েছে (অনুরোধকারী: ${req.requested_by_name})`,
+            details: `সুপার এডমিন (${session.profile.full_name})-এর অনুমোদনে আর্কাইভে স্থানান্তরিত হয়েছে (ডিলিট অনুরোধকারী: ${req.requested_by_name} - ${req.requested_by_designation})`,
             actor_id: session.userId,
             actor_name: session.profile.full_name,
             actor_role: session.profile.role,

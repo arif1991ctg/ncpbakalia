@@ -294,6 +294,7 @@ export async function deleteMembershipApplicationAction(
       });
 
       revalidatePath("/admin/membership");
+      revalidatePath("/admin", "layout");
       revalidatePath("/admin");
 
       return {
@@ -326,7 +327,17 @@ export async function deleteMembershipApplicationAction(
       };
       deletedAppId = data.application_id;
 
-      tx.delete(appRef);
+      // Soft-archive so Super Admin always retains the deleted application file & audit trail
+      tx.update(appRef, {
+        is_deleted: true,
+        deleted_at: nowIso,
+        deleted_by_id: session.userId,
+        deleted_by_name: session.profile.full_name,
+        delete_requested_by_name: session.profile.full_name,
+        delete_requested_by_designation: session.profile.designation || "সুপার এডমিন",
+        status_before_delete: data.status,
+        updated_at: nowIso,
+      });
       if (data.mobile_normalized) {
         tx.delete(db.collection("membership_phones").doc(data.mobile_normalized));
       }
@@ -338,7 +349,7 @@ export async function deleteMembershipApplicationAction(
         action: "deleted",
         from_status: data.status,
         to_status: null,
-        details: "অ্যাডমিন প্যানেল থেকে আবেদনটি স্থায়ীভাবে মুছে ফেলা হয়েছে",
+        details: `সুপার এডমিন (${session.profile.full_name}) আবেদনটি আর্কাইভে (Deleted) স্থানান্তর করেছেন`,
         actor_id: session.userId,
         actor_name: session.profile.full_name,
         actor_role: session.profile.role,
@@ -347,11 +358,12 @@ export async function deleteMembershipApplicationAction(
     });
 
     revalidatePath("/admin/membership");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
 
     return {
       success: true,
-      message: `আবেদন (${deletedAppId}) মুছে ফেলা হয়েছে।`,
+      message: `আবেদন (${deletedAppId}) ডিলিটকৃত আর্কাইভে সংরক্ষিত হয়েছে।`,
     };
   } catch (err) {
     if (err instanceof Error && err.message === "NOT_FOUND") {
@@ -360,6 +372,98 @@ export async function deleteMembershipApplicationAction(
     return {
       success: false,
       message: `মুছে ফেলতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}
+
+export async function restoreMembershipApplicationAction(
+  docId: string
+): Promise<MembershipActionResult> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন ডিলিটকৃত আবেদন পুনরুদ্ধার করতে পারবেন।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return { success: false, message: "ডাটাবেস সংযোগ পাওয়া যায়নি।" };
+  }
+
+  const nowIso = new Date().toISOString();
+  try {
+    let restoredId = "";
+    await db.runTransaction(async (tx) => {
+      const appRef = db.collection("membership_applications").doc(docId);
+      const snap = await tx.get(appRef);
+      if (!snap.exists) throw new Error("NOT_FOUND");
+      const data = snap.data() as {
+        application_id: string;
+        mobile_normalized?: string;
+        status: MembershipStatus;
+        status_before_delete?: MembershipStatus | null;
+      };
+      restoredId = data.application_id;
+
+      if (data.mobile_normalized) {
+        const phoneRef = db
+          .collection("membership_phones")
+          .doc(data.mobile_normalized);
+        const phoneSnap = await tx.get(phoneRef);
+        if (phoneSnap.exists && phoneSnap.data()?.application_doc_id !== docId) {
+          throw new Error("PHONE_TAKEN");
+        }
+        tx.set(phoneRef, {
+          application_doc_id: docId,
+          application_id: data.application_id,
+          created_at: nowIso,
+        });
+      }
+
+      tx.update(appRef, {
+        is_deleted: false,
+        deleted_at: null,
+        deleted_by_id: null,
+        deleted_by_name: null,
+        status: data.status_before_delete ?? data.status ?? "pending",
+        updated_at: nowIso,
+      });
+
+      tx.set(db.collection("membership_audit_logs").doc(), {
+        application_doc_id: docId,
+        application_id: data.application_id,
+        action: "restored",
+        from_status: null,
+        to_status: data.status_before_delete ?? data.status ?? "pending",
+        details: `সুপার এডমিন (${session.profile.full_name}) আর্কাইভ থেকে আবেদনটি পুনরুদ্ধার করেছেন`,
+        actor_id: session.userId,
+        actor_name: session.profile.full_name,
+        actor_role: session.profile.role,
+        created_at: nowIso,
+      });
+    });
+
+    revalidatePath("/admin/membership");
+    revalidatePath("/admin", "layout");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: `আবেদন (${restoredId}) সফলভাবে পুনরুদ্ধার করা হয়েছে।`,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.message === "PHONE_TAKEN") {
+      return {
+        success: false,
+        message:
+          "এই মোবাইল নম্বর দিয়ে ইতিমধ্যে নতুন আবেদন জমা থাকায় পুনরুদ্ধার করা সম্ভব নয়।",
+      };
+    }
+    return {
+      success: false,
+      message: `পুনরুদ্ধার করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
     };
   }
 }

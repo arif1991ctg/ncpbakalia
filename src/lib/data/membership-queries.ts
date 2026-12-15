@@ -48,18 +48,26 @@ function mapDocToSafeApplication(
     reviewed_by_name: raw.reviewed_by_name ?? null,
     reviewed_by_role: raw.reviewed_by_role ?? null,
     reviewed_at: raw.reviewed_at ?? null,
+    is_deleted: Boolean(raw.is_deleted),
+    deleted_at: raw.deleted_at ?? null,
+    deleted_by_id: raw.deleted_by_id ?? null,
+    deleted_by_name: raw.deleted_by_name ?? null,
+    delete_requested_by_name: raw.delete_requested_by_name ?? null,
+    delete_requested_by_designation: raw.delete_requested_by_designation ?? null,
+    status_before_delete: raw.status_before_delete ?? null,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
   };
 }
 
-export async function getAdminMembershipApplications(): Promise<
-  MembershipApplication[]
-> {
+export async function getAdminMembershipApplications(options?: {
+  includeDeleted?: boolean;
+}): Promise<MembershipApplication[]> {
   if (!getFirebaseAdminConfig().isConfigured) return [];
   const db = getAdminFirestore();
   if (!db) return [];
 
+  const includeDeleted = Boolean(options?.includeDeleted);
   const snap = await db.collection("membership_applications").get();
   return snap.docs
     .map((doc) =>
@@ -71,6 +79,7 @@ export async function getAdminMembershipApplications(): Promise<
         }
       )
     )
+    .filter((item) => includeDeleted || !item.is_deleted)
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
 }
 
@@ -94,7 +103,7 @@ export async function getAdminMembershipApplicationById(
 }
 
 export async function getAdminMembershipAuditLogs(
-  limitCount = 120
+  limitCount = 400
 ): Promise<MembershipAuditLog[]> {
   if (!getFirebaseAdminConfig().isConfigured) return [];
   const db = getAdminFirestore();

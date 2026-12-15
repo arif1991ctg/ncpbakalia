@@ -62,6 +62,7 @@ async function queueSuperAdminRequest(
   }
 ): Promise<ActionResult> {
   const queued = await submitAuthorizationRequest(db, session, params);
+  revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   return {
     success: true,
@@ -213,6 +214,7 @@ export async function reviewPendingContentAction(
   try {
     await db.collection(collection).doc(id).update(updatePayload);
     revalidatePublicSite();
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     revalidatePath("/admin/news");
     revalidatePath("/admin/notices");

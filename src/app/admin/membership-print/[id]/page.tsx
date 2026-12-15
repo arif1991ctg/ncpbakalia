@@ -72,7 +72,7 @@ async function PrintableDossierContent({
               {app.application_id}
             </div>
             <div className="mt-0.5 text-[11px] font-semibold text-slate-600">
-              জমার তারিখ: {formatBengaliDate(app.created_at)}
+              জমা: {formatBengaliDate(app.created_at, { includeTime: true })}
             </div>
           </div>
         </header>
@@ -251,8 +251,9 @@ async function PrintableDossierContent({
         {/* Declaration & Official Signature Block */}
         <section className="mt-5 rounded-lg border border-slate-300 bg-slate-50/70 p-3.5 text-[11px] leading-relaxed text-slate-700 print:bg-white">
           <span className="font-bold text-[#004D38]">অঙ্গীকার ও সম্মতি:</span>{" "}
-          আবেদনকারী অনলাইনে ({formatBengaliDate(app.consent_at)}) ঘোষণা করেছেন যে
-          প্রদত্ত সকল তথ্য সঠিক ও সত্য এবং সাংগঠনিক যাচাই-বাছাইয়ের জন্য
+          আবেদনকারী অনলাইনে (
+          {formatBengaliDate(app.consent_at, { includeTime: true })}) ঘোষণা
+          করেছেন যে প্রদত্ত সকল তথ্য সঠিক ও সত্য এবং সাংগঠনিক যাচাই-বাছাইয়ের জন্য
           ব্যবহারে সম্মত।
         </section>
 

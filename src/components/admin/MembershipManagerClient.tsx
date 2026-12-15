@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Phone,
   Printer,
+  RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -26,6 +27,7 @@ import {
 import {
   deleteMembershipApplicationAction,
   logMembershipExportAction,
+  restoreMembershipApplicationAction,
   revealApplicantIdentityAction,
   updateMembershipApplicationAction,
 } from "@/app/actions/membership-admin";
@@ -58,29 +60,43 @@ export function MembershipManagerClient({
   canViewSensitive,
   isSuperAdmin,
   pendingDeleteIds = [],
+  initialSelectedId = null,
+  initialStatusFilter = "all",
 }: {
   applications: MembershipApplication[];
   auditLogs: MembershipAuditLog[];
   canViewSensitive: boolean;
   isSuperAdmin: boolean;
   pendingDeleteIds?: string[];
+  initialSelectedId?: string | null;
+  initialStatusFilter?: string;
 }) {
+  const initialSelectedApp = initialSelectedId
+    ? applications.find((a) => a.id === initialSelectedId) ?? null
+    : null;
+
   const [rows, setRows] = useState<MembershipApplication[]>(applications);
   const [logs, setLogs] = useState<MembershipAuditLog[]>(auditLogs);
   const [requestedDeleteIds, setRequestedDeleteIds] = useState<string[]>(
     pendingDeleteIds
   );
-  const [activeTab, setActiveTab] = useState<"applications" | "audit">(
-    "applications"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "applications" | "archived" | "audit"
+  >(() => (initialSelectedApp?.is_deleted && isSuperAdmin ? "archived" : "applications"));
 
   const [searchQuery, setSearchQuery] = useState("");
   const [wardFilter, setWardFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter || "all");
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draftStatus, setDraftStatus] = useState<MembershipStatus>("pending");
-  const [draftNotes, setDraftNotes] = useState<string>("");
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialSelectedApp ? initialSelectedApp.id : null
+  );
+  const [draftStatus, setDraftStatus] = useState<MembershipStatus>(
+    initialSelectedApp?.status ?? "pending"
+  );
+  const [draftNotes, setDraftNotes] = useState<string>(
+    initialSelectedApp?.admin_notes ?? ""
+  );
   const [revealedIdentity, setRevealedIdentity] = useState<{
     docId: string;
     type: string;
@@ -95,24 +111,34 @@ export function MembershipManagerClient({
   const [isPending, startTransition] = useTransition();
 
   const stats = useMemo(() => {
-    const counts: Record<MembershipStatus | "total", number> = {
-      total: rows.length,
+    const counts: Record<MembershipStatus | "total" | "deleted", number> = {
+      total: 0,
       pending: 0,
       under_review: 0,
       approved: 0,
       rejected: 0,
+      deleted: 0,
     };
     for (const r of rows) {
-      if (r.status in counts) counts[r.status] += 1;
+      if (r.is_deleted) {
+        counts.deleted += 1;
+      } else {
+        counts.total += 1;
+        if (r.status in counts) counts[r.status] += 1;
+      }
     }
     return counts;
   }, [rows]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const showDeletedOnly = activeTab === "archived" && isSuperAdmin;
     return rows.filter((r) => {
+      if (showDeletedOnly ? !r.is_deleted : Boolean(r.is_deleted)) return false;
       if (wardFilter !== "all" && r.ward !== wardFilter) return false;
-      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (!showDeletedOnly && statusFilter !== "all" && r.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         r.full_name.toLowerCase().includes(q) ||
@@ -122,7 +148,7 @@ export function MembershipManagerClient({
         r.area_name.toLowerCase().includes(q)
       );
     });
-  }, [rows, searchQuery, wardFilter, statusFilter]);
+  }, [rows, activeTab, isSuperAdmin, searchQuery, wardFilter, statusFilter]);
 
   const selectedApp = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
@@ -217,7 +243,7 @@ export function MembershipManagerClient({
 
   const handleDelete = (app: MembershipApplication) => {
     const confirmMsg = isSuperAdmin
-      ? `আপনি কি নিশ্চিতভাবে ${app.full_name} (${app.application_id})-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`
+      ? `আপনি কি নিশ্চিতভাবে ${app.full_name} (${app.application_id})-এর আবেদনটি আর্কাইভে (Deleted) সরাতে চান? (সুপার এডমিন আর্কাইভে এটি সংরক্ষিত থাকবে)`
       : `আপনি সরাসরি মুছে ফেলতে পারবেন না — ${app.full_name} (${app.application_id})-এর আবেদন মুছে ফেলার জন্য সুপার এডমিনের কাছে অনুমোদন অনুরোধ পাঠাতে চান?`;
 
     if (!window.confirm(confirmMsg)) {
@@ -228,14 +254,96 @@ export function MembershipManagerClient({
       const res = await deleteMembershipApplicationAction(app.id);
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
+        const now = new Date().toISOString();
         if (res.pendingAuthorization) {
           setRequestedDeleteIds((prev) =>
             prev.includes(app.id) ? prev : [...prev, app.id]
           );
+          setLogs((prev) => [
+            {
+              id: `local-${Date.now()}`,
+              application_doc_id: app.id,
+              application_id: app.application_id,
+              action: "note_updated",
+              from_status: app.status,
+              to_status: app.status,
+              details: "ডিলিট অনুমোদনের জন্য সুপার এডমিনকে অনুরোধ পাঠানো হয়েছে",
+              actor_id: "current",
+              actor_name: "বর্তমান ব্যবহারকারী",
+              actor_role: "admin",
+              created_at: now,
+            },
+            ...prev,
+          ]);
         } else {
-          setRows((prev) => prev.filter((item) => item.id !== app.id));
-          if (selectedId === app.id) setSelectedId(null);
+          setRows((prev) =>
+            prev.map((item) =>
+              item.id === app.id
+                ? {
+                    ...item,
+                    is_deleted: true,
+                    deleted_at: now,
+                    deleted_by_name: "সুপার এডমিন",
+                  }
+                : item
+            )
+          );
+          setLogs((prev) => [
+            {
+              id: `local-${Date.now()}`,
+              application_doc_id: app.id,
+              application_id: app.application_id,
+              action: "deleted",
+              from_status: app.status,
+              to_status: null,
+              details: "সুপার এডমিন আবেদনটি ডিলিটকৃত আর্কাইভে স্থানান্তর করেছেন",
+              actor_id: "current",
+              actor_name: "সুপার এডমিন",
+              actor_role: "super_admin",
+              created_at: now,
+            },
+            ...prev,
+          ]);
         }
+      }
+    });
+  };
+
+  const handleRestore = (app: MembershipApplication) => {
+    if (!isSuperAdmin) return;
+    startTransition(async () => {
+      const res = await restoreMembershipApplicationAction(app.id);
+      setFeedback({ ok: res.success, msg: res.message });
+      if (res.success) {
+        const now = new Date().toISOString();
+        setRows((prev) =>
+          prev.map((item) =>
+            item.id === app.id
+              ? {
+                  ...item,
+                  is_deleted: false,
+                  deleted_at: null,
+                  deleted_by_name: null,
+                }
+              : item
+          )
+        );
+        setLogs((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            application_doc_id: app.id,
+            application_id: app.application_id,
+            action: "restored",
+            from_status: null,
+            to_status: app.status,
+            details: "সুপার এডমিন আর্কাইভ থেকে আবেদনটি পুনরুদ্ধার করেছেন",
+            actor_id: "current",
+            actor_name: "সুপার এডমিন",
+            actor_role: "super_admin",
+            created_at: now,
+          },
+          ...prev,
+        ]);
       }
     });
   };
@@ -335,8 +443,23 @@ export function MembershipManagerClient({
             }`}
           >
             <ClipboardList className="h-4 w-4" />
-            <span>আবেদন ({toBengaliDigits(rows.length)})</span>
+            <span>আবেদন ({toBengaliDigits(stats.total)})</span>
           </button>
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab("archived")}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                activeTab === "archived"
+                  ? "bg-[#E63946] text-white shadow-xs"
+                  : "border border-red-200 bg-red-50/60 text-[#C81E2B] hover:bg-red-50"
+              }`}
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>ডিলিটকৃত ({toBengaliDigits(stats.deleted)})</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -477,8 +600,8 @@ export function MembershipManagerClient({
                       ({log.actor_role})
                     </div>
                   </div>
-                  <div className="shrink-0 text-[11px] text-slate-400">
-                    {formatBengaliDate(log.created_at)}
+                  <div className="shrink-0 text-[11px] font-medium text-slate-500">
+                    {formatBengaliDate(log.created_at, { includeTime: true })}
                   </div>
                 </div>
               ))}
@@ -592,8 +715,10 @@ export function MembershipManagerClient({
                             </td>
                             <td className="px-4 py-3 font-mono text-xs font-bold text-[#004D38]">
                               <div>{app.application_id}</div>
-                              <div className="font-sans text-[11px] font-normal text-slate-400">
-                                {formatBengaliDate(app.created_at)}
+                              <div className="font-sans text-[11px] font-normal text-slate-500">
+                                {formatBengaliDate(app.created_at, {
+                                  includeTime: true,
+                                })}
                               </div>
                             </td>
                             <td className="px-4 py-3 text-xs">
@@ -628,12 +753,28 @@ export function MembershipManagerClient({
                                 >
                                   {meta.labelBn}
                                 </span>
-                                {requestedDeleteIds.includes(app.id) && (
-                                  <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                                    ডিলিট অনুমোদন বাকি
+                                {app.is_deleted && (
+                                  <span className="inline-flex rounded-full border border-red-300 bg-red-100 px-2 py-0.5 text-[10px] font-bold text-[#C81E2B]">
+                                    আর্কাইভড / ডিলিটকৃত
                                   </span>
                                 )}
+                                {!app.is_deleted &&
+                                  requestedDeleteIds.includes(app.id) && (
+                                    <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                      ডিলিট অনুমোদন বাকি
+                                    </span>
+                                  )}
                               </div>
+                              {app.is_deleted && app.deleted_at && (
+                                <div className="mt-1 text-[10px] text-red-700">
+                                  ডিলিট:{" "}
+                                  {formatBengaliDate(app.deleted_at, {
+                                    includeTime: true,
+                                  })}
+                                  {app.delete_requested_by_name &&
+                                    ` (${app.delete_requested_by_name})`}
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
@@ -663,18 +804,32 @@ export function MembershipManagerClient({
                                   <Eye className="h-3.5 w-3.5" />
                                   <span>দেখুন</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(app)}
-                                  title={
-                                    isSuperAdmin
-                                      ? "মুছে ফেলুন"
-                                      : "ডিলিট অনুমোদন অনুরোধ পাঠান"
-                                  }
-                                  className="rounded-lg border border-red-200 p-1.5 text-[#E63946] transition hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                                {app.is_deleted ? (
+                                  isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRestore(app)}
+                                      title="পুনরুদ্ধার করুন"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100"
+                                    >
+                                      <RotateCcw className="h-3.5 w-3.5" />
+                                      <span>পুনরুদ্ধার</span>
+                                    </button>
+                                  )
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDelete(app)}
+                                    title={
+                                      isSuperAdmin
+                                        ? "মুছে ফেলুন (আর্কাইভে থাকবে)"
+                                        : "ডিলিট অনুমোদন অনুরোধ পাঠান"
+                                    }
+                                    className="rounded-lg border border-red-200 p-1.5 text-[#E63946] transition hover:bg-red-50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -775,20 +930,39 @@ export function MembershipManagerClient({
                           <Download className="h-3.5 w-3.5" />
                           <span>ডাউনলোড</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(app)}
-                          aria-label={
-                            isSuperAdmin
-                              ? "মুছে ফেলুন"
-                              : "ডিলিট অনুমোদন অনুরোধ পাঠান"
-                          }
-                          className="rounded-xl border border-red-200 px-2.5 py-2 text-xs font-bold text-[#E63946]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {app.is_deleted ? (
+                          isSuperAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleRestore(app)}
+                              className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-800"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span>পুনরুদ্ধার</span>
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(app)}
+                            aria-label={
+                              isSuperAdmin
+                                ? "মুছে ফেলুন"
+                                : "ডিলিট অনুমোদন অনুরোধ পাঠান"
+                            }
+                            className="rounded-xl border border-red-200 px-2.5 py-2 text-xs font-bold text-[#E63946]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
-                      {requestedDeleteIds.includes(app.id) && (
+                      {app.is_deleted && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B]">
+                          ডিলিটকৃত আর্কাইভ •{" "}
+                          {formatBengaliDate(app.deleted_at, { includeTime: true })}
+                        </div>
+                      )}
+                      {!app.is_deleted && requestedDeleteIds.includes(app.id) && (
                         <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
                           ডিলিট অনুমোদনের (Super Admin) অপেক্ষায় রয়েছে
                         </div>
@@ -866,6 +1040,37 @@ export function MembershipManagerClient({
             </div>
 
             <div className="space-y-5 p-5 sm:p-6">
+              {selectedApp.is_deleted && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-300 bg-red-50 p-3.5 text-xs text-red-900">
+                  <div>
+                    <div className="font-extrabold">
+                      এটি একটি ডিলিটকৃত ফাইল (সুপার এডমিন আর্কাইভ)
+                    </div>
+                    <div className="mt-0.5 text-[11px]">
+                      ডিলিটের সময়:{" "}
+                      {formatBengaliDate(selectedApp.deleted_at, {
+                        includeTime: true,
+                      })}
+                      {selectedApp.delete_requested_by_name &&
+                        ` • অনুরোধকারী: ${selectedApp.delete_requested_by_name}`}
+                      {selectedApp.deleted_by_name &&
+                        ` • অনুমোদনকারী: ${selectedApp.deleted_by_name}`}
+                    </div>
+                  </div>
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleRestore(selectedApp)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 font-bold text-white transition hover:bg-emerald-800"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>পুনরুদ্ধার করুন</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Applicant Info Grid */}
               <div className="grid gap-3 rounded-2xl border border-[#E6EFEA] bg-[#F9FCFA] p-4 text-xs sm:grid-cols-2 sm:text-sm">
                 <div>
@@ -1135,8 +1340,8 @@ export function MembershipManagerClient({
                           </span>{" "}
                           {l.details}
                         </span>
-                        <span className="text-[11px] text-slate-400">
-                          {formatBengaliDate(l.created_at)}
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {formatBengaliDate(l.created_at, { includeTime: true })}
                         </span>
                       </li>
                     ))}

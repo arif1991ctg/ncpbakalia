@@ -70,7 +70,7 @@ export function downloadMembershipDossierFile(app: MembershipApplication): void 
       <div class="meta-box">
         <div style="font-size:10px;color:#64748b;font-weight:700;">আবেদন আইডি</div>
         <div style="font-family:monospace;font-size:14px;font-weight:900;color:#004D38;">${escHtml(app.application_id)}</div>
-        <div>জমার তারিখ: ${escHtml(formatBengaliDate(app.created_at))}</div>
+        <div>জমার সময়: ${escHtml(formatBengaliDate(app.created_at, { includeTime: true }))}</div>
       </div>
     </div>
 
@@ -106,7 +106,7 @@ export function downloadMembershipDossierFile(app: MembershipApplication): void 
     </table>
 
     <div style="margin-top:16px;padding:10px;border:1px solid #cbd5e1;background:#f8fafc;font-size:11px;">
-      <strong>অঙ্গীকার ও সম্মতি:</strong> আবেদনকারী অনলাইনে (${escHtml(formatBengaliDate(app.consent_at))}) ঘোষণা করেছেন যে প্রদত্ত সকল তথ্য সঠিক ও সত্য।
+      <strong>অঙ্গীকার ও সম্মতি:</strong> আবেদনকারী অনলাইনে (${escHtml(formatBengaliDate(app.consent_at, { includeTime: true }))}) ঘোষণা করেছেন যে প্রদত্ত সকল তথ্য সঠিক ও সত্য।
     </div>
 
     <div class="sign">
