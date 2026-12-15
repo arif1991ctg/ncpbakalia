@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 
 /**
  * Circular user avatar displaying the user's round profile photo when set,
@@ -37,7 +38,7 @@ export function UserAvatar({
       {cleanSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={cleanSrc}
+          src={optimizeCloudinaryUrl(cleanSrc, 160)}
           alt={label}
           className={`${sizeClass} rounded-full border border-[#006A4E]/25 bg-emerald-50 object-cover object-top shadow-xs`}
         />

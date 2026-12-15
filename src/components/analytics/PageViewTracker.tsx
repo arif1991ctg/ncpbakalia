@@ -2,8 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { trackPageView } from "@/app/actions/public";
-import { getFirebaseBrowserApp } from "@/lib/firebase/client";
-import { getFirebaseClientConfig } from "@/lib/firebase/config";
 
 export function PageViewTracker({
   pagePath,
@@ -20,21 +18,22 @@ export function PageViewTracker({
     if (trackedRef.current) return;
     trackedRef.current = true;
 
-    void trackPageView({ pagePath, pageTitle, newsId });
+    const run = () => {
+      void trackPageView({ pagePath, pageTitle, newsId });
+    };
 
-    const { measurementId } = getFirebaseClientConfig();
-    const app = getFirebaseBrowserApp();
-    if (app && measurementId) {
-      void import("firebase/analytics")
-        .then(async ({ getAnalytics, isSupported }) => {
-          if (await isSupported()) {
-            getAnalytics(app);
-          }
-        })
-        .catch(() => {
-          // Ignore analytics blocked by adblockers
-        });
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    if (typeof w.requestIdleCallback === "function") {
+      const idleId = w.requestIdleCallback(run, { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(idleId);
     }
+
+    const timer = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(timer);
   }, [pagePath, pageTitle, newsId]);
 
   return null;

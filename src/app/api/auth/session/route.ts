@@ -1,9 +1,35 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
-import { ADMIN_SESSION_COOKIE } from "@/lib/firebase/config";
+import { getAdminSession, getRoleLabelBn } from "@/lib/data/admin-auth";
+import {
+  ADMIN_PRESENCE_COOKIE,
+  ADMIN_SESSION_COOKIE,
+} from "@/lib/firebase/config";
 
 const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+
+export async function GET() {
+  const auth = await getAdminSession();
+  if (!auth.session) {
+    return NextResponse.json(
+      { authenticated: false, user: null },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
+  const { profile } = auth.session;
+  return NextResponse.json(
+    {
+      authenticated: true,
+      user: {
+        fullName: profile.full_name,
+        designation: profile.designation || getRoleLabelBn(profile.role),
+        photoUrl: profile.photo_url ?? null,
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
 
 export async function POST(request: Request) {
   const adminAuth = await getAdminAuth();
@@ -89,6 +115,13 @@ export async function POST(request: Request) {
       path: "/",
       maxAge: Math.floor(FIVE_DAYS_MS / 1000),
     });
+    cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
+      httpOnly: false,
+      secure: isHttps,
+      sameSite: "lax",
+      path: "/",
+      maxAge: Math.floor(FIVE_DAYS_MS / 1000),
+    });
 
     return NextResponse.json({ ok: true });
   } catch (err) {
@@ -101,5 +134,6 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_SESSION_COOKIE);
+  cookieStore.delete(ADMIN_PRESENCE_COOKIE);
   return NextResponse.json({ ok: true });
 }

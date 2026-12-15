@@ -42,11 +42,11 @@ export function NcpOpeningSplash() {
 
     const fadeTimer = window.setTimeout(
       () => setPhase("fading"),
-      prefersReducedMotion ? 350 : 1450
+      prefersReducedMotion ? 180 : 450
     );
     const doneTimer = window.setTimeout(
       () => setPhase("done"),
-      prefersReducedMotion ? 600 : 1950
+      prefersReducedMotion ? 320 : 720
     );
 
     return () => {
@@ -66,7 +66,7 @@ export function NcpOpeningSplash() {
       aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা"
       data-testid="ncp-opening-splash"
       onClick={() => setPhase("fading")}
-      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#021b14] via-[#033a2b] to-[#011710] px-4 transition-all duration-500 ${
+      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#021b14]/95 via-[#033a2b]/95 to-[#011710]/95 px-4 backdrop-blur-xs transition-all duration-300 ${
         phase === "fading"
           ? "pointer-events-none scale-105 opacity-0"
           : "opacity-100"

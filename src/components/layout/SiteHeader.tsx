@@ -52,6 +52,7 @@ function UserProfileCornerControl({
     return (
       <Link
         href="/admin"
+        prefetch={false}
         onClick={onClick}
         title={`${currentUser.fullName} • ${currentUser.designation}`}
         aria-label={`${currentUser.fullName} — ড্যাশবোর্ড`}
@@ -70,6 +71,7 @@ function UserProfileCornerControl({
   return (
     <Link
       href="/admin/login"
+      prefetch={false}
       onClick={onClick}
       title="সদস্য লগইন"
       aria-label="সদস্য লগইন"
@@ -89,7 +91,12 @@ function InteractiveNavAndDrawer({
 }) {
   const pathname = usePathname();
   const [openForPath, setOpenForPath] = useState<string | null>(null);
+  const [clientUser, setClientUser] = useState<HeaderUserSummary | null>(
+    currentUser ?? null
+  );
   const mobileOpen = openForPath === pathname;
+
+  const activeUser = currentUser ?? clientUser;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -98,6 +105,63 @@ function InteractiveNavAndDrawer({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (currentUser || typeof document === "undefined") return;
+    const hasSessionFlag = document.cookie.includes("ncp_has_session=1");
+    if (!hasSessionFlag) {
+      try {
+        window.sessionStorage.removeItem("ncp_header_user");
+      } catch {}
+      return;
+    }
+
+    let cancelled = false;
+    let rafId: number | undefined;
+
+    try {
+      const cachedRaw = window.sessionStorage.getItem("ncp_header_user");
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as HeaderUserSummary;
+        rafId = window.requestAnimationFrame(() => {
+          if (!cancelled) setClientUser(parsed);
+        });
+      }
+    } catch {}
+
+    void fetch("/api/auth/session", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            authenticated?: boolean;
+            user?: HeaderUserSummary | null;
+          } | null
+        ) => {
+          if (cancelled || !data) return;
+          if (data.authenticated && data.user) {
+            setClientUser(data.user);
+            try {
+              window.sessionStorage.setItem(
+                "ncp_header_user",
+                JSON.stringify(data.user)
+              );
+            } catch {}
+          } else {
+            setClientUser(null);
+            try {
+              window.sessionStorage.removeItem("ncp_header_user");
+            } catch {}
+          }
+        }
+      )
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+      if (rafId !== undefined) window.cancelAnimationFrame(rafId);
+    };
+  }, [currentUser]);
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -131,7 +195,7 @@ function InteractiveNavAndDrawer({
           );
         })}
         <div className="ml-1.5 flex items-center">
-          <UserProfileCornerControl currentUser={currentUser} />
+          <UserProfileCornerControl currentUser={activeUser} />
         </div>
       </nav>
 
@@ -149,7 +213,7 @@ function InteractiveNavAndDrawer({
         >
           যোগাযোগ
         </Link>
-        <UserProfileCornerControl currentUser={currentUser} />
+        <UserProfileCornerControl currentUser={activeUser} />
         <button
           type="button"
           onClick={() =>
@@ -211,18 +275,19 @@ function InteractiveNavAndDrawer({
                 {email}
               </a>
               <Link
-                href={currentUser ? "/admin" : "/admin/login"}
+                href={activeUser ? "/admin" : "/admin/login"}
+                prefetch={false}
                 onClick={() => setOpenForPath(null)}
                 className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#006A4E]/20 bg-[#F4F8F6] px-3 py-1 font-bold text-[#004D38]"
               >
-                {currentUser ? (
+                {activeUser ? (
                   <>
                     <UserAvatar
-                      src={currentUser.photoUrl}
-                      name={currentUser.fullName}
+                      src={activeUser.photoUrl}
+                      name={activeUser.fullName}
                       size="sm"
                     />
-                    <span className="max-w-[140px] truncate">{currentUser.fullName}</span>
+                    <span className="max-w-[140px] truncate">{activeUser.fullName}</span>
                   </>
                 ) : (
                   <>

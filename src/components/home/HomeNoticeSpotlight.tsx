@@ -20,6 +20,7 @@ import {
   triggerAttachmentDownload,
 } from "@/lib/utils/attachments";
 import { NoticeDetailModal } from "@/components/notices/NoticeDetailModal";
+import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 
 export function HomeNoticeSpotlight({
   notices,
@@ -125,8 +126,10 @@ export function HomeNoticeSpotlight({
                 <div className="relative hidden h-20 w-16 shrink-0 overflow-hidden rounded-xl border border-[#DBE7E1] bg-slate-50 shadow-xs sm:block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={primary.attachment_url}
+                    src={optimizeCloudinaryUrl(primary.attachment_url, 240)}
                     alt={`${primary.title} প্রিভিউ`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover object-top transition group-hover:scale-105"
                   />
                   <span className="absolute inset-x-0 bottom-0 bg-[#004D38]/85 py-0.5 text-center text-[9px] font-bold text-white">

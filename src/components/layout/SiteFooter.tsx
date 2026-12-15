@@ -111,27 +111,27 @@ export async function SiteFooter() {
               </h3>
               <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm text-emerald-100/90 md:grid-cols-1">
                 <li>
-                  <Link href="/" className="transition hover:text-white">
+                  <Link href="/" prefetch={false} className="transition hover:text-white">
                     হোম
                   </Link>
                 </li>
                 <li>
-                  <Link href="/about" className="transition hover:text-white">
+                  <Link href="/about" prefetch={false} className="transition hover:text-white">
                     আমাদের সম্পর্কে
                   </Link>
                 </li>
                 <li>
-                  <Link href="/committee" className="transition hover:text-white">
+                  <Link href="/committee" prefetch={false} className="transition hover:text-white">
                     কমিটি পরিচিতি
                   </Link>
                 </li>
                 <li>
-                  <Link href="/leaders" className="transition hover:text-white">
+                  <Link href="/leaders" prefetch={false} className="transition hover:text-white">
                     নেতৃবৃন্দ
                   </Link>
                 </li>
                 <li>
-                  <Link href="/news" className="transition hover:text-white">
+                  <Link href="/news" prefetch={false} className="transition hover:text-white">
                     সংবাদ ও আপডেট
                   </Link>
                 </li>
@@ -148,6 +148,7 @@ export async function SiteFooter() {
                 <li>
                   <Link
                     href="/programs"
+                    prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
                     কর্মসূচি
@@ -156,6 +157,7 @@ export async function SiteFooter() {
                 <li>
                   <Link
                     href="/notices"
+                    prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
                     নোটিশ বোর্ড
@@ -164,6 +166,7 @@ export async function SiteFooter() {
                 <li>
                   <Link
                     href="/gallery"
+                    prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
                     ফটো গ্যালারি
@@ -172,6 +175,7 @@ export async function SiteFooter() {
                 <li>
                   <Link
                     href="/contact"
+                    prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
                   >
                     যোগাযোগ
@@ -231,7 +235,7 @@ export async function SiteFooter() {
               মহানগর। সর্বস্বত্ব সংরক্ষিত।
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-              <Link href="/admin" className="transition hover:text-white">
+              <Link href="/admin" prefetch={false} className="transition hover:text-white">
                 এডমিন ড্যাশবোর্ড
               </Link>
               <span>•</span>

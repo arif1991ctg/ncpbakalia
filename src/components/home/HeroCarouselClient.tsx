@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 
 export interface HeroSlideItem {
   url: string;
@@ -31,6 +32,7 @@ export function HeroCarouselClient({
 
   const count = safeSlides.length;
   const currentIndex = count > 0 ? activeIndex % count : 0;
+  const slideUrlsKey = safeSlides.map((s) => s.url).join("|");
 
   useEffect(() => {
     if (count <= 1 || !autoPlayEnabled || isPaused) return;
@@ -39,6 +41,19 @@ export function HeroCarouselClient({
     }, autoPlayMs);
     return () => window.clearInterval(timer);
   }, [count, autoPlayEnabled, isPaused, autoPlayMs]);
+
+  useEffect(() => {
+    if (count <= 1) return;
+    const urls = slideUrlsKey.split("|").slice(1).filter(Boolean);
+    if (urls.length === 0) return;
+    const warmTimer = window.setTimeout(() => {
+      urls.forEach((u) => {
+        const preload = new window.Image();
+        preload.src = optimizeCloudinaryUrl(u, 960);
+      });
+    }, 650);
+    return () => window.clearTimeout(warmTimer);
+  }, [count, slideUrlsKey]);
 
   if (count === 0) return null;
 
@@ -74,6 +89,7 @@ export function HeroCarouselClient({
       <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9] lg:aspect-[16/10]">
         {safeSlides.map((slide, idx) => {
           const isCurrent = idx === currentIndex;
+          const optimizedUrl = optimizeCloudinaryUrl(slide.url, 960);
           return (
             <div
               key={`${slide.url}-${idx}`}
@@ -86,9 +102,11 @@ export function HeroCarouselClient({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={slide.url}
+                src={optimizedUrl}
                 alt={slide.caption || `এনসিপি বাকলিয়া হিরো ছবি ${toBengaliDigits(idx + 1)}`}
-                loading="eager"
+                loading={idx === 0 ? "eager" : "lazy"}
+                decoding="async"
+                fetchPriority={idx === 0 ? "high" : "auto"}
                 className="h-full w-full object-cover object-center"
               />
             </div>

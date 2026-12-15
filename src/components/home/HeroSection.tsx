@@ -108,20 +108,11 @@ export async function HeroSection() {
 
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-[#02241a] via-[#004D38] to-[#022c20] text-white">
-      {/* Subtle Blurred Ambient Backdrop from Lead Visual */}
-      {slides[0]?.url && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden opacity-20"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={slides[0].url}
-            alt=""
-            className="h-full w-full scale-110 object-cover blur-2xl"
-          />
-        </div>
-      )}
+      {/* Subtle Ambient Civic Radial Glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.22),transparent_55%)]"
+      />
 
       {/* Ambient Civic Glows */}
       <div

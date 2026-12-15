@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  ADMIN_PRESENCE_COOKIE,
   ADMIN_SESSION_COOKIE,
   getFirebaseClientConfig,
 } from "@/lib/firebase/config";
@@ -148,6 +149,13 @@ export async function POST(request: Request) {
     const cookieStore = await cookies();
     cookieStore.set(ADMIN_SESSION_COOKIE, token, {
       httpOnly: true,
+      secure: isHttps,
+      sameSite: "lax",
+      path: "/",
+      maxAge: FIVE_DAYS_SECONDS,
+    });
+    cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
+      httpOnly: false,
       secure: isHttps,
       sameSite: "lax",
       path: "/",

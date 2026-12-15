@@ -37,19 +37,20 @@ export async function getAdminSession(): Promise<{
   isConfigured: boolean;
   reason: "ok" | "unconfigured" | "unauthenticated" | "not_admin" | "inactive";
 }> {
+  const cookieStore = await cookies();
+  const sessionCookie = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+
   if (!getFirebaseAdminConfig().isConfigured) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
+  }
+
+  if (!sessionCookie) {
+    return { session: null, isConfigured: true, reason: "unauthenticated" };
   }
 
   const db = getAdminFirestore();
   if (!db) {
     return { session: null, isConfigured: false, reason: "unconfigured" };
-  }
-
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  if (!sessionCookie) {
-    return { session: null, isConfigured: true, reason: "unauthenticated" };
   }
 
   try {

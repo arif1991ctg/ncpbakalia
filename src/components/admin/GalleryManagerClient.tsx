@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useEffect, useState, useTransition } from "react";
 import { Plus, Trash2, Eye, EyeOff, Loader2, CheckCircle2, Clock } from "lucide-react";
 import type { GalleryImage } from "@/types/database";
 import {
@@ -29,8 +29,19 @@ export function GalleryManagerClient({
     caption: "",
     category: "সাংগঠনিক কার্যক্রম",
     image_url: "",
-    event_date: new Date().toISOString().slice(0, 10),
+    event_date: "",
   });
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setForm((prev) =>
+        prev.event_date
+          ? prev
+          : { ...prev, event_date: new Date().toISOString().slice(0, 10) }
+      );
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();

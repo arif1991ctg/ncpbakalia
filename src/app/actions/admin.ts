@@ -1,10 +1,11 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
+  ADMIN_PRESENCE_COOKIE,
   ADMIN_SESSION_COOKIE,
   getFirebaseClientConfig,
 } from "@/lib/firebase/config";
@@ -52,10 +53,31 @@ export interface ActionResult {
 export async function signOutAdminAction(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_SESSION_COOKIE);
+  cookieStore.delete(ADMIN_PRESENCE_COOKIE);
   redirect("/admin/login");
 }
 
+const ALL_PUBLIC_TAGS = [
+  "public-site",
+  "public-hero",
+  "public-ticker",
+  "public-news",
+  "public-members",
+  "public-notices",
+  "public-programs",
+  "public-gallery",
+  "public-stats",
+] as const;
+
+function invalidatePublicTags(...tags: string[]) {
+  const targets = tags.length > 0 ? tags : [...ALL_PUBLIC_TAGS];
+  for (const tag of targets) {
+    updateTag(tag);
+  }
+}
+
 function revalidatePublicSite() {
+  invalidatePublicTags();
   revalidatePath("/");
   revalidatePath("/about");
   revalidatePath("/committee");
@@ -256,6 +278,7 @@ export async function saveHeroBannerAction(payload: {
         created_at: now,
       });
     }
+    invalidatePublicTags("public-hero");
     revalidatePath("/");
     revalidatePath("/admin/hero");
     return { success: true, message: "হিরো ব্যানার সফলভাবে সংরক্ষণ করা হয়েছে।" };
@@ -466,6 +489,7 @@ export async function upsertNewsAction(payload: {
       });
     }
 
+    invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath(`/news/${encodeURIComponent(slug)}`);
@@ -505,6 +529,7 @@ export async function toggleNewsPublishAction(
       reviewed_at: now,
       updated_at: now,
     });
+    invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath("/admin/news");
@@ -543,6 +568,7 @@ export async function deleteNewsAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath("/admin/news");
@@ -608,6 +634,7 @@ export async function upsertMemberAction(payload: {
       });
     }
 
+    invalidatePublicTags("public-members", "public-stats");
     revalidatePath("/");
     revalidatePath("/committee");
     revalidatePath("/leaders");
@@ -674,12 +701,12 @@ export async function bulkImportMembersAction(
     });
 
     await batch.commit();
+    invalidatePublicTags("public-members", "public-stats");
     revalidatePath("/");
     revalidatePath("/committee");
     revalidatePath("/leaders");
     revalidatePath("/admin/members");
     revalidatePath("/admin");
-
     return {
       success: true,
       message: `${validRows.length} জন সদস্য সফলভাবে ইমপোর্ট করা হয়েছে।`,
@@ -709,6 +736,7 @@ export async function updateMemberPhotoAction(
         photo_url: photo_url.trim() || null,
         updated_at: new Date().toISOString(),
       });
+    invalidatePublicTags("public-members");
     revalidatePath("/");
     revalidatePath("/committee");
     revalidatePath("/leaders");
@@ -738,6 +766,7 @@ export async function reorderMemberOrderAction(
   });
   await batch.commit();
 
+  invalidatePublicTags("public-members");
   revalidatePath("/");
   revalidatePath("/committee");
   revalidatePath("/leaders");
@@ -756,6 +785,7 @@ export async function deleteMemberAction(id: string): Promise<ActionResult> {
 
   try {
     await db.collection("committee_members").doc(id).delete();
+    invalidatePublicTags("public-members", "public-stats");
     revalidatePath("/");
     revalidatePath("/committee");
     revalidatePath("/leaders");
@@ -819,6 +849,7 @@ export async function upsertNoticeAction(payload: {
     } else {
       await db.collection("notices").add({ ...record, created_at: now });
     }
+    invalidatePublicTags("public-notices", "public-stats");
     revalidatePath("/");
     revalidatePath("/notices");
     revalidatePath("/admin/notices");
@@ -855,6 +886,7 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    invalidatePublicTags("public-notices", "public-stats");
     revalidatePath("/");
     revalidatePath("/notices");
     revalidatePath("/admin/notices");
@@ -920,6 +952,7 @@ export async function upsertProgramAction(payload: {
     } else {
       await db.collection("programs").add({ ...record, created_at: now });
     }
+    invalidatePublicTags("public-programs", "public-stats");
     revalidatePath("/");
     revalidatePath("/programs");
     revalidatePath("/admin/notices");
@@ -956,6 +989,7 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
     }
 
     await docRef.delete();
+    invalidatePublicTags("public-programs", "public-stats");
     revalidatePath("/");
     revalidatePath("/programs");
     revalidatePath("/admin/notices");
@@ -1007,6 +1041,7 @@ export async function createGalleryImageAction(payload: {
       ...approval.fields,
     });
 
+    invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
@@ -1042,6 +1077,7 @@ export async function toggleGalleryPublishAction(
       reviewed_by_name: session.profile.full_name,
       reviewed_at: now,
     });
+    invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
@@ -1074,6 +1110,7 @@ export async function deleteGalleryImageAction(id: string): Promise<ActionResult
     }
 
     await docRef.delete();
+    invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
     revalidatePath("/admin/gallery");
@@ -1252,6 +1289,13 @@ async function refreshSessionCookie(
   const cookieStore = await cookies();
   cookieStore.set(ADMIN_SESSION_COOKIE, token, {
     httpOnly: true,
+    secure: isHttps,
+    sameSite: "lax",
+    path: "/",
+    maxAge: FIVE_DAYS_SECONDS,
+  });
+  cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
+    httpOnly: false,
     secure: isHttps,
     sameSite: "lax",
     path: "/",

@@ -56,3 +56,4 @@ export function getFirebaseAdminConfig() {
 }
 
 export const ADMIN_SESSION_COOKIE = "ncp_admin_session";
+export const ADMIN_PRESENCE_COOKIE = "ncp_has_session";

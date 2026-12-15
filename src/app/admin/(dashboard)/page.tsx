@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import Link from "next/link";
 import {
   Eye,
@@ -51,6 +52,7 @@ async function DashboardOverviewContent({
 }: {
   searchParamsPromise: Promise<{ error?: string }>;
 }) {
+  await connection();
   const session = await requireAdmin();
   const profile = session.profile;
   const role = profile.role;
