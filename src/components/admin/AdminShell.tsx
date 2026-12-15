@@ -445,15 +445,15 @@ export function AdminShell({
         <div className="sticky top-0 h-screen">{renderSidebar(false)}</div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (lightweight solid scrim for smooth Android 60fps performance) */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-50 flex lg:hidden"
           onClick={() => setSidebarOpen(false)}
         >
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" />
+          <div className="fixed inset-0 bg-black/55" />
           <div
-            className="relative z-10 h-full w-[84vw] max-w-[300px] shadow-2xl"
+            className="relative z-10 h-full w-[82vw] max-w-[300px] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {renderSidebar(true)}
@@ -463,47 +463,77 @@ export function AdminShell({
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#DBE7E1] bg-white/95 px-3 py-2.5 backdrop-blur-md sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b-2 border-[#E63946] bg-gradient-to-r from-[#003B2A] via-[#005941] to-[#004431] px-2.5 py-2 text-white shadow-sm sm:gap-4 sm:px-6 lg:border-b lg:border-[#DBE7E1] lg:bg-white lg:bg-none lg:px-8 lg:py-3 lg:text-[#0D1B16] lg:shadow-none">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="মেনু খুলুন"
-              className="shrink-0 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-2 text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white lg:hidden"
+              className="shrink-0 rounded-xl border border-white/20 bg-white/12 p-2 text-white transition active:scale-95 hover:bg-white/20 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-bold text-[#0D1B16] sm:text-lg">
+                <h1 className="truncate text-[13.5px] font-extrabold text-white sm:text-base lg:text-lg lg:text-[#0D1B16]">
                   <span className="lg:hidden">
-                    {activeItem?.shortLabel || "এডমিন প্যানেল"}
+                    {activeItem?.shortLabel || "ড্যাশবোর্ড"}
                   </span>
                   <span className="hidden lg:inline">
                     এনসিপি বাকলিয়া — {activeItem?.label || "কন্ট্রোল প্যানেল"}
                   </span>
                 </h1>
               </div>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">
-                {profile.full_name} • {displayDesignation} ({getRoleLabelBn(role)})
+              <p className="truncate text-[10.5px] font-medium text-amber-200 sm:text-xs lg:text-slate-500">
+                <span className="lg:hidden">{displayDesignation}</span>
+                <span className="hidden lg:inline">
+                  {profile.full_name} • {displayDesignation} ({getRoleLabelBn(role)})
+                </span>
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Compact unified alert pill on mobile */}
+            {((canApprove && badges.pendingCount > 0) ||
+              (canMembership && (badges.pendingMembershipCount ?? 0) > 0) ||
+              (canMessages && badges.unreadMessagesCount > 0)) && (
+              <Link
+                href={
+                  canApprove && badges.pendingCount > 0
+                    ? "/admin#pending-authorizations"
+                    : canMembership && (badges.pendingMembershipCount ?? 0) > 0
+                      ? "/admin/membership?status=pending"
+                      : "/admin/messages"
+                }
+                aria-label="নোটিফিকেশন দেখুন"
+                className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-[#E63946] px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs transition active:scale-95 sm:hidden"
+              >
+                <BellRing className="h-3.5 w-3.5 text-amber-200" />
+                <span>
+                  {toBengaliDigits(
+                    (canApprove ? badges.pendingCount : 0) +
+                      (canMembership ? (badges.pendingMembershipCount ?? 0) : 0) +
+                      (canMessages ? badges.unreadMessagesCount : 0)
+                  )}
+                </span>
+              </Link>
+            )}
+
+            {/* Desktop / Tablet individual badge pills */}
             {canApprove && badges.pendingCount > 0 && (
               <Link
                 href="/admin#pending-authorizations"
                 title="সুপার এডমিনের অনুমোদনের অপেক্ষায় থাকা কাজ"
                 data-testid="super-admin-pending-bell"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E63946]/35 bg-red-50 px-3 py-1 text-[11px] font-extrabold text-[#C81E2B] shadow-2xs transition hover:bg-red-100"
+                className="hidden items-center gap-1.5 rounded-full border border-amber-300/80 bg-[#E63946] px-3 py-1 text-[11px] font-extrabold text-white shadow-2xs transition hover:brightness-110 sm:inline-flex lg:border-[#E63946]/35 lg:bg-red-50 lg:text-[#C81E2B] lg:hover:bg-red-100"
               >
                 <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E63946] opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E63946]" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75 lg:bg-[#E63946]" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-white lg:bg-[#E63946]" />
                 </span>
-                <BellRing className="h-3.5 w-3.5 text-[#E63946]" />
-                <span className="hidden sm:inline">অনুমোদন বাকি:</span>
+                <BellRing className="h-3.5 w-3.5 text-amber-200 lg:text-[#E63946]" />
+                <span>অনুমোদন বাকি:</span>
                 <span>{toBengaliDigits(badges.pendingCount)}</span>
               </Link>
             )}
@@ -512,10 +542,10 @@ export function AdminShell({
               <Link
                 href="/admin/membership?status=pending"
                 title="নতুন সদস্যপদ আবেদন"
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-100"
+                className="hidden items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-100 sm:inline-flex"
               >
                 <UserPlus className="h-3 w-3 text-[#006A4E]" />
-                <span className="hidden sm:inline">আবেদন:</span>
+                <span>আবেদন:</span>
                 <span>{toBengaliDigits(badges.pendingMembershipCount ?? 0)}</span>
               </Link>
             )}
@@ -524,7 +554,7 @@ export function AdminShell({
               <Link
                 href="/admin/messages"
                 title="অপঠিত নাগরিক বার্তা"
-                className="inline-flex items-center gap-1 rounded-full border border-[#E63946]/25 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B] transition hover:bg-red-100"
+                className="hidden items-center gap-1 rounded-full border border-[#E63946]/25 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B] transition hover:bg-red-100 sm:inline-flex"
               >
                 <Mail className="h-3 w-3" />
                 <span>{toBengaliDigits(badges.unreadMessagesCount)}</span>
@@ -535,17 +565,17 @@ export function AdminShell({
               href="/"
               target="_blank"
               title="মূল ওয়েবসাইট দেখুন"
-              className="hidden items-center gap-1 rounded-full border border-[#DBE7E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#004D38] transition hover:border-[#006A4E] sm:inline-flex"
+              className="hidden items-center gap-1 rounded-full border border-white/25 bg-white/12 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20 sm:inline-flex lg:border-[#DBE7E1] lg:bg-white lg:text-[#004D38] lg:hover:border-[#006A4E]"
             >
-              <Globe className="h-3.5 w-3.5 text-[#006A4E]" />
+              <Globe className="h-3.5 w-3.5 text-amber-200 lg:text-[#006A4E]" />
               <span>সাইট</span>
             </Link>
 
             <div className="hidden text-right md:block">
-              <div className="text-xs font-bold text-[#0D1B16]">
+              <div className="text-xs font-bold text-white lg:text-[#0D1B16]">
                 {profile.full_name}
               </div>
-              <div className="text-[11px] font-semibold text-[#006A4E]">
+              <div className="text-[11px] font-semibold text-amber-200 lg:text-[#006A4E]">
                 {displayDesignation}
               </div>
             </div>
@@ -554,27 +584,27 @@ export function AdminShell({
               href="/admin/account"
               title={`${profile.full_name} (${displayDesignation}) — প্রোফাইল ছবি ও নিরাপত্তা`}
               aria-label={`${profile.full_name} প্রোফাইল ও অ্যাকাউন্ট`}
-              className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-[#006A4E]/25 transition hover:scale-105 hover:ring-[#006A4E]"
+              className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-amber-300/85 transition active:scale-95 hover:scale-105 lg:ring-[#006A4E]/25 lg:hover:ring-[#006A4E]"
             >
               <UserAvatar
                 src={profile.photo_url}
                 name={profile.full_name}
-                size="md"
+                size="sm"
                 showOnlineDot
               />
             </Link>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-2.5 py-3 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Smart App Bar */}
+      {/* Lightweight Mobile Bottom Smart App Bar */}
       <nav
         aria-label="মোবাইল দ্রুত নেভিগেশন"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#DBE7E1] bg-white/95 px-1.5 py-1.5 shadow-[0_-4px_20px_rgba(0,51,37,0.08)] backdrop-blur-md lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#DBE7E1] bg-white px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,51,37,0.08)] lg:hidden"
       >
         {mobileQuickItems.map((item) => {
           const Icon = item.icon;
@@ -584,17 +614,21 @@ export function AdminShell({
             <Link
               key={item.href}
               href={item.href}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold transition ${
+              className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition active:scale-95 ${
                 active
-                  ? "bg-[#006A4E]/10 text-[#006A4E]"
+                  ? "text-[#006A4E]"
                   : "text-slate-600 hover:text-[#004D38]"
               }`}
             >
-              <div className="relative">
+              <div
+                className={`relative flex h-7 w-10 items-center justify-center rounded-full transition ${
+                  active ? "bg-[#006A4E] text-white shadow-xs" : ""
+                }`}
+              >
                 <Icon className="h-4 w-4" />
                 {badgeCount > 0 && (
                   <span
-                    className={`absolute -right-2 -top-1.5 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[9px] font-extrabold ${
+                    className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-extrabold ring-2 ring-white ${
                       item.badgeTone === "amber"
                         ? "bg-amber-400 text-amber-950"
                         : "bg-[#E63946] text-white"
@@ -604,7 +638,7 @@ export function AdminShell({
                   </span>
                 )}
               </div>
-              <span className="truncate">{item.shortLabel}</span>
+              <span className="max-w-full truncate">{item.shortLabel}</span>
             </Link>
           );
         })}
@@ -612,9 +646,11 @@ export function AdminShell({
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-bold text-slate-600 transition hover:text-[#006A4E]"
+          className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold text-slate-600 transition active:scale-95 hover:text-[#006A4E]"
         >
-          <Menu className="h-4 w-4" />
+          <div className="flex h-7 w-10 items-center justify-center rounded-full bg-slate-100 text-[#004D38]">
+            <Menu className="h-4 w-4" />
+          </div>
           <span>সব মেনু</span>
         </button>
       </nav>

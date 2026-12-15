@@ -42,11 +42,11 @@ export function NcpOpeningSplash() {
 
     const fadeTimer = window.setTimeout(
       () => setPhase("fading"),
-      prefersReducedMotion ? 180 : 450
+      prefersReducedMotion ? 120 : 280
     );
     const doneTimer = window.setTimeout(
       () => setPhase("done"),
-      prefersReducedMotion ? 320 : 720
+      prefersReducedMotion ? 240 : 500
     );
 
     return () => {
@@ -66,20 +66,16 @@ export function NcpOpeningSplash() {
       aria-label="জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা"
       data-testid="ncp-opening-splash"
       onClick={() => setPhase("fading")}
-      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#021b14]/95 via-[#033a2b]/95 to-[#011710]/95 px-4 backdrop-blur-xs transition-all duration-300 ${
+      className={`fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#021b14] via-[#033a2b] to-[#011710] px-4 transition-opacity duration-200 ${
         phase === "fading"
-          ? "pointer-events-none scale-105 opacity-0"
+          ? "pointer-events-none opacity-0"
           : "opacity-100"
       }`}
     >
-      {/* Ambient emerald & crimson aura */}
+      {/* Lightweight ambient emerald & crimson glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl sm:h-[26rem] sm:w-[26rem]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#E63946]/20 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,rgba(16,185,129,0.22),transparent_52%),radial-gradient(circle_at_50%_88%,rgba(230,57,70,0.18),transparent_48%)]"
       />
 
       {/* Twinkling star particles */}

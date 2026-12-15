@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
@@ -33,7 +34,7 @@ export function getRoleLabelBn(role: AdminRole): string {
   return ROLE_LABELS_BN[role] ?? role;
 }
 
-export async function getAdminSession(): Promise<{
+export const getAdminSession = cache(async function getAdminSession(): Promise<{
   session: AdminSession | null;
   isConfigured: boolean;
   reason: "ok" | "unconfigured" | "unauthenticated" | "not_admin" | "inactive";
@@ -127,7 +128,7 @@ export async function getAdminSession(): Promise<{
   } catch {
     return { session: null, isConfigured: true, reason: "unauthenticated" };
   }
-}
+});
 
 export async function requireAdmin(
   allowedRoles?: AdminRole[]

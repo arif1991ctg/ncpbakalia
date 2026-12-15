@@ -44,14 +44,29 @@ export function HeroCarouselClient({
 
   useEffect(() => {
     if (count <= 1) return;
+    const conn = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    if (
+      conn?.saveData ||
+      conn?.effectiveType === "slow-2g" ||
+      conn?.effectiveType === "2g"
+    ) {
+      return;
+    }
     const urls = slideUrlsKey.split("|").slice(1).filter(Boolean);
     if (urls.length === 0) return;
     const warmTimer = window.setTimeout(() => {
       urls.forEach((u) => {
         const preload = new window.Image();
-        preload.src = optimizeCloudinaryUrl(u, 960);
+        preload.src = optimizeCloudinaryUrl(
+          u,
+          window.innerWidth < 640 ? 640 : 960
+        );
       });
-    }, 650);
+    }, 1500);
     return () => window.clearTimeout(warmTimer);
   }, [count, slideUrlsKey]);
 
@@ -89,7 +104,12 @@ export function HeroCarouselClient({
       <div className="relative aspect-[16/10] w-full overflow-hidden sm:aspect-[16/9] lg:aspect-[16/10]">
         {safeSlides.map((slide, idx) => {
           const isCurrent = idx === currentIndex;
-          const optimizedUrl = optimizeCloudinaryUrl(slide.url, 960);
+          const mobileUrl = optimizeCloudinaryUrl(slide.url, 640);
+          const desktopUrl = optimizeCloudinaryUrl(slide.url, 960);
+          const srcSet =
+            mobileUrl !== desktopUrl
+              ? `${mobileUrl} 640w, ${desktopUrl} 960w`
+              : undefined;
           return (
             <div
               key={`${slide.url}-${idx}`}
@@ -102,7 +122,9 @@ export function HeroCarouselClient({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={optimizedUrl}
+                src={desktopUrl}
+                srcSet={srcSet}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 92vw, 50vw"
                 alt={slide.caption || `এনসিপি বাকলিয়া হিরো ছবি ${toBengaliDigits(idx + 1)}`}
                 loading={idx === 0 ? "eager" : "lazy"}
                 decoding="async"

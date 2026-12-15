@@ -1,5 +1,7 @@
+import { cache } from "react";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
+import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
 import { resolveUserPermissions } from "@/lib/auth/permissions";
 import { decryptAdminPassword } from "@/lib/auth/session";
 import type {
@@ -62,13 +64,16 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     membershipSnap,
   ] = await Promise.all([
     db.collection("analytics_meta").doc("totals").get(),
-    Promise.all(
-      last7Dates.map((dateStr) =>
-        db.collection("analytics_daily").doc(dateStr).get()
+    db.getAll(
+      ...last7Dates.map((dateStr) =>
+        db.collection("analytics_daily").doc(dateStr)
       )
     ),
     db.collection("analytics_pages").orderBy("count", "desc").limit(6).get(),
-    db.collection("news_articles").get(),
+    db
+      .collection("news_articles")
+      .select("title", "slug", "category", "views_count", "published_at", "is_published")
+      .get(),
     db.collection("committee_members").count().get(),
     db.collection("notices").count().get(),
     db.collection("programs").count().get(),
@@ -78,7 +83,10 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
       .where("status", "==", "unread")
       .count()
       .get(),
-    db.collection("membership_applications").get(),
+    db
+      .collection("membership_applications")
+      .select("is_deleted", "status")
+      .get(),
   ]);
 
   const totalViews = Number(totalsSnap.data()?.total_views ?? 0);
@@ -270,99 +278,121 @@ export async function getAdminProfilesList(options?: {
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
 }
 
-export async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
-  const db = getAdminFirestore();
-  if (!db) return [];
+export const getPendingApprovalsList = cache(
+  async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
+    const db = getAdminFirestore();
+    if (!db) return [];
 
-  const [newsSnap, noticesSnap, programsSnap, tickerSnap, gallerySnap] =
-    await Promise.all([
-      db.collection("news_articles").where("approval_status", "==", "pending").get(),
-      db.collection("notices").where("approval_status", "==", "pending").get(),
-      db.collection("programs").where("approval_status", "==", "pending").get(),
-      db.collection("ticker_messages").where("approval_status", "==", "pending").get(),
-      db.collection("gallery_images").where("approval_status", "==", "pending").get(),
-    ]);
+    const [newsSnap, noticesSnap, programsSnap, tickerSnap, gallerySnap] =
+      await Promise.all([
+        db
+          .collection("news_articles")
+          .where("approval_status", "==", "pending")
+          .select("title", "category", "submitted_by_name", "author_name", "submitted_by_designation", "updated_at", "created_at")
+          .get(),
+        db
+          .collection("notices")
+          .where("approval_status", "==", "pending")
+          .select("title", "category", "submitted_by_name", "submitted_by_designation", "updated_at", "created_at")
+          .get(),
+        db
+          .collection("programs")
+          .where("approval_status", "==", "pending")
+          .select("title", "venue", "submitted_by_name", "submitted_by_designation", "updated_at", "created_at")
+          .get(),
+        db
+          .collection("ticker_messages")
+          .where("approval_status", "==", "pending")
+          .select("text", "tag", "submitted_by_name", "submitted_by_designation", "updated_at", "created_at")
+          .get(),
+        db
+          .collection("gallery_images")
+          .where("approval_status", "==", "pending")
+          .select("title", "category", "submitted_by_name", "submitted_by_designation", "created_at")
+          .get(),
+      ]);
 
-  const items: PendingReviewItem[] = [];
+    const items: PendingReviewItem[] = [];
 
-  for (const d of newsSnap.docs) {
-    const data = d.data() as Omit<NewsArticle, "id">;
-    items.push({
-      id: d.id,
-      collection: "news_articles",
-      typeLabel: "সংবাদ",
-      title: data.title,
-      subtitle: data.category,
-      submittedByName: data.submitted_by_name || data.author_name || "সম্পাদক",
-      submittedByDesignation: data.submitted_by_designation || "প্রচার ও প্রকাশনা",
-      createdAt: data.updated_at || data.created_at,
-      adminHref: "/admin/news",
-    });
+    for (const d of newsSnap.docs) {
+      const data = d.data() as Omit<NewsArticle, "id">;
+      items.push({
+        id: d.id,
+        collection: "news_articles",
+        typeLabel: "সংবাদ",
+        title: data.title,
+        subtitle: data.category,
+        submittedByName: data.submitted_by_name || data.author_name || "সম্পাদক",
+        submittedByDesignation: data.submitted_by_designation || "প্রচার ও প্রকাশনা",
+        createdAt: data.updated_at || data.created_at,
+        adminHref: "/admin/news",
+      });
+    }
+
+    for (const d of noticesSnap.docs) {
+      const data = d.data() as Omit<NoticeItem, "id">;
+      items.push({
+        id: d.id,
+        collection: "notices",
+        typeLabel: "নোটিশ",
+        title: data.title,
+        subtitle: data.category,
+        submittedByName: data.submitted_by_name || "দপ্তর",
+        submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
+        createdAt: data.updated_at || data.created_at,
+        adminHref: "/admin/notices",
+      });
+    }
+
+    for (const d of programsSnap.docs) {
+      const data = d.data() as Omit<ProgramItem, "id">;
+      items.push({
+        id: d.id,
+        collection: "programs",
+        typeLabel: "কর্মসূচি",
+        title: data.title,
+        subtitle: data.venue,
+        submittedByName: data.submitted_by_name || "দপ্তর",
+        submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
+        createdAt: data.updated_at || data.created_at,
+        adminHref: "/admin/notices",
+      });
+    }
+
+    for (const d of tickerSnap.docs) {
+      const data = d.data() as Omit<TickerMessage, "id">;
+      items.push({
+        id: d.id,
+        collection: "ticker_messages",
+        typeLabel: "ঘোষণা টিকার",
+        title: data.text,
+        subtitle: data.tag,
+        submittedByName: data.submitted_by_name || "ব্যবহারকারী",
+        submittedByDesignation: data.submitted_by_designation || "দপ্তর / প্রচার",
+        createdAt: data.updated_at || data.created_at,
+        adminHref: "/admin/ticker",
+      });
+    }
+
+    for (const d of gallerySnap.docs) {
+      const data = d.data() as Omit<GalleryImage, "id">;
+      items.push({
+        id: d.id,
+        collection: "gallery_images",
+        typeLabel: "ফটো গ্যালারি",
+        title: data.title,
+        subtitle: data.category,
+        submittedByName: data.submitted_by_name || "প্রচার ও প্রকাশনা",
+        submittedByDesignation:
+          data.submitted_by_designation || "প্রচার ও প্রকাশনা সম্পাদক",
+        createdAt: data.created_at,
+        adminHref: "/admin/gallery",
+      });
+    }
+
+    return items.sort((a, b) => sortDescDate(a.createdAt, b.createdAt));
   }
-
-  for (const d of noticesSnap.docs) {
-    const data = d.data() as Omit<NoticeItem, "id">;
-    items.push({
-      id: d.id,
-      collection: "notices",
-      typeLabel: "নোটিশ",
-      title: data.title,
-      subtitle: data.category,
-      submittedByName: data.submitted_by_name || "দপ্তর",
-      submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
-      createdAt: data.updated_at || data.created_at,
-      adminHref: "/admin/notices",
-    });
-  }
-
-  for (const d of programsSnap.docs) {
-    const data = d.data() as Omit<ProgramItem, "id">;
-    items.push({
-      id: d.id,
-      collection: "programs",
-      typeLabel: "কর্মসূচি",
-      title: data.title,
-      subtitle: data.venue,
-      submittedByName: data.submitted_by_name || "দপ্তর",
-      submittedByDesignation: data.submitted_by_designation || "দপ্তর সম্পাদক",
-      createdAt: data.updated_at || data.created_at,
-      adminHref: "/admin/notices",
-    });
-  }
-
-  for (const d of tickerSnap.docs) {
-    const data = d.data() as Omit<TickerMessage, "id">;
-    items.push({
-      id: d.id,
-      collection: "ticker_messages",
-      typeLabel: "ঘোষণা টিকার",
-      title: data.text,
-      subtitle: data.tag,
-      submittedByName: data.submitted_by_name || "ব্যবহারকারী",
-      submittedByDesignation: data.submitted_by_designation || "দপ্তর / প্রচার",
-      createdAt: data.updated_at || data.created_at,
-      adminHref: "/admin/ticker",
-    });
-  }
-
-  for (const d of gallerySnap.docs) {
-    const data = d.data() as Omit<GalleryImage, "id">;
-    items.push({
-      id: d.id,
-      collection: "gallery_images",
-      typeLabel: "ফটো গ্যালারি",
-      title: data.title,
-      subtitle: data.category,
-      submittedByName: data.submitted_by_name || "প্রচার ও প্রকাশনা",
-      submittedByDesignation:
-        data.submitted_by_designation || "প্রচার ও প্রকাশনা সম্পাদক",
-      createdAt: data.created_at,
-      adminHref: "/admin/gallery",
-    });
-  }
-
-  return items.sort((a, b) => sortDescDate(a.createdAt, b.createdAt));
-}
+);
 
 export async function getAdminShellBadges(options: {
   includePending: boolean;
@@ -397,51 +427,11 @@ export async function getAdminShellBadges(options: {
 
   try {
     const pendingContentPromise = options.includePending
-      ? Promise.all([
-          db.collection("news_articles").where("approval_status", "==", "pending").count().get(),
-          db.collection("notices").where("approval_status", "==", "pending").count().get(),
-          db.collection("programs").where("approval_status", "==", "pending").count().get(),
-          db.collection("ticker_messages").where("approval_status", "==", "pending").count().get(),
-          db.collection("gallery_images").where("approval_status", "==", "pending").count().get(),
-        ]).then((snaps) =>
-          snaps.reduce((sum, s) => sum + Number(s.data().count ?? 0), 0)
-        )
+      ? getPendingApprovalsList().then((items) => items.length)
       : Promise.resolve(0);
 
     const pendingAuthPromise = options.includePending
-      ? db
-          .collection("admin_authorization_requests")
-          .where("status", "==", "pending")
-          .get()
-          .then(async (snap) => {
-            const list = snap.docs.map((d) => d.data());
-            const memIds = Array.from(
-              new Set(
-                list
-                  .filter((r) => r.action_type === "delete_membership" && r.target_id)
-                  .map((r) => String(r.target_id))
-              )
-            );
-            const staleSet = new Set<string>();
-            if (memIds.length > 0) {
-              const memSnaps = await Promise.all(
-                memIds.map((id) =>
-                  db.collection("membership_applications").doc(id).get()
-                )
-              );
-              memSnaps.forEach((s) => {
-                if (!s.exists || Boolean(s.data()?.is_deleted)) staleSet.add(s.id);
-              });
-            }
-            return list.filter(
-              (r) =>
-                !(
-                  r.action_type === "delete_membership" &&
-                  r.target_id &&
-                  staleSet.has(String(r.target_id))
-                )
-            ).length;
-          })
+      ? getPendingAuthorizationRequests().then((items) => items.length)
       : Promise.resolve(0);
 
     const messagesPromise = options.includeMessages
@@ -457,6 +447,7 @@ export async function getAdminShellBadges(options: {
       ? db
           .collection("membership_applications")
           .where("status", "==", "pending")
+          .select("is_deleted")
           .get()
           .then((s) => s.docs.filter((d) => !d.data().is_deleted).length)
       : Promise.resolve(0);

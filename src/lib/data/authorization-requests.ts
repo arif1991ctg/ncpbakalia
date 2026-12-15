@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Firestore } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
@@ -119,56 +120,57 @@ export async function resolvePendingRequestsForTarget(
   return { resolvedCount, originalRequestorName, originalRequestorDesignation };
 }
 
-export async function getPendingAuthorizationRequests(): Promise<
-  AdminAuthorizationRequest[]
-> {
-  if (!getFirebaseAdminConfig().isConfigured) return [];
-  const db = getAdminFirestore();
-  if (!db) return [];
+export const getPendingAuthorizationRequests = cache(
+  async function getPendingAuthorizationRequests(): Promise<
+    AdminAuthorizationRequest[]
+  > {
+    if (!getFirebaseAdminConfig().isConfigured) return [];
+    const db = getAdminFirestore();
+    if (!db) return [];
 
-  const snap = await db
-    .collection("admin_authorization_requests")
-    .where("status", "==", "pending")
-    .get();
+    const snap = await db
+      .collection("admin_authorization_requests")
+      .where("status", "==", "pending")
+      .get();
 
-  const candidates = snap.docs.map((doc) => ({
-    id: doc.id,
-    ...(doc.data() as Omit<AdminAuthorizationRequest, "id">),
-  }));
+    const candidates = snap.docs.map((doc) => ({
+      id: doc.id,
+      ...(doc.data() as Omit<AdminAuthorizationRequest, "id">),
+    }));
 
-  // Exclude stale delete_membership requests whose target application is already archived
-  const membershipIds = Array.from(
-    new Set(
-      candidates
-        .filter((r) => r.action_type === "delete_membership" && r.target_id)
-        .map((r) => r.target_id!)
-    )
-  );
-  const deletedSet = new Set<string>();
-  if (membershipIds.length > 0) {
-    const docSnaps = await Promise.all(
-      membershipIds.map((id) =>
-        db.collection("membership_applications").doc(id).get()
+    // Exclude stale delete_membership requests whose target application is already archived
+    const membershipIds = Array.from(
+      new Set(
+        candidates
+          .filter((r) => r.action_type === "delete_membership" && r.target_id)
+          .map((r) => r.target_id!)
       )
     );
-    docSnaps.forEach((s) => {
-      if (!s.exists || Boolean(s.data()?.is_deleted)) {
-        deletedSet.add(s.id);
-      }
-    });
-  }
+    const deletedSet = new Set<string>();
+    if (membershipIds.length > 0) {
+      const refs = membershipIds.map((id) =>
+        db.collection("membership_applications").doc(id)
+      );
+      const docSnaps = await db.getAll(...refs);
+      docSnaps.forEach((s) => {
+        if (!s.exists || Boolean(s.data()?.is_deleted)) {
+          deletedSet.add(s.id);
+        }
+      });
+    }
 
-  return candidates
-    .filter(
-      (r) =>
-        !(
-          r.action_type === "delete_membership" &&
-          r.target_id &&
-          deletedSet.has(r.target_id)
-        )
-    )
-    .sort((a, b) => sortDescDate(a.created_at, b.created_at));
-}
+    return candidates
+      .filter(
+        (r) =>
+          !(
+            r.action_type === "delete_membership" &&
+            r.target_id &&
+            deletedSet.has(r.target_id)
+          )
+      )
+      .sort((a, b) => sortDescDate(a.created_at, b.created_at));
+  }
+);
 
 export async function getPendingMembershipDeleteIds(): Promise<string[]> {
   const requests = await getPendingAuthorizationRequests();

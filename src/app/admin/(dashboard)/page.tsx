@@ -245,13 +245,13 @@ async function DashboardOverviewContent({
   );
 
   return (
-    <div className="space-y-6 sm:space-y-7">
+    <div className="space-y-4 sm:space-y-6">
       {resolvedSearchParams?.error === "forbidden" && (
-        <div className="flex items-start gap-3 rounded-2xl border border-[#E63946]/30 bg-red-50 px-4 py-3.5 text-sm text-red-900 sm:px-5 sm:py-4">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#E63946]/30 bg-red-50 px-3.5 py-3 text-xs text-red-900 sm:px-5 sm:py-4 sm:text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946] sm:h-5 sm:w-5" />
           <div className="min-w-0">
             <p className="font-bold">এই বিভাগে প্রবেশের অনুমতি নেই</p>
-            <p className="mt-0.5 text-xs text-red-800">
+            <p className="mt-0.5 text-[11px] text-red-800 sm:text-xs">
               আপনার বর্তমান পদবি ও টিক করা অনুমতি অনুযায়ী নিচের কাজের শর্টকাট
               ও মেনু ব্যবহার করুন।
             </p>
@@ -259,20 +259,17 @@ async function DashboardOverviewContent({
         </div>
       )}
 
-      {/* Compact Hero Welcome Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#002B1F] via-[#004D38] to-[#006A4E] p-4 text-white shadow-lg sm:p-5">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/8 blur-2xl" />
-        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-[#E63946]/15 blur-2xl" />
-
-        <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      {/* Lightweight Modern Hero Welcome Banner */}
+      <section className="relative overflow-hidden rounded-2xl border-t-[3px] border-[#E63946] bg-gradient-to-br from-[#002B1F] via-[#004D38] to-[#006A4E] p-3.5 text-white shadow-md sm:rounded-3xl sm:p-5">
+        <div className="relative z-10 flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/12 px-3 py-0.5 font-bold text-emerald-100 backdrop-blur-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/12 px-2.5 py-0.5 font-bold text-amber-200">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#FF6B74]" />
                 <span>{displayDesignation}</span>
               </span>
-              <span className="rounded-full bg-black/20 px-2.5 py-0.5 font-semibold text-emerald-200">
-                রোল: {getRoleLabelBn(role)}
+              <span className="rounded-full bg-black/25 px-2.5 py-0.5 font-semibold text-emerald-100">
+                {getRoleLabelBn(role)}
               </span>
               {todayBn && (
                 <span className="hidden rounded-full bg-white/10 px-2.5 py-0.5 text-emerald-100 sm:inline-block">
@@ -281,16 +278,16 @@ async function DashboardOverviewContent({
               )}
             </div>
 
-            <h2 className="text-lg font-extrabold tracking-tight text-white sm:text-2xl">
+            <h2 className="text-base font-extrabold tracking-tight text-white sm:text-2xl">
               স্বাগতম, {profile.full_name}
             </h2>
 
-            {/* Primary CTA Buttons */}
-            <div className="flex flex-wrap gap-2 pt-0.5">
+            {/* Primary CTA Buttons (Balanced 2x2 grid on mobile) */}
+            <div className="grid grid-cols-2 gap-2 pt-0.5 sm:flex sm:flex-wrap">
               {canAccessNews(profile) && (
                 <Link
                   href="/admin/news"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#004D38] shadow-xs transition hover:bg-emerald-50"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-[#004D38] shadow-xs transition active:scale-[0.98] hover:bg-emerald-50 sm:px-3.5 sm:py-2"
                 >
                   <span>+ নতুন সংবাদ</span>
                 </Link>
@@ -298,7 +295,7 @@ async function DashboardOverviewContent({
               {canAccessNoticesPrograms(profile) && (
                 <Link
                   href="/admin/notices"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#E63946] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#C81E2B]"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-[0.98] hover:bg-[#C81E2B] sm:px-3.5 sm:py-2"
                 >
                   <span>+ নতুন নোটিশ</span>
                 </Link>
@@ -306,14 +303,14 @@ async function DashboardOverviewContent({
               {canManageMembers(profile) && (
                 <Link
                   href="/admin/members"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/12 px-3 py-1.5 text-xs font-bold text-white transition active:scale-[0.98] hover:bg-white/20 sm:px-3.5 sm:py-2"
                 >
                   <span>+ সদস্য ও ছবি</span>
                 </Link>
               )}
               <Link
                 href="/admin/account"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/20 px-3.5 py-2 text-xs font-bold text-emerald-100 transition hover:bg-black/35"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-black/25 px-3 py-1.5 text-xs font-bold text-emerald-100 transition active:scale-[0.98] hover:bg-black/35 sm:px-3.5 sm:py-2"
               >
                 <KeyRound className="h-3.5 w-3.5" />
                 <span>পাসওয়ার্ড / ID</span>
@@ -322,22 +319,22 @@ async function DashboardOverviewContent({
           </div>
 
           {/* Right Quick Summary Pill Strip */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:w-64 lg:shrink-0">
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
-              <div className="text-[11px] font-semibold text-emerald-200">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:w-64 lg:shrink-0">
+            <div className="rounded-xl border border-white/15 bg-white/10 p-2.5 sm:rounded-2xl sm:p-3.5">
+              <div className="text-[10.5px] font-semibold text-emerald-200 sm:text-[11px]">
                 সক্রিয় কমিটি
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-white">
+              <div className="mt-0.5 text-xl font-extrabold text-white sm:mt-1 sm:text-2xl">
                 {toBengaliDigits(stats.totalMembers)}
               </div>
               <div className="text-[10px] text-emerald-100/80">জন সদস্য</div>
             </div>
 
-            <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 backdrop-blur-xs">
-              <div className="text-[11px] font-semibold text-emerald-200">
+            <div className="rounded-xl border border-white/15 bg-white/10 p-2.5 sm:rounded-2xl sm:p-3.5">
+              <div className="text-[10.5px] font-semibold text-emerald-200 sm:text-[11px]">
                 {isApprover ? "অনুমোদন বাকি" : "৭ দিনের ভিজিট"}
               </div>
-              <div className="mt-1 text-2xl font-extrabold text-white">
+              <div className="mt-0.5 text-xl font-extrabold text-white sm:mt-1 sm:text-2xl">
                 {toBengaliDigits(
                   isApprover ? totalPendingAuthorizations : stats.recent7DaysViews
                 )}
@@ -365,8 +362,8 @@ async function DashboardOverviewContent({
 
       {isApprover && (
         <div id="pending-authorizations" className="space-y-3">
-          {/* Unified Notification Dashboard Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#DBE7E1] bg-white px-4 py-2.5 shadow-2xs">
+          {/* Unified Notification Dashboard Strip (Symmetrical 2x2 grid on mobile) */}
+          <div className="space-y-2 rounded-2xl border border-[#DBE7E1] bg-white p-3 shadow-2xs sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:space-y-0 sm:px-4 sm:py-2.5">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
               <BellRing
                 className={`h-4 w-4 shrink-0 ${
@@ -380,55 +377,55 @@ async function DashboardOverviewContent({
               <span>নোটিফিকেশন ড্যাশবোর্ড</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="grid grid-cols-2 gap-1.5 text-[11px] sm:flex sm:flex-wrap sm:items-center sm:text-xs">
               <a
                 href="#pending-authorizations"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                className={`inline-flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 font-bold transition sm:justify-start sm:rounded-full sm:py-1 ${
                   pendingAuthRequests.length > 0
                     ? "border border-[#E63946]/30 bg-red-50 text-[#C81E2B]"
                     : "bg-slate-100 text-slate-600"
                 }`}
               >
-                <span>অনুমোদন অনুরোধ:</span>
-                <span>{toBengaliDigits(pendingAuthRequests.length)}</span>
+                <span className="truncate">অনুমোদন অনুরোধ</span>
+                <span className="shrink-0">{toBengaliDigits(pendingAuthRequests.length)}</span>
               </a>
 
               <a
                 href="#pending-authorizations"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                className={`inline-flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 font-bold transition sm:justify-start sm:rounded-full sm:py-1 ${
                   pendingItems.length > 0
                     ? "border border-amber-300 bg-amber-50 text-amber-900"
                     : "bg-slate-100 text-slate-600"
                 }`}
               >
-                <span>পোস্ট অনুমোদন:</span>
-                <span>{toBengaliDigits(pendingItems.length)}</span>
+                <span className="truncate">পোস্ট অনুমোদন</span>
+                <span className="shrink-0">{toBengaliDigits(pendingItems.length)}</span>
               </a>
 
               <Link
                 href="/admin/membership?status=pending"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                className={`inline-flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 font-bold transition sm:justify-start sm:rounded-full sm:py-1 ${
                   (stats.pendingMembershipApplications ?? 0) > 0
                     ? "border border-emerald-300 bg-emerald-50 text-[#004D38] hover:bg-emerald-100"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                <span>নতুন সদস্য আবেদন:</span>
-                <span>
+                <span className="truncate">নতুন আবেদন</span>
+                <span className="shrink-0">
                   {toBengaliDigits(stats.pendingMembershipApplications ?? 0)}
                 </span>
               </Link>
 
               <Link
                 href="/admin/messages"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold transition ${
+                className={`inline-flex items-center justify-between gap-1 rounded-xl px-2.5 py-1.5 font-bold transition sm:justify-start sm:rounded-full sm:py-1 ${
                   stats.unreadMessages > 0
                     ? "border border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                 }`}
               >
-                <span>অপঠিত বার্তা:</span>
-                <span>{toBengaliDigits(stats.unreadMessages)}</span>
+                <span className="truncate">অপঠিত বার্তা</span>
+                <span className="shrink-0">{toBengaliDigits(stats.unreadMessages)}</span>
               </Link>
             </div>
           </div>
@@ -438,36 +435,36 @@ async function DashboardOverviewContent({
         </div>
       )}
 
-      {/* Modern KPI Stat Cards */}
-      <section className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-5 xl:grid-cols-4">
+      {/* Modern KPI Stat Cards (Compact 2-column grid even on small 320px phones) */}
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         {statCards.map((card) => {
           const Icon = card.icon;
           return (
             <Link
               key={card.label}
               href={card.href}
-              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-[#006A4E]/45 hover:shadow-md sm:p-5"
+              className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white p-3 shadow-xs transition active:scale-[0.98] hover:border-[#006A4E]/45 hover:shadow-md sm:p-5"
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-slate-500">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="truncate text-[11px] font-bold text-slate-500 sm:text-xs">
                     {card.label}
                   </span>
                   <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${card.iconBg}`}
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9 sm:rounded-xl ${card.iconBg}`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </div>
                 </div>
-                <div className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#0D1B16] sm:text-3xl">
+                <div className="mt-1.5 text-xl font-extrabold tracking-tight text-[#0D1B16] sm:mt-2.5 sm:text-3xl">
                   {card.value}
                 </div>
-                <div className="mt-1 truncate text-xs font-medium text-slate-500">
+                <div className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 sm:mt-1 sm:text-xs">
                   {card.sub}
                 </div>
               </div>
 
-              <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 sm:mt-3.5">
                 <div
                   className={`h-full rounded-full transition-all ${card.barColor}`}
                   style={{ width: `${card.progress}%` }}
@@ -479,40 +476,40 @@ async function DashboardOverviewContent({
       </section>
 
       {/* Personalized Quick Workspace Launchpad */}
-      <section className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-bold text-[#0D1B16] sm:text-lg">
+      <section className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-xs sm:p-6">
+        <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#0D1B16] sm:text-lg">
               দ্রুত কাজের শর্টকাট
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="truncate text-[11px] text-slate-500 sm:text-xs">
               আপনার অনুমোদিত বিভাগসমূহে সরাসরি প্রবেশ করুন
             </p>
           </div>
-          <span className="rounded-full bg-[#F4F8F6] px-2.5 py-1 text-[11px] font-bold text-[#006A4E]">
-            {toBengaliDigits(workspaceTiles.length)} টি মডিউল
+          <span className="shrink-0 rounded-full bg-[#F4F8F6] px-2.5 py-1 text-[10.5px] font-bold text-[#006A4E] sm:text-[11px]">
+            {toBengaliDigits(workspaceTiles.length)} টি
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3.5 lg:grid-cols-5">
           {workspaceTiles.map((tile) => {
             const Icon = tile.icon;
             return (
               <Link
                 key={tile.href}
                 href={tile.href}
-                className="group flex flex-col justify-between rounded-2xl border border-[#DBE7E1]/80 bg-[#F9FBFA] p-3.5 transition hover:border-[#006A4E]/45 hover:bg-white hover:shadow-sm"
+                className="group flex flex-col justify-between rounded-2xl border border-[#DBE7E1]/80 bg-[#F9FBFA] p-3 transition active:scale-[0.98] hover:border-[#006A4E]/45 hover:bg-white hover:shadow-sm sm:p-3.5"
               >
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl transition group-hover:scale-105 ${tile.tone}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition group-hover:scale-105 sm:h-10 sm:w-10 ${tile.tone}`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
-                <div className="mt-3">
-                  <div className="text-xs font-bold text-[#0D1B16] group-hover:text-[#006A4E] sm:text-sm">
+                <div className="mt-2.5 sm:mt-3">
+                  <div className="truncate text-xs font-bold text-[#0D1B16] group-hover:text-[#006A4E] sm:text-sm">
                     {tile.title}
                   </div>
-                  <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                  <div className="mt-0.5 line-clamp-1 text-[10.5px] text-slate-500 sm:text-[11px]">
                     {tile.desc}
                   </div>
                 </div>
@@ -748,13 +745,28 @@ async function DashboardOverviewContent({
   );
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="animate-pulse space-y-4 sm:space-y-6">
+      <div className="h-36 rounded-2xl bg-[#004D38]/20 sm:h-40 sm:rounded-3xl" />
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+        <div className="h-24 rounded-2xl bg-slate-200/80 sm:h-32" />
+        <div className="h-24 rounded-2xl bg-slate-200/80 sm:h-32" />
+        <div className="h-24 rounded-2xl bg-slate-200/80 sm:h-32" />
+        <div className="h-24 rounded-2xl bg-slate-200/80 sm:h-32" />
+      </div>
+      <div className="h-44 rounded-2xl bg-slate-200/70" />
+    </div>
+  );
+}
+
 export default function AdminDashboardPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<div className="p-6 text-sm">লোড হচ্ছে...</div>}>
+    <Suspense fallback={<DashboardSkeleton />}>
       <DashboardOverviewContent searchParamsPromise={searchParams} />
     </Suspense>
   );

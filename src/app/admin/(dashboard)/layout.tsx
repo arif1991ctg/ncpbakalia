@@ -39,8 +39,17 @@ export default function AdminDashboardLayout({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F8F6] text-sm font-semibold text-[#004D38]">
-          এডমিন ড্যাশবোর্ড লোড হচ্ছে...
+        <div className="flex min-h-screen flex-col bg-[#F4F8F6]">
+          <div className="h-14 border-b-2 border-[#E63946] bg-[#004D38]" />
+          <div className="mx-auto w-full max-w-7xl flex-1 animate-pulse space-y-4 px-3 py-4 sm:px-6 sm:py-6">
+            <div className="h-36 rounded-2xl bg-[#004D38]/15 sm:rounded-3xl" />
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
+              <div className="h-24 rounded-2xl bg-slate-200/80" />
+              <div className="h-24 rounded-2xl bg-slate-200/80" />
+              <div className="h-24 rounded-2xl bg-slate-200/80" />
+              <div className="h-24 rounded-2xl bg-slate-200/80" />
+            </div>
+          </div>
         </div>
       }
     >
