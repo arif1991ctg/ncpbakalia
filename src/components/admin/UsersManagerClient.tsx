@@ -15,6 +15,8 @@ import {
   Eye,
   EyeOff,
   Lock,
+  ChevronDown,
+  Mail,
 } from "lucide-react";
 import type { AdminProfile, AdminRole } from "@/types/database";
 import {
@@ -78,7 +80,7 @@ function PermissionTickGrid({
         return (
           <label
             key={item.key}
-            className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs transition ${
+            className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs transition ${
               itemDisabled ? "cursor-not-allowed opacity-65" : "cursor-pointer"
             } ${
               checked
@@ -91,15 +93,19 @@ function PermissionTickGrid({
               checked={disabled && superOnly ? Boolean(permissions[item.key]) : checked}
               disabled={itemDisabled}
               onChange={(e) => onToggle(item.key, e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#006A4E]"
+              className="h-4 w-4 shrink-0 rounded accent-[#006A4E]"
             />
             <span className="min-w-0 leading-snug">
-              <span className="block font-bold">
+              <span className="block truncate font-bold">
                 {item.label}
-                {superOnly && " (শুধু সুপার এডমিন)"}
+                {superOnly && (
+                  <span className="ml-1 text-[10px] font-semibold text-red-700">
+                    (সুপার)
+                  </span>
+                )}
               </span>
               {showDescriptions && (
-                <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
+                <span className="mt-0.5 block text-[10.5px] font-normal text-slate-500">
                   {item.description}
                 </span>
               )}
@@ -180,6 +186,7 @@ export function UsersManagerClient({
     (r) => isCurrentSuperAdmin || r.value !== "super_admin"
   );
 
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [revealedPasswords, setRevealedPasswords] = useState<
     Record<string, boolean>
   >({});
@@ -254,18 +261,28 @@ export function UsersManagerClient({
     });
   };
 
+  const activeCount = users.filter((u) => u.is_active).length;
+  const blockedCount = users.length - activeCount;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            ব্যবহারকারী, ভূমিকা ও টিক-মার্ক অনুমতি ব্যবস্থাপনা
+    <div className="space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
+            ব্যবহারকারী ও অনুমতি
           </h2>
-          <p className="text-xs text-slate-600 sm:text-sm">
-            মোট নিবন্ধিত লগইন ইউজার: {toBengaliDigits(users.length)} জন •
-            যেকোনো ইউজারের ভূমিকা নির্ধারণ করুন এবং কোন কোন কাজ করতে পারবেন তা{" "}
-            <strong>টিক (✓) বা আনটিক</strong> করে দিন
-          </p>
+          <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-bold text-[#004D38]">
+            মোট {toBengaliDigits(users.length)}
+          </span>
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+            সক্রিয় {toBengaliDigits(activeCount)}
+          </span>
+          {blockedCount > 0 && (
+            <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-[#C81E2B]">
+              ব্লক {toBengaliDigits(blockedCount)}
+            </span>
+          )}
         </div>
 
         <button
@@ -274,37 +291,16 @@ export function UsersManagerClient({
             setFeedback(null);
             setCreateOpen(true);
           }}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2 text-sm font-bold text-white shadow-xs transition active:scale-[0.98] hover:bg-[#004D38] sm:w-auto"
         >
           <UserPlus className="h-4 w-4" />
-          <span>নতুন ব্যবহারকারী তৈরি করুন</span>
+          <span>নতুন ইউজার</span>
         </button>
-      </div>
-
-      {/* Role Guide Strip: compact horizontal strip on mobile so User cards stay above the fold */}
-      <div className="no-scrollbar flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:pb-0 xl:grid-cols-5">
-        {ROLE_META_OPTIONS.map((r) => (
-          <div
-            key={r.value}
-            className="min-w-[225px] shrink-0 snap-start rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-xs sm:min-w-0 sm:p-4"
-          >
-            <span
-              className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${getRoleBadgeClass(
-                r.value
-              )}`}
-            >
-              {r.label}
-            </span>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">
-              {r.description}
-            </p>
-          </div>
-        ))}
       </div>
 
       {feedback && (
         <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold sm:text-sm ${
             feedback.ok
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-[#E63946]/30 bg-red-50 text-red-900"
@@ -314,300 +310,344 @@ export function UsersManagerClient({
         </div>
       )}
 
-      {/* Users List */}
-      <div className="space-y-4">
+      {/* Clean Accordion List: Name + Role only, click to expand full details & permissions */}
+      <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
         {users.length === 0 ? (
-          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-10 text-center text-sm text-slate-500">
+          <div className="p-8 text-center text-sm text-slate-500">
             কোনো ব্যবহারকারী পাওয়া যায়নি।
           </div>
         ) : (
-          users.map((u) => {
-            const isSelf = u.id === currentUserId;
-            const roleMeta = ROLE_META_OPTIONS.find((r) => r.value === u.role);
-            const targetIsSuper = u.role === "super_admin";
-            const lockedByHierarchy = targetIsSuper && !isCurrentSuperAdmin;
-            const resolvedPermissions = resolveUserPermissions(
-              u.role,
-              u.permissions
-            );
+          <div className="divide-y divide-[#DBE7E1]/80">
+            {users.map((u) => {
+              const isSelf = u.id === currentUserId;
+              const isExpanded = expandedUserId === u.id;
+              const roleMeta = ROLE_META_OPTIONS.find((r) => r.value === u.role);
+              const targetIsSuper = u.role === "super_admin";
+              const lockedByHierarchy = targetIsSuper && !isCurrentSuperAdmin;
+              const resolvedPermissions = resolveUserPermissions(
+                u.role,
+                u.permissions
+              );
 
-            return (
-              <div
-                key={u.id}
-                className={`rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs transition sm:p-5 ${
-                  !u.is_active ? "border-red-200 bg-red-50/35" : ""
-                }`}
-              >
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <UserAvatar
-                      src={u.photo_url}
-                      name={u.full_name}
-                      size="lg"
-                      showOnlineDot={u.is_active}
-                    />
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-base font-bold text-[#0D1B16]">
-                          {u.full_name}
-                        </span>
-                      {u.designation && (
-                        <span className="rounded-md bg-[#006A4E]/10 px-2 py-0.5 text-xs font-bold text-[#004D38]">
-                          {u.designation}
-                        </span>
-                      )}
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${getRoleBadgeClass(
-                          u.role
-                        )}`}
-                      >
-                        {roleMeta?.label ?? u.role}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                          u.is_active
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-[#E63946] text-white"
-                        }`}
-                      >
-                        {u.is_active ? (
-                          <>
-                            <CheckCircle2 className="h-3 w-3" />
-                            <span>সক্রিয়</span>
-                          </>
-                        ) : (
-                          <>
-                            <Ban className="h-3 w-3" />
-                            <span>ব্লক / নিষ্ক্রিয়</span>
-                          </>
-                        )}
-                      </span>
-                      {isSelf && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                          আপনি
-                        </span>
-                      )}
+              return (
+                <div
+                  key={u.id}
+                  className={!u.is_active ? "bg-red-50/30" : ""}
+                >
+                  {/* Collapsed Row: Click name/row to expand */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedUserId((prev) => (prev === u.id ? null : u.id))
+                    }
+                    aria-expanded={isExpanded}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-3 text-left transition sm:px-5 sm:py-3.5 ${
+                      isExpanded ? "bg-[#F4F8F6]" : "hover:bg-[#F9FBFA]"
+                    }`}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <UserAvatar
+                        src={u.photo_url}
+                        name={u.full_name}
+                        size="md"
+                        showOnlineDot={u.is_active}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-bold text-[#0D1B16] sm:text-[15px]">
+                            {u.full_name}
+                          </span>
+                          {isSelf && (
+                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                              আপনি
+                            </span>
+                          )}
+                          {!u.is_active && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E63946] px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Ban className="h-2.5 w-2.5" />
+                              <span>ব্লক</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${getRoleBadgeClass(
+                              u.role
+                            )}`}
+                          >
+                            {roleMeta?.label ?? u.role}
+                          </span>
+                          {u.designation &&
+                            u.designation !== (roleMeta?.label ?? "") && (
+                              <span className="truncate text-[11px] font-medium text-slate-500">
+                                {u.designation}
+                              </span>
+                            )}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                      {u.username && (
-                        <span>
-                          ইউজারনেম:{" "}
-                          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-[#0D1B16]">
-                            {u.username}
-                          </code>
-                        </span>
-                      )}
-                      <span>ইমেইল: {u.email}</span>
-                    </div>
-                  </div>
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <select
-                      aria-label={`${u.full_name} এর ভূমিকা`}
-                      value={u.role}
-                      disabled={isPending || isSelf || lockedByHierarchy}
-                      onChange={(e) => {
-                        const newRole = e.target.value as AdminRole;
-                        startTransition(async () => {
-                          const res = await updateAdminUserAction({
-                            id: u.id,
-                            role: newRole,
-                            is_active: u.is_active,
-                            permissions: getDefaultPermissionsForRole(newRole),
-                          });
-                          setFeedback({ ok: res.success, msg: res.message });
-                        });
-                      }}
-                      className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
-                    >
-                      {ROLE_META_OPTIONS.filter(
-                        (opt) =>
-                          isCurrentSuperAdmin ||
-                          opt.value !== "super_admin" ||
-                          opt.value === u.role
-                      ).map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-
-                    {/* Active Tick-Mark Box */}
-                    <label
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
-                        isSelf || lockedByHierarchy
-                          ? "cursor-not-allowed opacity-50"
-                          : "cursor-pointer"
-                      } ${
-                        u.is_active
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                          : "border-red-200 bg-red-50 text-red-800"
+                    <span
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#DBE7E1] bg-white text-[#006A4E] transition ${
+                        isExpanded ? "rotate-180 bg-[#006A4E] text-white" : ""
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={u.is_active}
-                        disabled={isPending || isSelf || lockedByHierarchy}
-                        onChange={(e) => {
-                          const nextActive = e.target.checked;
-                          startTransition(async () => {
-                            const res = await updateAdminUserAction({
-                              id: u.id,
-                              role: u.role,
-                              is_active: nextActive,
-                              permissions: resolvedPermissions,
-                            });
-                            setFeedback({ ok: res.success, msg: res.message });
-                          });
-                        }}
-                        className="h-3.5 w-3.5 rounded accent-[#006A4E]"
-                      />
-                      <span>সক্রিয় লগইন</span>
-                    </label>
+                      <ChevronDown className="h-4 w-4" />
+                    </span>
+                  </button>
 
-                    {!lockedByHierarchy && (
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(u)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        <span>সম্পাদনা / পাসওয়ার্ড</span>
-                      </button>
-                    )}
-
-                    {!isSelf && !lockedByHierarchy && (
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => {
-                          if (
-                            !window.confirm(
-                              `আপনি কি "${u.full_name}" কে স্থায়ীভাবে মুছে ফেলতে চান?`
-                            )
-                          ) {
-                            return;
-                          }
-                          startTransition(async () => {
-                            const res = await deleteAdminUserAction(u.id);
-                            setFeedback({ ok: res.success, msg: res.message });
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>মুছুন</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Super Admin Force Credential View Strip */}
-                {isCurrentSuperAdmin && (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-2.5 text-xs">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-[#004D38]">
-                        <Lock className="h-3.5 w-3.5 text-[#006A4E]" />
-                        <span>লগইন তথ্য (সুপার এডমিন):</span>
-                      </span>
-                      <span>
-                        ইউজারনেম:{" "}
-                        <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#0D1B16] ring-1 ring-slate-200">
-                          {u.username || "—"}
-                        </code>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span>পাসওয়ার্ড:</span>
-                        <code className="rounded bg-white px-2 py-0.5 font-mono font-bold text-[#0D1B16] ring-1 ring-slate-200">
-                          {revealedPasswords[u.id]
-                            ? u.viewable_password ||
-                              "লগইন করলে বা ফোর্স সেট করলে দেখা যাবে"
-                            : u.viewable_password
-                              ? "••••••••"
-                              : "সংরক্ষিত নয়"}
-                        </code>
-                        {u.viewable_password && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRevealedPasswords((prev) => ({
-                                ...prev,
-                                [u.id]: !prev[u.id],
-                              }))
-                            }
-                            aria-label={
-                              revealedPasswords[u.id]
-                                ? "পাসওয়ার্ড লুকান"
-                                : "পাসওয়ার্ড দেখুন"
-                            }
-                            className="inline-flex items-center gap-1 rounded-md border border-[#006A4E]/25 bg-white px-2 py-0.5 text-[11px] font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                  {/* Expanded Details Panel */}
+                  {isExpanded && (
+                    <div className="space-y-3 border-t border-[#DBE7E1]/80 bg-[#F9FBFA] px-3.5 py-3.5 sm:px-5 sm:py-4">
+                      {/* Identity & Actions Row */}
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                          {u.username && (
+                            <code className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono font-bold text-[#0D1B16]">
+                              @{u.username}
+                            </code>
+                          )}
+                          <span className="inline-flex min-w-0 items-center gap-1 break-all">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-[#006A4E]" />
+                            <span>{u.email}</span>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              u.is_active
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-[#E63946] text-white"
+                            }`}
                           >
-                            {revealedPasswords[u.id] ? (
+                            {u.is_active ? (
                               <>
-                                <EyeOff className="h-3 w-3" />
-                                <span>লুকান</span>
+                                <CheckCircle2 className="h-3 w-3" />
+                                <span>সক্রিয়</span>
                               </>
                             ) : (
                               <>
-                                <Eye className="h-3 w-3" />
-                                <span>দেখুন</span>
+                                <Ban className="h-3 w-3" />
+                                <span>নিষ্ক্রিয়</span>
                               </>
                             )}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={`${u.full_name} এর ভূমিকা`}
+                            value={u.role}
+                            disabled={isPending || isSelf || lockedByHierarchy}
+                            onChange={(e) => {
+                              const newRole = e.target.value as AdminRole;
+                              startTransition(async () => {
+                                const res = await updateAdminUserAction({
+                                  id: u.id,
+                                  role: newRole,
+                                  is_active: u.is_active,
+                                  permissions:
+                                    getDefaultPermissionsForRole(newRole),
+                                });
+                                setFeedback({
+                                  ok: res.success,
+                                  msg: res.message,
+                                });
+                              });
+                            }}
+                            className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
+                          >
+                            {ROLE_META_OPTIONS.filter(
+                              (opt) =>
+                                isCurrentSuperAdmin ||
+                                opt.value !== "super_admin" ||
+                                opt.value === u.role
+                            ).map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+
+                          <label
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                              isSelf || lockedByHierarchy
+                                ? "cursor-not-allowed opacity-50"
+                                : "cursor-pointer"
+                            } ${
+                              u.is_active
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                                : "border-red-200 bg-red-50 text-red-800"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={u.is_active}
+                              disabled={
+                                isPending || isSelf || lockedByHierarchy
+                              }
+                              onChange={(e) => {
+                                const nextActive = e.target.checked;
+                                startTransition(async () => {
+                                  const res = await updateAdminUserAction({
+                                    id: u.id,
+                                    role: u.role,
+                                    is_active: nextActive,
+                                    permissions: resolvedPermissions,
+                                  });
+                                  setFeedback({
+                                    ok: res.success,
+                                    msg: res.message,
+                                  });
+                                });
+                              }}
+                              className="h-3.5 w-3.5 rounded accent-[#006A4E]"
+                            />
+                            <span>সক্রিয়</span>
+                          </label>
+
+                          {!lockedByHierarchy && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(u)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#004D38]"
+                            >
+                              <KeyRound className="h-3.5 w-3.5" />
+                              <span>সম্পাদনা</span>
+                            </button>
+                          )}
+
+                          {!isSelf && !lockedByHierarchy && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => {
+                                if (
+                                  !window.confirm(
+                                    `আপনি কি "${u.full_name}" কে স্থায়ীভাবে মুছে ফেলতে চান?`
+                                  )
+                                ) {
+                                  return;
+                                }
+                                startTransition(async () => {
+                                  const res = await deleteAdminUserAction(u.id);
+                                  setFeedback({
+                                    ok: res.success,
+                                    msg: res.message,
+                                  });
+                                });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>মুছুন</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Super Admin Credentials Strip */}
+                      {isCurrentSuperAdmin && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className="inline-flex items-center gap-1 font-bold text-[#004D38]">
+                              <Lock className="h-3.5 w-3.5 text-[#006A4E]" />
+                              <span>ID:</span>
+                              <code className="font-mono text-[#0D1B16]">
+                                {u.username || "—"}
+                              </code>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="font-bold text-slate-600">
+                                পাসওয়ার্ড:
+                              </span>
+                              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-[#0D1B16]">
+                                {revealedPasswords[u.id]
+                                  ? u.viewable_password || "সংরক্ষিত নয়"
+                                  : u.viewable_password
+                                    ? "••••••••"
+                                    : "—"}
+                              </code>
+                              {u.viewable_password && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedPasswords((prev) => ({
+                                      ...prev,
+                                      [u.id]: !prev[u.id],
+                                    }))
+                                  }
+                                  aria-label={
+                                    revealedPasswords[u.id]
+                                      ? "পাসওয়ার্ড লুকান"
+                                      : "পাসওয়ার্ড দেখুন"
+                                  }
+                                  className="inline-flex items-center rounded border border-[#006A4E]/25 bg-[#F4F8F6] p-1 text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
+                                >
+                                  {revealedPasswords[u.id] ? (
+                                    <EyeOff className="h-3 w-3" />
+                                  ) : (
+                                    <Eye className="h-3 w-3" />
+                                  )}
+                                </button>
+                              )}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(u)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
+                          >
+                            <KeyRound className="h-3 w-3" />
+                            <span>ID/পাসওয়ার্ড পরিবর্তন</span>
                           </button>
-                        )}
-                      </span>
+                        </div>
+                      )}
+
+                      {/* Tick / Untick Permissions Grid */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#004D38]">
+                            <CheckSquare className="h-3.5 w-3.5 text-[#006A4E]" />
+                            <span>অনুমতিসমূহ</span>
+                          </span>
+                          {targetIsSuper && (
+                            <span className="rounded-full bg-[#E63946]/10 px-2 py-0.5 text-[10px] font-bold text-[#C81E2B]">
+                              সকল ক্ষমতা
+                            </span>
+                          )}
+                        </div>
+
+                        <PermissionTickGrid
+                          permissions={resolvedPermissions}
+                          disabled={
+                            isPending || targetIsSuper || lockedByHierarchy
+                          }
+                          onToggle={(permKey, checked) => {
+                            const nextPerms: AdminPermissions = {
+                              ...resolvedPermissions,
+                              [permKey]: checked,
+                            };
+                            startTransition(async () => {
+                              const res = await updateAdminUserAction({
+                                id: u.id,
+                                role: u.role,
+                                is_active: u.is_active,
+                                permissions: nextPerms,
+                              });
+                              setFeedback({
+                                ok: res.success,
+                                msg: res.message,
+                              });
+                            });
+                          }}
+                        />
+                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(u)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#004D38]"
-                    >
-                      <KeyRound className="h-3 w-3" />
-                      <span>ফোর্স পরিবর্তন (ID / পাসওয়ার্ড)</span>
-                    </button>
-                  </div>
-                )}
-
-                {/* Inline Tick / Untick Permissions Grid */}
-                <div className="mt-4 border-t border-slate-100 pt-3.5">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#004D38]">
-                      <CheckSquare className="h-3.5 w-3.5 text-[#006A4E]" />
-                      <span>
-                        অনুমতি (টিক ✓ / আনটিক):{" "}
-                        {targetIsSuper
-                          ? "সুপার এডমিন সর্বদা সকল ক্ষমতা পান"
-                          : "যেকোনো বক্সে টিক বা আনটিক করলে সাথে সাথে কার্যকর হবে"}
-                      </span>
-                    </span>
-                  </div>
-
-                  <PermissionTickGrid
-                    permissions={resolvedPermissions}
-                    disabled={isPending || targetIsSuper || lockedByHierarchy}
-                    onToggle={(permKey, checked) => {
-                      const nextPerms: AdminPermissions = {
-                        ...resolvedPermissions,
-                        [permKey]: checked,
-                      };
-                      startTransition(async () => {
-                        const res = await updateAdminUserAction({
-                          id: u.id,
-                          role: u.role,
-                          is_active: u.is_active,
-                          permissions: nextPerms,
-                        });
-                        setFeedback({ ok: res.success, msg: res.message });
-                      });
-                    }}
-                  />
+                  )}
                 </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 

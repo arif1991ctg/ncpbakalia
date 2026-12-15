@@ -21,7 +21,18 @@ async function UsersAdminContent() {
 
 export default function AdminUsersPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-sm">লোড হচ্ছে...</div>}>
+    <Suspense
+      fallback={
+        <div className="animate-pulse space-y-3">
+          <div className="h-10 rounded-xl bg-slate-200/80" />
+          <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white">
+            <div className="h-16 border-b border-slate-100 bg-slate-100/70" />
+            <div className="h-16 border-b border-slate-100 bg-slate-100/50" />
+            <div className="h-16 bg-slate-100/70" />
+          </div>
+        </div>
+      }
+    >
       <UsersAdminContent />
     </Suspense>
   );
