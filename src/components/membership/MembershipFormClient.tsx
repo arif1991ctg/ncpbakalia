@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   Briefcase,
+  Camera,
   Check,
   CheckCircle2,
   ClipboardCheck,
@@ -14,13 +15,15 @@ import {
   Loader2,
   Lock,
   MapPin,
+  MessageCircle,
   Printer,
   Search,
   Send,
-  ShieldCheck,
+  Upload,
   User,
 } from "lucide-react";
 import { toBengaliDigits, formatBengaliDate } from "@/lib/utils/bengali";
+import { prepareImageBlob } from "@/lib/cloudinary/client-upload";
 import {
   calculateAgeFromDob,
   getWardLabelBn,
@@ -37,22 +40,25 @@ import type {
   MembershipWard,
 } from "@/types/database";
 
+type WhatsappMode = "same" | "other" | "none";
+
 interface FormState {
   full_name: string;
   father_name: string;
   mother_name: string;
   date_of_birth: string;
+  photo_url: string;
   identity_type: MembershipIdentityType;
   identity_number: string;
   mobile: string;
+  whatsapp_mode: WhatsappMode;
+  whatsapp_number: string;
   email: string;
   present_address: string;
   area_name: string;
   ward: MembershipWard | "";
   profession: MembershipProfession | "";
   interested_in: MembershipInterest | "";
-  previous_involvement: string;
-  motivation: string;
   consent_accepted: boolean;
   website_url: string;
 }
@@ -62,17 +68,18 @@ const INITIAL_FORM: FormState = {
   father_name: "",
   mother_name: "",
   date_of_birth: "",
+  photo_url: "",
   identity_type: "none",
   identity_number: "",
   mobile: "",
+  whatsapp_mode: "same",
+  whatsapp_number: "",
   email: "",
   present_address: "",
   area_name: "",
   ward: "",
   profession: "",
   interested_in: "General Membership",
-  previous_involvement: "",
-  motivation: "",
   consent_accepted: false,
   website_url: "",
 };
@@ -92,8 +99,12 @@ export function MembershipFormClient() {
   >({});
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const computedAge = useMemo(
     () => (form.date_of_birth ? calculateAgeFromDob(form.date_of_birth) : null),
@@ -113,9 +124,54 @@ export function MembershipFormClient() {
     if (globalError) setGlobalError(null);
   };
 
+  const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoError(null);
+    setPhotoUploading(true);
+
+    try {
+      if (file.size > 10 * 1024 * 1024) {
+        throw new Error("ছবির সাইজ সর্বোচ্চ ১০ মেগাবাইট হতে পারবে।");
+      }
+
+      const { blob, filename } = await prepareImageBlob(file, true);
+      const fd = new FormData();
+      fd.append("file", blob, filename);
+
+      const res = await fetch("/api/membership/upload-photo", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        url?: string;
+        message?: string;
+      } | null;
+
+      if (!res.ok || !json?.success || !json.url) {
+        throw new Error(json?.message || "ছবি আপলোড করতে সমস্যা হয়েছে।");
+      }
+
+      updateField("photo_url", json.url);
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error ? err.message : "ছবি আপলোড ব্যর্থ হয়েছে।"
+      );
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setGlobalError(null);
+
+    if (photoUploading) {
+      setGlobalError("ছবি আপলোড সম্পন্ন হওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন।");
+      return;
+    }
 
     const clientCheck = validateMembershipApplicationInput(form);
     if (!clientCheck.valid) {
@@ -311,9 +367,9 @@ export function MembershipFormClient() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Mode Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#DBE7E1] bg-white p-3 shadow-2xs sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white sm:text-sm">
             <User className="h-4 w-4" />
@@ -328,18 +384,18 @@ export function MembershipFormClient() {
           </Link>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 sm:text-xs">
           <Lock className="h-3.5 w-3.5 text-[#006A4E]" />
-          <span>তথ্য সম্পূর্ণ এনক্রিপ্টেড ও সুরক্ষিত</span>
+          <span>তথ্য সুরক্ষিত ও এনক্রিপ্টেড</span>
         </div>
       </div>
 
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="space-y-6 rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-sm sm:p-8"
+        className="space-y-5 rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-sm sm:space-y-6 sm:p-8"
       >
-        {/* Honeypot field for bot filtering */}
+        {/* Honeypot anti-bot field */}
         <div className="sr-only" aria-hidden="true">
           <label htmlFor="website_url">Website</label>
           <input
@@ -356,14 +412,14 @@ export function MembershipFormClient() {
         {globalError && (
           <div
             role="alert"
-            className="flex items-start gap-2.5 rounded-2xl border border-[#E63946]/35 bg-red-50 p-4 text-xs font-semibold text-red-900 sm:text-sm"
+            className="flex items-start gap-2.5 rounded-2xl border border-[#E63946]/35 bg-red-50 p-3.5 text-xs font-semibold text-red-900 sm:p-4 sm:text-sm"
           >
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
             <span>{globalError}</span>
           </div>
         )}
 
-        {/* Section 1: Personal Information */}
+        {/* Section 1: Personal Info + Mandatory Photo Upload */}
         <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
           <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
@@ -371,11 +427,100 @@ export function MembershipFormClient() {
             </span>
             <div>
               <h2 className="text-base font-extrabold text-[#0D1B16] sm:text-lg">
-                ব্যক্তিগত তথ্য (Personal Information)
+                ব্যক্তিগত তথ্য ও ছবি (Personal Info)
               </h2>
               <p className="text-xs text-slate-500">
-                আবেদনকারীর মৌলিক পরিচিতি ও জন্মতারিখ
+                আবেদনকারীর স্পষ্ট ছবি ও মৌলিক পরিচিতি
               </p>
+            </div>
+          </div>
+
+          {/* Mandatory Photo Upload Card */}
+          <div
+            className={`rounded-2xl border p-4 transition ${
+              fieldErrors.photo_url || photoError
+                ? "border-[#E63946] bg-red-50/40"
+                : form.photo_url
+                ? "border-emerald-300 bg-emerald-50/40"
+                : "border-dashed border-[#006A4E]/40 bg-white"
+            }`}
+          >
+            <div className="flex flex-col items-center gap-4 sm:flex-row">
+              <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#DBE7E1] bg-[#F4F8F6] shadow-2xs">
+                {form.photo_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={form.photo_url}
+                    alt="আবেদনকারীর ছবি"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Camera className="h-8 w-8 text-[#006A4E]/45" />
+                )}
+                {photoUploading && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+                <div>
+                  <div className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
+                    আবেদনকারীর ছবি আপলোড (পাসপোর্ট / পরিষ্কার মুখমণ্ডল){" "}
+                    <span className="text-[#E63946]">*</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    JPG, PNG বা WebP ফরম্যাটে পরিষ্কার ছবি আপলোড করুন (বাধ্যতামূলক)।
+                  </p>
+                </div>
+
+                <input
+                  ref={fileInputRef}
+                  id="applicant-photo-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoSelect}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  <button
+                    type="button"
+                    disabled={photoUploading}
+                    onClick={() => fileInputRef.current?.click()}
+                    data-testid="upload-photo-btn"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#004D38] disabled:opacity-60"
+                  >
+                    {photoUploading ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>আপলোড হচ্ছে...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>
+                          {form.photo_url ? "ছবি পরিবর্তন করুন" : "ছবি নির্বাচন করুন"}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  {form.photo_url && !photoUploading && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>ছবি সংযুক্ত হয়েছে</span>
+                    </span>
+                  )}
+                </div>
+
+                {(photoError || fieldErrors.photo_url) && (
+                  <p className="text-xs font-semibold text-[#E63946]">
+                    {photoError || fieldErrors.photo_url}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -483,7 +628,7 @@ export function MembershipFormClient() {
                 }`}
               >
                 {computedAge === null
-                  ? "জন্মতারিখ নির্বাচন করলে স্বয়ংক্রিয়ভাবে হিসাব হবে"
+                  ? "জন্মতারিখ দিলে বয়স হিসাব হবে"
                   : `${toBengaliDigits(computedAge)} বছর ${
                       isUnder18 ? "(১৮ বছরের কম)" : "✓"
                     }`}
@@ -504,90 +649,66 @@ export function MembershipFormClient() {
             </div>
           )}
 
-          {/* Privacy-First Optional Verification Identity */}
-          <div className="rounded-xl border border-[#DBE7E1] bg-white p-3.5 sm:p-4">
-            <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#006A4E]" />
-              <div className="min-w-0 flex-1 space-y-2.5">
-                <div>
-                  <div className="text-xs font-bold text-[#0D1B16] sm:text-sm">
-                    পরিচয়পত্রের ধরন ও নম্বর (শুধুমাত্র নিরাপদ যাচাইয়ের জন্য — ঐচ্ছিক)
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                    প্রাথমিক আবেদনে কোনো ছবি আপলোড করার প্রয়োজন নেই। প্রয়োজন
-                    হলে কেবল যাচাইয়ের জন্য নম্বর প্রদান করতে পারেন—এটি এনক্রিপ্টেড
-                    থাকবে এবং কখনোই প্রকাশ্যে দেখানো হবে না।
-                  </p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="identity_type"
-                      className="mb-1 block text-xs font-semibold text-slate-700"
-                    >
-                      পরিচয়পত্রের ধরন
-                    </label>
-                    <select
-                      id="identity_type"
-                      value={form.identity_type}
-                      onChange={(e) =>
-                        updateField(
-                          "identity_type",
-                          e.target.value as MembershipIdentityType
-                        )
-                      }
-                      className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold text-[#0D1B16] focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-                    >
-                      <option value="none">এখন দিচ্ছি না (যাচাইয়ের সময় দেব)</option>
-                      <option value="nid">জাতীয় পরিচয়পত্র (NID)</option>
-                      <option value="brc">জন্ম নিবন্ধন সনদ (BRC)</option>
-                    </select>
-                  </div>
-
-                  {form.identity_type !== "none" && (
-                    <div>
-                      <label
-                        htmlFor="identity_number"
-                        className="mb-1 block text-xs font-semibold text-slate-700"
-                      >
-                        {form.identity_type === "nid"
-                          ? "এনআইডি (NID) নম্বর (১০/১৩/১৭ সংখ্যা)"
-                          : "জন্ম নিবন্ধন (BRC) নম্বর (১৭ সংখ্যা)"}
-                      </label>
-                      <input
-                        id="identity_number"
-                        type="text"
-                        inputMode="numeric"
-                        value={form.identity_number}
-                        onChange={(e) =>
-                          updateField("identity_number", e.target.value)
-                        }
-                        placeholder={
-                          form.identity_type === "nid"
-                            ? "ঐচ্ছিক — এনআইডি নম্বর লিখুন"
-                            : "ঐচ্ছিক — ১৭ সংখ্যার BRC নম্বর লিখুন"
-                        }
-                        className={`w-full rounded-xl border px-3 py-2 text-xs focus:outline-hidden sm:text-sm ${
-                          fieldErrors.identity_number
-                            ? "border-[#E63946] bg-red-50/40"
-                            : "border-[#DBE7E1] bg-[#F8FBFA] focus:border-[#006A4E]"
-                        }`}
-                      />
-                      {fieldErrors.identity_number && (
-                        <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                          {fieldErrors.identity_number}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+          {/* Clean Optional NID/BRC Field Without Bloated Text */}
+          <div className="grid gap-3 border-t border-[#E6EFEA] pt-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="identity_type"
+                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
+              >
+                NID / জন্ম নিবন্ধন (ঐচ্ছিক)
+              </label>
+              <select
+                id="identity_type"
+                value={form.identity_type}
+                onChange={(e) =>
+                  updateField(
+                    "identity_type",
+                    e.target.value as MembershipIdentityType
+                  )
+                }
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0D1B16] focus:border-[#006A4E] focus:outline-hidden"
+              >
+                <option value="none">নির্বাচন করুন (ঐচ্ছিক)</option>
+                <option value="nid">জাতীয় পরিচয়পত্র (NID)</option>
+                <option value="brc">জন্ম নিবন্ধন (BRC)</option>
+              </select>
             </div>
+
+            {form.identity_type !== "none" && (
+              <div>
+                <label
+                  htmlFor="identity_number"
+                  className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
+                >
+                  {form.identity_type === "nid"
+                    ? "NID নম্বর (ঐচ্ছিক)"
+                    : "জন্ম নিবন্ধন নম্বর (ঐচ্ছিক)"}
+                </label>
+                <input
+                  id="identity_number"
+                  type="text"
+                  inputMode="numeric"
+                  value={form.identity_number}
+                  onChange={(e) => updateField("identity_number", e.target.value)}
+                  placeholder="নম্বর লিখুন (ঐচ্ছিক)"
+                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
+                    fieldErrors.identity_number
+                      ? "border-[#E63946] bg-red-50/40"
+                      : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
+                  }`}
+                />
+                {fieldErrors.identity_number && (
+                  <p className="mt-1 text-xs font-semibold text-[#E63946]">
+                    {fieldErrors.identity_number}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Section 2: Contact & Ward Selection */}
+        {/* Section 2: Contact, WhatsApp & Ward Selection */}
         <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
           <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
@@ -596,10 +717,10 @@ export function MembershipFormClient() {
             <div>
               <h2 className="flex items-center gap-1.5 text-base font-extrabold text-[#0D1B16] sm:text-lg">
                 <MapPin className="h-4 w-4 text-[#006A4E]" />
-                <span>যোগাযোগ ও ওয়ার্ড তথ্য</span>
+                <span>যোগাযোগ, হোয়াটসঅ্যাপ ও ওয়ার্ড তথ্য</span>
               </h2>
               <p className="text-xs text-slate-500">
-                সঠিক মোবাইল নম্বর ও বাকলিয়া থানার আওতাধীন ওয়ার্ড নির্বাচন করুন
+                সঠিক মোবাইল/হোয়াটসঅ্যাপ ও বাকলিয়া থানার ওয়ার্ড নির্বাচন করুন
               </p>
             </div>
           </div>
@@ -627,13 +748,9 @@ export function MembershipFormClient() {
                     : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
                 }`}
               />
-              {fieldErrors.mobile ? (
+              {fieldErrors.mobile && (
                 <p className="mt-1 text-xs font-semibold text-[#E63946]">
                   {fieldErrors.mobile}
-                </p>
-              ) : (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  প্রতিটি মোবাইল নম্বর দিয়ে কেবল একবার আবেদন করা যাবে
                 </p>
               )}
             </div>
@@ -661,6 +778,85 @@ export function MembershipFormClient() {
                 <p className="mt-1 text-xs font-semibold text-[#E63946]">
                   {fieldErrors.email}
                 </p>
+              )}
+            </div>
+
+            {/* WhatsApp Number Option */}
+            <div className="space-y-2.5 rounded-xl border border-[#DBE7E1] bg-white p-3.5 sm:col-span-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#004D38] sm:text-sm">
+                <MessageCircle className="h-4 w-4 text-emerald-600" />
+                <span>হোয়াটসঅ্যাপ নম্বর অপশন (WhatsApp)</span>
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                {[
+                  {
+                    value: "same" as const,
+                    label: "উপরের মোবাইল নম্বরটিই হোয়াটসঅ্যাপ",
+                  },
+                  {
+                    value: "other" as const,
+                    label: "ভিন্ন হোয়াটসঅ্যাপ নম্বর আছে",
+                  },
+                  {
+                    value: "none" as const,
+                    label: "হোয়াটসঅ্যাপ নেই",
+                  },
+                ].map((opt) => {
+                  const selected = form.whatsapp_mode === opt.value;
+                  return (
+                    <label
+                      key={opt.value}
+                      className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        selected
+                          ? "border-[#006A4E] bg-[#006A4E]/8 text-[#004D38]"
+                          : "border-[#DBE7E1] bg-[#F8FBFA] text-slate-700 hover:border-[#006A4E]/40"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="whatsapp_mode"
+                        value={opt.value}
+                        checked={selected}
+                        onChange={() => updateField("whatsapp_mode", opt.value)}
+                        className="h-4 w-4 accent-[#006A4E]"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {form.whatsapp_mode === "other" && (
+                <div className="pt-1 sm:max-w-sm">
+                  <label
+                    htmlFor="whatsapp_number"
+                    className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                  >
+                    ভিন্ন হোয়াটসঅ্যাপ নম্বর{" "}
+                    <span className="text-[#E63946]">*</span>
+                  </label>
+                  <input
+                    id="whatsapp_number"
+                    type="tel"
+                    inputMode="tel"
+                    value={form.whatsapp_number}
+                    onChange={(e) =>
+                      updateField("whatsapp_number", e.target.value)
+                    }
+                    placeholder="01XXXXXXXXX"
+                    className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:outline-hidden ${
+                      fieldErrors.whatsapp_number
+                        ? "border-[#E63946] bg-red-50/40"
+                        : "border-[#DBE7E1] bg-[#F8FBFA] focus:border-[#006A4E]"
+                    }`}
+                  />
+                  {fieldErrors.whatsapp_number && (
+                    <p className="mt-1 text-xs font-semibold text-[#E63946]">
+                      {fieldErrors.whatsapp_number}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 
@@ -713,7 +909,7 @@ export function MembershipFormClient() {
                 required
                 value={form.area_name}
                 onChange={(e) => updateField("area_name", e.target.value)}
-                placeholder="যেমন: কালামিয়ার বাজার / মিয়াখান নগর / নতুন ব্রিজ"
+                placeholder="যেমন: কালামিয়ার বাজার / মিয়াখান নগর"
                 className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
                   fieldErrors.area_name
                     ? "border-[#E63946] bg-red-50/40"
@@ -757,7 +953,7 @@ export function MembershipFormClient() {
           </div>
         </section>
 
-        {/* Section 3 & 4: Profession & Organizational Interest */}
+        {/* Section 3: Profession & Organizational Interest */}
         <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
           <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
@@ -769,7 +965,7 @@ export function MembershipFormClient() {
                 <span>পেশাগত ও সাংগঠনিক তথ্য</span>
               </h2>
               <p className="text-xs text-slate-500">
-                আপনার পেশা এবং সংগঠনে কাজের আগ্রহের ক্ষেত্র উল্লেখ করুন
+                আপনার পেশা এবং সাংগঠনিক আগ্রহের ক্ষেত্র নির্বাচন করুন
               </p>
             </div>
           </div>
@@ -854,47 +1050,9 @@ export function MembershipFormClient() {
               </p>
             )}
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="previous_involvement"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                পূর্ববর্তী সামাজিক বা রাজনৈতিক সংগঠনে সম্পৃক্ততা (ঐচ্ছিক)
-              </label>
-              <textarea
-                id="previous_involvement"
-                rows={3}
-                value={form.previous_involvement}
-                onChange={(e) =>
-                  updateField("previous_involvement", e.target.value)
-                }
-                placeholder="যদি পূর্বে কোনো সামাজিক, ছাত্র বা নাগরিক সংগঠনে কাজ করে থাকেন তবে উল্লেখ করুন..."
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="motivation"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                কেন আপনি এনসিপিতে যোগ দিতে চান? (ঐচ্ছিক)
-              </label>
-              <textarea
-                id="motivation"
-                rows={3}
-                value={form.motivation}
-                onChange={(e) => updateField("motivation", e.target.value)}
-                placeholder="জাতীয় নাগরিক পার্টি (এনসিপি)-র সাথে কাজ করার ক্ষেত্রে আপনার লক্ষ্য ও ভাবনা সংক্ষেপে লিখুন..."
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </div>
-          </div>
         </section>
 
-        {/* Section 5: Consent & Submit */}
+        {/* Section 4: Consent & Submit */}
         <section className="space-y-4 rounded-2xl border border-[#006A4E]/20 bg-[#F4F9F6] p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <input
@@ -908,19 +1066,18 @@ export function MembershipFormClient() {
               htmlFor="consent_accepted"
               className="text-xs leading-relaxed text-slate-700 sm:text-sm"
             >
-              আমি সজ্ঞানে ঘোষণা করছি যে উপরের প্রদত্ত সকল তথ্য সত্য ও সঠিক এবং
-              সদস্যপদ যাচাই-বাছাই ও সাংগঠনিক প্রক্রিয়াকরণের উদ্দেশ্যে{" "}
+              আমি ঘোষণা করছি যে প্রদত্ত সকল তথ্য সত্য ও সঠিক এবং সদস্যপদ যাচাই ও
+              সাংগঠনিক প্রক্রিয়াকরণের জন্য{" "}
               <span className="font-bold text-[#004D38]">
                 জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি
               </span>{" "}
-              কর্তৃক আমার প্রদত্ত তথ্য সংগ্রহ ও নিরাপদ সংরক্ষণে সম্মতি প্রদান
-              করছি।{" "}
+              কর্তৃক আমার তথ্য সংগ্রহ ও সংরক্ষণে সম্মতি প্রদান করছি।{" "}
               <Link
                 href="/privacy"
                 target="_blank"
                 className="font-bold text-[#006A4E] underline underline-offset-2 hover:text-[#E63946]"
               >
-                গোপনীয়তা নীতি (Privacy Policy) পড়ুন
+                গোপনীয়তা নীতি
               </Link>
               । <span className="text-[#E63946]">*</span>
             </label>
@@ -934,12 +1091,12 @@ export function MembershipFormClient() {
           <div className="flex flex-col items-stretch justify-between gap-3 border-t border-[#DBE7E1] pt-4 sm:flex-row sm:items-center">
             <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
               <HeartHandshake className="h-4 w-4 shrink-0 text-[#006A4E]" />
-              <span>আবেদন সরাসরি অনুমোদিত হয় না; কমিটি যাচাই শেষে সিদ্ধান্ত জানাবে।</span>
+              <span>যাচাই-বাছাই শেষে সদস্যপদ অনুমোদন করা হবে।</span>
             </div>
 
             <button
               type="submit"
-              disabled={submitting || isUnder18}
+              disabled={submitting || photoUploading || isUnder18}
               data-testid="membership-submit-btn"
               className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#006A4E] to-[#004D38] px-7 py-3 text-sm font-extrabold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             >

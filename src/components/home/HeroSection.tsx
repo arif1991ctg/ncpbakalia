@@ -9,7 +9,6 @@ import {
   Bell,
   CalendarCheck,
   Sparkles,
-  UserPlus,
 } from "lucide-react";
 import {
   getHeroSettings,
@@ -129,7 +128,7 @@ export async function HeroSection() {
         className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 pb-5 pt-3.5 sm:px-6 sm:pb-12 sm:pt-9 lg:px-8 lg:pb-14 lg:pt-11">
+      <div className="relative mx-auto max-w-7xl px-3.5 pb-4 pt-3 sm:px-6 sm:pb-12 sm:pt-9 lg:px-8 lg:pb-14 lg:pt-11">
         {!heroRes.isConfigured && (
           <div className="mb-5">
             <SetupRequiredBanner context="হোমপেজের হিরো ব্যানার, সংবাদ ও অন্যান্য সকল ডায়নামিক তথ্য" />
@@ -137,16 +136,16 @@ export async function HeroSection() {
         )}
 
         {/* Main Hero Grid: Bright Sliding Carousel on top for mobile, side-by-side for desktop */}
-        <div className="grid items-center gap-4 sm:gap-8 lg:grid-cols-12 lg:gap-10">
+        <div className="grid items-center gap-3.5 sm:gap-8 lg:grid-cols-12 lg:gap-10">
           {/* Showcase Image Carousel (First in mobile viewport so picture is immediately crystal clear!) */}
           <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
             <HeroCarouselClient slides={slides} autoPlayEnabled={autoPlayEnabled} />
           </div>
 
           {/* Editorial Copy & Sparkling NCP Branding */}
-          <div className="animate-fade-up order-2 min-w-0 space-y-3 sm:space-y-4 lg:order-1 lg:col-span-6">
+          <div className="animate-fade-up order-2 min-w-0 space-y-2.5 sm:space-y-4 lg:order-1 lg:col-span-6">
             {/* Sparkling NCP Pill */}
-            <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-emerald-200/25 bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-emerald-50 shadow-sm backdrop-blur-md sm:px-4 sm:text-xs">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-emerald-200/25 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-50 shadow-sm backdrop-blur-md sm:gap-2 sm:px-4 sm:py-1.5 sm:text-xs">
               <Sparkles className="ncp-sparkle-dot h-3.5 w-3.5 shrink-0 text-amber-300" />
               <span className="ncp-shimmer-text text-xs font-black tracking-[0.16em] sm:text-sm">
                 NCP
@@ -159,50 +158,42 @@ export async function HeroSection() {
             </div>
 
             {hero ? (
-              <div className="space-y-2.5 sm:space-y-3">
+              <div className="space-y-2 sm:space-y-3">
                 {hero.subtitle && (
-                  <p className="text-xs font-bold tracking-wide text-emerald-200 sm:text-base">
+                  <p className="hidden text-xs font-bold tracking-wide text-emerald-200 sm:block sm:text-base">
                     {hero.subtitle}
                   </p>
                 )}
-                <h1 className="text-2xl font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                <h1 className="text-[22px] font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
                   {hero.title}
                 </h1>
                 {hero.description && (
-                  <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
+                  <p className="max-w-xl text-xs leading-relaxed text-emerald-50/90 sm:text-base">
                     {hero.description}
                   </p>
                 )}
               </div>
             ) : (
-              <div className="space-y-2.5 sm:space-y-3">
-                <p className="text-xs font-bold tracking-wide text-emerald-200 sm:text-base">
+              <div className="space-y-2 sm:space-y-3">
+                <p className="hidden text-xs font-bold tracking-wide text-emerald-200 sm:block sm:text-base">
                   বাকলিয়া থানা কমিটি — চট্টগ্রাম মহানগর, বাংলাদেশ
                 </p>
-                <h1 className="text-2xl font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                <h1 className="text-[22px] font-extrabold leading-[1.24] tracking-tight text-white sm:text-4xl lg:text-[42px]">
                   নাগরিক মর্যাদা ও ন্যায়ভিত্তিক নতুন বাংলাদেশ গড়ার অঙ্গীকার
                 </h1>
-                <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 sm:text-base">
+                <p className="max-w-xl text-xs leading-relaxed text-emerald-50/90 sm:text-base">
                   বাকলিয়া থানার প্রতিটি ওয়ার্ডে জনগণের অধিকার, সুশাসন ও গণতান্ত্রিক মূল্যবোধ প্রতিষ্ঠায় ঐক্যবদ্ধ সাংগঠনিক প্রয়াস।
                 </p>
               </div>
             )}
 
-            {/* 4 Balanced Civic CTA Buttons (2x2 on mobile) */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:gap-3">
-              <Link
-                href="/join"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#E63946] to-[#C81E2B] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-md ring-1 ring-white/25 transition hover:-translate-y-0.5 hover:brightness-110 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
-              >
-                <UserPlus className="h-4 w-4 shrink-0" />
-                <span className="truncate">Join NCP • সদস্য হোন</span>
-              </Link>
-
+            {/* 3 Accessible CTA Buttons (compact on mobile) */}
+            <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:gap-3 sm:pt-1">
               <Link
                 href="/about"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2.5 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex min-h-[40px] flex-1 basis-[calc(50%-0.25rem)] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:min-h-[44px] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
-                <Info className="h-4 w-4 shrink-0 text-[#006A4E]" />
+                <Info className="h-3.5 w-3.5 shrink-0 text-[#006A4E] sm:h-4 sm:w-4" />
                 <span className="truncate">
                   {hero?.cta_about_label || "আমাদের সম্পর্কে"}
                 </span>
@@ -210,9 +201,9 @@ export async function HeroSection() {
 
               <Link
                 href="/news"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/25 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex min-h-[40px] flex-1 basis-[calc(50%-0.25rem)] items-center justify-center gap-1.5 rounded-xl bg-[#E63946] px-3 py-2 text-xs font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B] sm:min-h-[44px] sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
-                <Newspaper className="h-4 w-4 shrink-0" />
+                <Newspaper className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span className="truncate">
                   {hero?.cta_news_label || "সর্বশেষ সংবাদ"}
                 </span>
@@ -221,19 +212,17 @@ export async function HeroSection() {
 
               <Link
                 href="/contact"
-                className="inline-flex min-h-[44px] flex-1 basis-[calc(50%-0.35rem)] items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:flex-initial sm:basis-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:border-white hover:bg-white/20 sm:min-h-[44px] sm:w-auto sm:gap-2 sm:px-5 sm:py-3 sm:text-sm"
               >
-                <PhoneCall className="h-4 w-4 shrink-0" />
-                <span className="truncate">
-                  {hero?.cta_contact_label || "যোগাযোগ করুন"}
-                </span>
+                <PhoneCall className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span>{hero?.cta_contact_label || "যোগাযোগ করুন"}</span>
               </Link>
             </div>
           </div>
         </div>
 
         {/* Compact 4-Metric Organization Strip */}
-        <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3.5">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3.5">
           <Link
             href="/news"
             className="group flex items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.07] p-2.5 backdrop-blur-md transition hover:border-white/30 hover:bg-white/[0.12] sm:rounded-2xl sm:p-3.5"

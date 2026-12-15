@@ -156,3 +156,16 @@ body {
 .ncp-sparkle-dot {
   animation: ncp-star-twinkle 1.4s ease-in-out infinite;
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

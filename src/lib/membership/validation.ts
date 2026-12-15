@@ -254,9 +254,12 @@ export interface RawMembershipFormInput {
   father_name?: unknown;
   mother_name?: unknown;
   date_of_birth?: unknown;
+  photo_url?: unknown;
   identity_type?: unknown;
   identity_number?: unknown;
   mobile?: unknown;
+  whatsapp_mode?: unknown;
+  whatsapp_number?: unknown;
   email?: unknown;
   present_address?: unknown;
   area_name?: unknown;
@@ -275,10 +278,13 @@ export interface ValidatedMembershipInput {
   mother_name: string | null;
   date_of_birth: string;
   age_at_submission: number;
+  photo_url: string;
   identity_type: MembershipIdentityType;
   identity_digits: string | null;
   mobile_raw: string;
   mobile_normalized: string;
+  is_mobile_whatsapp: boolean;
+  whatsapp_number: string | null;
   email: string | null;
   present_address: string;
   area_name: string;
@@ -312,6 +318,7 @@ export function validateMembershipApplicationInput(
   const fatherName = cleanStr(raw.father_name, 120);
   const motherName = cleanStr(raw.mother_name, 120);
   const dob = cleanStr(raw.date_of_birth, 20);
+  const photoUrl = cleanStr(raw.photo_url, 500);
 
   const rawIdType = cleanStr(raw.identity_type, 10);
   const identityType: MembershipIdentityType =
@@ -320,6 +327,11 @@ export function validateMembershipApplicationInput(
 
   const rawMobile = cleanStr(raw.mobile, 30);
   const normalizedMobile = normalizeBangladeshMobile(rawMobile);
+  const rawWaMode = cleanStr(raw.whatsapp_mode, 10);
+  const whatsappMode: "same" | "other" | "none" =
+    rawWaMode === "other" || rawWaMode === "none" ? rawWaMode : "same";
+  const rawWaNumber = cleanStr(raw.whatsapp_number, 30);
+  const normalizedWaOther = normalizeBangladeshMobile(rawWaNumber);
   const email = cleanStr(raw.email, 160);
   const presentAddress = cleanStr(raw.present_address, 300);
   const areaName = cleanStr(raw.area_name, 120);
@@ -333,6 +345,15 @@ export function validateMembershipApplicationInput(
 
   if (fullName.length < 2) {
     fieldErrors.full_name = "অনুগ্রহ করে আপনার পূর্ণ নাম লিখুন (কমপক্ষে ২ অক্ষর)।";
+  }
+
+  if (
+    !photoUrl ||
+    !photoUrl.startsWith("https://res.cloudinary.com/") ||
+    /\s/.test(photoUrl)
+  ) {
+    fieldErrors.photo_url =
+      "অনুগ্রহ করে আবেদনকারীর স্পষ্ট ছবি আপলোড করুন (ছবি আপলোড করা বাধ্যতামূলক)।";
   }
 
   const age = calculateAgeFromDob(dob);
@@ -351,6 +372,20 @@ export function validateMembershipApplicationInput(
   if (!normalizedMobile) {
     fieldErrors.mobile =
       "সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন (যেমন: 018XXXXXXXX বা +88018XXXXXXXX)।";
+  }
+
+  let resolvedWhatsapp: string | null = null;
+  let isMobileWhatsapp = false;
+  if (whatsappMode === "same") {
+    isMobileWhatsapp = true;
+    resolvedWhatsapp = normalizedMobile;
+  } else if (whatsappMode === "other") {
+    if (!normalizedWaOther) {
+      fieldErrors.whatsapp_number =
+        "সঠিক বাংলাদেশি হোয়াটসঅ্যাপ নম্বর লিখুন অথবা অন্য অপশন নির্বাচন করুন।";
+    } else {
+      resolvedWhatsapp = normalizedWaOther;
+    }
   }
 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -415,10 +450,13 @@ export function validateMembershipApplicationInput(
       mother_name: motherName || null,
       date_of_birth: dob,
       age_at_submission: age!,
+      photo_url: photoUrl,
       identity_type: identityType,
       identity_digits: idCheck.normalizedDigits,
       mobile_raw: normalizedMobile!,
       mobile_normalized: normalizedMobile!,
+      is_mobile_whatsapp: isMobileWhatsapp,
+      whatsapp_number: resolvedWhatsapp,
       email: email || null,
       present_address: presentAddress,
       area_name: areaName,

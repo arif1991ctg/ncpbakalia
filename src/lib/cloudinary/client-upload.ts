@@ -58,7 +58,7 @@ async function decodeDrawableImage(
   };
 }
 
-async function prepareImageBlob(
+export async function prepareImageBlob(
   file: File,
   normalizePortrait: boolean
 ): Promise<{ blob: Blob; filename: string }> {

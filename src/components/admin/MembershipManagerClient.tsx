@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   ClipboardList,
@@ -11,11 +12,14 @@ import {
   History,
   Loader2,
   Lock,
+  MessageCircle,
   Phone,
+  Printer,
   Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import {
@@ -233,14 +237,14 @@ export function MembershipManagerClient({
       "Date of Birth",
       "Age",
       "Mobile",
+      "WhatsApp",
       "Email",
       "Ward",
       "Area",
       "Present Address",
       "Profession",
       "Interested In",
-      "Previous Involvement",
-      "Motivation",
+      "Photo URL",
       "Status",
       "Admin Notes",
       "Submitted At",
@@ -257,14 +261,14 @@ export function MembershipManagerClient({
           r.date_of_birth,
           r.age_at_submission,
           r.mobile,
+          r.whatsapp_number ?? "None",
           r.email ?? "",
           r.ward,
           r.area_name,
           r.present_address,
           r.profession,
           r.interested_in,
-          r.previous_involvement ?? "",
-          r.motivation ?? "",
+          r.photo_url ?? "",
           r.status,
           r.admin_notes ?? "",
           r.created_at,
@@ -518,9 +522,9 @@ export function MembershipManagerClient({
                   <table className="w-full border-collapse text-left text-sm">
                     <thead className="border-b border-[#DBE7E1] bg-[#F4F8F6] text-xs font-bold text-[#004D38]">
                       <tr>
+                        <th className="px-4 py-3">ছবি ও আবেদনকারী</th>
                         <th className="px-4 py-3">আবেদন আইডি</th>
-                        <th className="px-4 py-3">আবেদনকারী ও বয়স</th>
-                        <th className="px-4 py-3">মোবাইল</th>
+                        <th className="px-4 py-3">মোবাইল ও হোয়াটসঅ্যাপ</th>
                         <th className="px-4 py-3">ওয়ার্ড ও এলাকা</th>
                         <th className="px-4 py-3">পেশা ও আগ্রহ</th>
                         <th className="px-4 py-3">অবস্থা</th>
@@ -537,22 +541,46 @@ export function MembershipManagerClient({
                             key={app.id}
                             className="transition hover:bg-[#F8FBFA]"
                           >
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DBE7E1] bg-[#F4F8F6]">
+                                  {app.photo_url ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={app.photo_url}
+                                      alt={app.full_name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <User className="h-5 w-5 text-slate-400" />
+                                  )}
+                                </div>
+                                <div>
+                                  <div className="font-bold text-[#0D1B16]">
+                                    {app.full_name}
+                                  </div>
+                                  <div className="text-xs text-slate-500">
+                                    বয়স: {toBengaliDigits(app.age_at_submission)} বছর
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
                             <td className="px-4 py-3 font-mono text-xs font-bold text-[#004D38]">
                               <div>{app.application_id}</div>
                               <div className="font-sans text-[11px] font-normal text-slate-400">
                                 {formatBengaliDate(app.created_at)}
                               </div>
                             </td>
-                            <td className="px-4 py-3">
-                              <div className="font-bold text-[#0D1B16]">
-                                {app.full_name}
+                            <td className="px-4 py-3 text-xs">
+                              <div className="font-mono font-bold text-slate-800">
+                                {app.mobile}
                               </div>
-                              <div className="text-xs text-slate-500">
-                                বয়স: {toBengaliDigits(app.age_at_submission)} বছর
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
-                              {app.mobile}
+                              {app.whatsapp_number && (
+                                <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-emerald-700">
+                                  <MessageCircle className="h-3 w-3" />
+                                  <span>{app.whatsapp_number}</span>
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-xs">
                               <div className="font-bold text-[#006A4E]">
@@ -577,6 +605,15 @@ export function MembershipManagerClient({
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
+                                <Link
+                                  href={`/admin/membership-print/${app.id}`}
+                                  target="_blank"
+                                  title="ফাইল হিসেবে প্রিন্ট / PDF"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#004D38] transition hover:bg-[#F4F8F6]"
+                                >
+                                  <Printer className="h-3.5 w-3.5" />
+                                  <span>প্রিন্ট</span>
+                                </Link>
                                 <button
                                   type="button"
                                   onClick={() => openDetailModal(app)}
@@ -616,16 +653,30 @@ export function MembershipManagerClient({
                       key={app.id}
                       className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-mono text-[11px] font-bold text-[#006A4E]">
-                            {app.application_id}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DBE7E1] bg-[#F4F8F6]">
+                            {app.photo_url ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={app.photo_url}
+                                alt={app.full_name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <User className="h-5 w-5 text-slate-400" />
+                            )}
                           </div>
-                          <div className="truncate text-base font-extrabold text-[#0D1B16]">
-                            {app.full_name}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {getWardLabelBn(app.ward)} • {app.area_name}
+                          <div className="min-w-0">
+                            <div className="font-mono text-[11px] font-bold text-[#006A4E]">
+                              {app.application_id}
+                            </div>
+                            <div className="truncate text-base font-extrabold text-[#0D1B16]">
+                              {app.full_name}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {getWardLabelBn(app.ward)} • {app.area_name}
+                            </div>
                           </div>
                         </div>
                         <span
@@ -636,13 +687,21 @@ export function MembershipManagerClient({
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                        <a
-                          href={`tel:${app.mobile}`}
-                          className="inline-flex items-center gap-1 font-bold text-[#004D38]"
-                        >
-                          <Phone className="h-3.5 w-3.5" />
-                          <span>{app.mobile}</span>
-                        </a>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <a
+                            href={`tel:${app.mobile}`}
+                            className="inline-flex items-center gap-1 font-bold text-[#004D38]"
+                          >
+                            <Phone className="h-3.5 w-3.5" />
+                            <span>{app.mobile}</span>
+                          </a>
+                          {app.whatsapp_number && (
+                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>{app.whatsapp_number}</span>
+                            </span>
+                          )}
+                        </div>
                         <span className="text-slate-500">
                           বয়স {toBengaliDigits(app.age_at_submission)} বছর
                         </span>
@@ -655,8 +714,16 @@ export function MembershipManagerClient({
                           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-3 py-2 text-xs font-bold text-white"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>বিস্তারিত ও সিদ্ধান্ত</span>
+                          <span>বিস্তারিত</span>
                         </button>
+                        <Link
+                          href={`/admin/membership-print/${app.id}`}
+                          target="_blank"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3 py-2 text-xs font-bold text-[#004D38]"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>ফাইল প্রিন্ট</span>
+                        </Link>
                         {canViewSensitive && (
                           <button
                             type="button"
@@ -689,23 +756,48 @@ export function MembershipManagerClient({
             className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#DBE7E1] bg-white px-5 py-4">
-              <div>
-                <div className="font-mono text-xs font-bold text-[#006A4E]">
-                  {selectedApp.application_id}
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[#DBE7E1] bg-white px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DBE7E1] bg-[#F4F8F6]">
+                  {selectedApp.photo_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={selectedApp.photo_url}
+                      alt={selectedApp.full_name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-5 w-5 text-slate-400" />
+                  )}
                 </div>
-                <h3 className="text-lg font-extrabold text-[#0D1B16]">
-                  {selectedApp.full_name}
-                </h3>
+                <div>
+                  <div className="font-mono text-xs font-bold text-[#006A4E]">
+                    {selectedApp.application_id}
+                  </div>
+                  <h3 className="text-lg font-extrabold text-[#0D1B16]">
+                    {selectedApp.full_name}
+                  </h3>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                aria-label="বন্ধ করুন"
-                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <Link
+                  href={`/admin/membership-print/${selectedApp.id}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-emerald-50 px-3 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-100"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">ফাইল প্রিন্ট / PDF</span>
+                  <span className="sm:hidden">প্রিন্ট</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  aria-label="বন্ধ করুন"
+                  className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             <div className="space-y-5 p-5 sm:p-6">
@@ -738,6 +830,16 @@ export function MembershipManagerClient({
                   >
                     {selectedApp.mobile}
                   </a>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">হোয়াটসঅ্যাপ: </span>
+                  <span className="font-bold text-emerald-700">
+                    {selectedApp.whatsapp_number
+                      ? selectedApp.is_mobile_whatsapp
+                        ? `${selectedApp.whatsapp_number} (মোবাইলের সাথে একই)`
+                        : selectedApp.whatsapp_number
+                      : "নেই"}
+                  </span>
                 </div>
                 <div>
                   <span className="font-semibold text-slate-500">ইমেইল: </span>

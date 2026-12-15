@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, PhoneCall, Search, UserPlus } from "lucide-react";
+import { ArrowRight, PhoneCall } from "lucide-react";
 import { HeroSection } from "@/components/home/HeroSection";
 import { NcpOpeningSplash } from "@/components/home/NcpOpeningSplash";
 import {
@@ -122,30 +122,14 @@ export default function HomePage() {
                   আমাদের সাথে যোগাযোগ করুন।
                 </p>
               </div>
-              <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap">
-                <Link
-                  href="/join"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E63946] px-5 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#C81E2B]"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Join NCP — সদস্য হোন</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                <Link
-                  href="/join/track"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
-                >
-                  <Search className="h-4 w-4" />
-                  <span>আবেদন ট্র্যাক করুন</span>
-                </Link>
-                <Link
-                  href="/contact"
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50"
-                >
-                  <PhoneCall className="h-4 w-4 text-[#006A4E]" />
-                  <span>যোগাযোগ করুন</span>
-                </Link>
-              </div>
+              <Link
+                href="/contact"
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:w-auto"
+              >
+                <PhoneCall className="h-4 w-4 text-[#006A4E]" />
+                <span>যোগাযোগ করুন</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
           </div>
         </div>

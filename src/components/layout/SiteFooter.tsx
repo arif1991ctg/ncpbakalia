@@ -147,15 +147,6 @@ export async function SiteFooter() {
               <ul className="mb-5 flex flex-wrap gap-2 text-xs">
                 <li>
                   <Link
-                    href="/join"
-                    prefetch={false}
-                    className="rounded-md border border-[#E63946]/40 bg-[#E63946]/20 px-2.5 py-1 font-bold text-white transition hover:bg-[#E63946]"
-                  >
-                    Join NCP (সদস্য হোন)
-                  </Link>
-                </li>
-                <li>
-                  <Link
                     href="/join/track"
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"

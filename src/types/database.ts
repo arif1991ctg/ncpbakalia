@@ -250,6 +250,9 @@ export interface MembershipApplication {
   has_identity_number: boolean;
   mobile: string;
   mobile_normalized: string;
+  is_mobile_whatsapp?: boolean;
+  whatsapp_number?: string | null;
+  photo_url?: string | null;
   email: string | null;
   present_address: string;
   area_name: string;

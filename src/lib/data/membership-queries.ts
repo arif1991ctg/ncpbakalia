@@ -9,6 +9,50 @@ function sortDescDate(a: string | null | undefined, b: string | null | undefined
   return (b ?? "").localeCompare(a ?? "");
 }
 
+function mapDocToSafeApplication(
+  id: string,
+  raw: Omit<MembershipApplication, "id"> & {
+    identity_number_encrypted?: string | null;
+    identity_hash?: string | null;
+  }
+): MembershipApplication {
+  return {
+    id,
+    application_id: raw.application_id,
+    full_name: raw.full_name,
+    father_name: raw.father_name ?? null,
+    mother_name: raw.mother_name ?? null,
+    date_of_birth: raw.date_of_birth,
+    age_at_submission: raw.age_at_submission,
+    photo_url: raw.photo_url ?? null,
+    identity_type: raw.identity_type ?? "none",
+    identity_masked: raw.identity_masked ?? null,
+    has_identity_number: Boolean(raw.has_identity_number),
+    mobile: raw.mobile,
+    mobile_normalized: raw.mobile_normalized,
+    is_mobile_whatsapp: Boolean(raw.is_mobile_whatsapp),
+    whatsapp_number: raw.whatsapp_number ?? null,
+    email: raw.email ?? null,
+    present_address: raw.present_address,
+    area_name: raw.area_name,
+    ward: raw.ward,
+    profession: raw.profession,
+    interested_in: raw.interested_in,
+    previous_involvement: raw.previous_involvement ?? null,
+    motivation: raw.motivation ?? null,
+    consent_accepted: Boolean(raw.consent_accepted),
+    consent_at: raw.consent_at ?? raw.created_at,
+    status: raw.status ?? "pending",
+    admin_notes: raw.admin_notes ?? null,
+    reviewed_by_id: raw.reviewed_by_id ?? null,
+    reviewed_by_name: raw.reviewed_by_name ?? null,
+    reviewed_by_role: raw.reviewed_by_role ?? null,
+    reviewed_at: raw.reviewed_at ?? null,
+    created_at: raw.created_at,
+    updated_at: raw.updated_at,
+  };
+}
+
 export async function getAdminMembershipApplications(): Promise<
   MembershipApplication[]
 > {
@@ -18,46 +62,35 @@ export async function getAdminMembershipApplications(): Promise<
 
   const snap = await db.collection("membership_applications").get();
   return snap.docs
-    .map((doc) => {
-      const raw = doc.data() as Omit<MembershipApplication, "id"> & {
-        identity_number_encrypted?: string | null;
-        identity_hash?: string | null;
-      };
-      // Never include raw encrypted cipher or internal integrity hash in client DTO
-      return {
-        id: doc.id,
-        application_id: raw.application_id,
-        full_name: raw.full_name,
-        father_name: raw.father_name ?? null,
-        mother_name: raw.mother_name ?? null,
-        date_of_birth: raw.date_of_birth,
-        age_at_submission: raw.age_at_submission,
-        identity_type: raw.identity_type ?? "none",
-        identity_masked: raw.identity_masked ?? null,
-        has_identity_number: Boolean(raw.has_identity_number),
-        mobile: raw.mobile,
-        mobile_normalized: raw.mobile_normalized,
-        email: raw.email ?? null,
-        present_address: raw.present_address,
-        area_name: raw.area_name,
-        ward: raw.ward,
-        profession: raw.profession,
-        interested_in: raw.interested_in,
-        previous_involvement: raw.previous_involvement ?? null,
-        motivation: raw.motivation ?? null,
-        consent_accepted: Boolean(raw.consent_accepted),
-        consent_at: raw.consent_at ?? raw.created_at,
-        status: raw.status ?? "pending",
-        admin_notes: raw.admin_notes ?? null,
-        reviewed_by_id: raw.reviewed_by_id ?? null,
-        reviewed_by_name: raw.reviewed_by_name ?? null,
-        reviewed_by_role: raw.reviewed_by_role ?? null,
-        reviewed_at: raw.reviewed_at ?? null,
-        created_at: raw.created_at,
-        updated_at: raw.updated_at,
-      } satisfies MembershipApplication;
-    })
+    .map((doc) =>
+      mapDocToSafeApplication(
+        doc.id,
+        doc.data() as Omit<MembershipApplication, "id"> & {
+          identity_number_encrypted?: string | null;
+          identity_hash?: string | null;
+        }
+      )
+    )
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
+}
+
+export async function getAdminMembershipApplicationById(
+  docId: string
+): Promise<MembershipApplication | null> {
+  if (!docId || !getFirebaseAdminConfig().isConfigured) return null;
+  const db = getAdminFirestore();
+  if (!db) return null;
+
+  const snap = await db.collection("membership_applications").doc(docId).get();
+  if (!snap.exists) return null;
+
+  return mapDocToSafeApplication(
+    snap.id,
+    snap.data() as Omit<MembershipApplication, "id"> & {
+      identity_number_encrypted?: string | null;
+      identity_hash?: string | null;
+    }
+  );
 }
 
 export async function getAdminMembershipAuditLogs(
