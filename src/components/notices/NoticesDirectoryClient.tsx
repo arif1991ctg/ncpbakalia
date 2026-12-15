@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Bell,
   Calendar,
@@ -27,12 +28,14 @@ export function NoticesDirectoryClient({
   notices: NoticeItem[];
   initialSelectedId?: string;
 }) {
+  const searchParams = useSearchParams();
+  const urlSelectedId = initialSelectedId ?? searchParams.get("id") ?? undefined;
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [activeNotice, setActiveNotice] = useState<NoticeItem | null>(() => {
-    if (!initialSelectedId) return null;
-    return notices.find((n) => n.id === initialSelectedId) ?? null;
+    if (!urlSelectedId) return null;
+    return notices.find((n) => n.id === urlSelectedId) ?? null;
   });
 
   const filtered = useMemo(() => {

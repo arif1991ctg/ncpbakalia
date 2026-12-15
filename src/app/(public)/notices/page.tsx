@@ -16,12 +16,7 @@ export const metadata: Metadata = {
     "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির দাপ্তরিক নোটিশ, সভার আহ্বান ও প্রেস বিজ্ঞপ্তি।",
 };
 
-async function NoticesContent({
-  searchParams,
-}: {
-  searchParams: Promise<{ id?: string }>;
-}) {
-  const sp = await searchParams;
+async function NoticesContent() {
   const res = await getPublishedNotices();
 
   if (!res.isConfigured) {
@@ -31,19 +26,10 @@ async function NoticesContent({
     return <ErrorStateCard message={res.error} />;
   }
 
-  return (
-    <NoticesDirectoryClient
-      notices={res.data}
-      initialSelectedId={sp.id}
-    />
-  );
+  return <NoticesDirectoryClient notices={res.data} />;
 }
 
-export default function NoticesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ id?: string }>;
-}) {
+export default function NoticesPage() {
   return (
     <>
       <PageViewTracker pagePath="/notices" pageTitle="নোটিশ বোর্ড" />
@@ -55,7 +41,7 @@ export default function NoticesPage({
       />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <Suspense fallback={<SectionSkeleton cards={4} />}>
-          <NoticesContent searchParams={searchParams} />
+          <NoticesContent />
         </Suspense>
       </div>
     </>

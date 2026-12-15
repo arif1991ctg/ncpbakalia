@@ -16,12 +16,7 @@ export const metadata: Metadata = {
     "জাতীয় রাজনীতি, এনসিপি সংবাদ, চট্টগ্রাম সংবাদ, বাকলিয়া সংবাদ ও সাংগঠনিক কার্যক্রমের সর্বশেষ খবর ও আপডেট।",
 };
 
-async function NewsListContent({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string; q?: string }>;
-}) {
-  const sp = await searchParams;
+async function NewsListContent() {
   const res = await getPublishedNews();
 
   if (!res.isConfigured) {
@@ -31,20 +26,10 @@ async function NewsListContent({
     return <ErrorStateCard message={res.error} />;
   }
 
-  return (
-    <NewsDirectoryClient
-      articles={res.data}
-      initialCategory={sp.category ?? "all"}
-      initialQuery={sp.q ?? ""}
-    />
-  );
+  return <NewsDirectoryClient articles={res.data} />;
 }
 
-export default function NewsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string; q?: string }>;
-}) {
+export default function NewsPage() {
   return (
     <>
       <PageViewTracker pagePath="/news" pageTitle="সংবাদ ও আপডেট" />
@@ -56,7 +41,7 @@ export default function NewsPage({
       />
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <Suspense fallback={<SectionSkeleton cards={6} />}>
-          <NewsListContent searchParams={searchParams} />
+          <NewsListContent />
         </Suspense>
       </div>
     </>

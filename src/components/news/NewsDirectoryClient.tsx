@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Search, X, Newspaper } from "lucide-react";
 import { NEWS_CATEGORIES, type NewsArticle } from "@/types/database";
 import { FeaturedNewsCard, NewsCard } from "@/components/news/NewsCard";
@@ -16,12 +17,16 @@ export function NewsDirectoryClient({
   initialCategory?: string;
   initialQuery?: string;
 }) {
+  const searchParams = useSearchParams();
+  const catParam = searchParams.get("category") ?? initialCategory;
+  const queryParam = searchParams.get("q") ?? initialQuery;
+
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    NEWS_CATEGORIES.includes(initialCategory as (typeof NEWS_CATEGORIES)[number])
-      ? initialCategory
+    NEWS_CATEGORIES.includes(catParam as (typeof NEWS_CATEGORIES)[number])
+      ? catParam
       : "all"
   );
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
+  const [searchQuery, setSearchQuery] = useState(queryParam);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
