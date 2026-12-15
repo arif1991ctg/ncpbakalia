@@ -6,7 +6,6 @@ import {
   Shield,
   Ban,
   CheckCircle2,
-  Trash2,
   KeyRound,
   X,
   Loader2,
@@ -31,7 +30,6 @@ import {
 import {
   checkUsernameAvailabilityAction,
   createAdminUserAction,
-  deleteAdminUserAction,
   updateAdminUserAction,
 } from "@/app/actions/admin";
 import { toBengaliDigits } from "@/lib/utils/bengali";
@@ -182,8 +180,9 @@ export function UsersManagerClient({
   );
 
   const isCurrentSuperAdmin = currentUserRole === "super_admin";
+  // Strictly only one Super Admin allowed in the system
   const assignableRoles = ROLE_META_OPTIONS.filter(
-    (r) => isCurrentSuperAdmin || r.value !== "super_admin"
+    (r) => r.value !== "super_admin"
   );
 
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -436,7 +435,12 @@ export function UsersManagerClient({
                           <select
                             aria-label={`${u.full_name} এর ভূমিকা`}
                             value={u.role}
-                            disabled={isPending || isSelf || lockedByHierarchy}
+                            disabled={
+                              isPending ||
+                              isSelf ||
+                              targetIsSuper ||
+                              lockedByHierarchy
+                            }
                             onChange={(e) => {
                               const newRole = e.target.value as AdminRole;
                               startTransition(async () => {
@@ -457,7 +461,6 @@ export function UsersManagerClient({
                           >
                             {ROLE_META_OPTIONS.filter(
                               (opt) =>
-                                isCurrentSuperAdmin ||
                                 opt.value !== "super_admin" ||
                                 opt.value === u.role
                             ).map((opt) => (
@@ -467,25 +470,12 @@ export function UsersManagerClient({
                             ))}
                           </select>
 
-                          <label
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
-                              isSelf || lockedByHierarchy
-                                ? "cursor-not-allowed opacity-50"
-                                : "cursor-pointer"
-                            } ${
-                              u.is_active
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                                : "border-red-200 bg-red-50 text-red-800"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={u.is_active}
-                              disabled={
-                                isPending || isSelf || lockedByHierarchy
-                              }
-                              onChange={(e) => {
-                                const nextActive = e.target.checked;
+                          {!isSelf && !lockedByHierarchy && (
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => {
+                                const nextActive = !u.is_active;
                                 startTransition(async () => {
                                   const res = await updateAdminUserAction({
                                     id: u.id,
@@ -499,10 +489,25 @@ export function UsersManagerClient({
                                   });
                                 });
                               }}
-                              className="h-3.5 w-3.5 rounded accent-[#006A4E]"
-                            />
-                            <span>সক্রিয়</span>
-                          </label>
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition disabled:opacity-50 ${
+                                u.is_active
+                                  ? "border-red-200 bg-red-50 text-[#C81E2B] hover:bg-[#E63946] hover:text-white"
+                                  : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-[#006A4E] hover:text-white"
+                              }`}
+                            >
+                              {u.is_active ? (
+                                <>
+                                  <Ban className="h-3.5 w-3.5" />
+                                  <span>Disable</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Enable</span>
+                                </>
+                              )}
+                            </button>
+                          )}
 
                           {!lockedByHierarchy && (
                             <button
@@ -512,33 +517,6 @@ export function UsersManagerClient({
                             >
                               <KeyRound className="h-3.5 w-3.5" />
                               <span>সম্পাদনা</span>
-                            </button>
-                          )}
-
-                          {!isSelf && !lockedByHierarchy && (
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => {
-                                if (
-                                  !window.confirm(
-                                    `আপনি কি "${u.full_name}" কে স্থায়ীভাবে মুছে ফেলতে চান?`
-                                  )
-                                ) {
-                                  return;
-                                }
-                                startTransition(async () => {
-                                  const res = await deleteAdminUserAction(u.id);
-                                  setFeedback({
-                                    ok: res.success,
-                                    msg: res.message,
-                                  });
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] hover:bg-[#E63946] hover:text-white"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>মুছুন</span>
                             </button>
                           )}
                         </div>
@@ -1067,7 +1045,10 @@ export function UsersManagerClient({
                 <div>
                   <label className="mb-1 block text-xs font-bold">ভূমিকা</label>
                   <select
-                    disabled={editTarget.id === currentUserId}
+                    disabled={
+                      editTarget.id === currentUserId ||
+                      editTarget.role === "super_admin"
+                    }
                     value={editForm.role}
                     onChange={(e) => {
                       const nextRole = e.target.value as AdminRole;
@@ -1081,7 +1062,6 @@ export function UsersManagerClient({
                   >
                     {ROLE_META_OPTIONS.filter(
                       (opt) =>
-                        isCurrentSuperAdmin ||
                         opt.value !== "super_admin" ||
                         opt.value === editTarget.role
                     ).map((opt) => (

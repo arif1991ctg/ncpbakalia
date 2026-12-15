@@ -1724,10 +1724,10 @@ export async function createAdminUserAction(payload: {
       message: "নতুন ব্যবহারকারী ও ভূমিকা নির্ধারণের অনুমতি নেই।",
     };
   }
-  if (payload.role === "super_admin" && session.profile.role !== "super_admin") {
+  if (payload.role === "super_admin") {
     return {
       success: false,
-      message: "শুধুমাত্র সুপার এডমিন নতুন সুপার এডমিন তৈরি করতে পারেন।",
+      message: "সিস্টেমে শুধুমাত্র একজন সুপার এডমিন থাকতে পারবেন। নতুন সুপার এডমিন তৈরি করা যাবে না।",
     };
   }
 
@@ -1846,16 +1846,23 @@ export async function updateAdminUserAction(payload: {
     session_version?: number;
   };
 
-  if (session.profile.role !== "super_admin") {
-    if (
-      existingData.role === "super_admin" ||
-      payload.role === "super_admin"
-    ) {
-      return {
-        success: false,
-        message: "শুধুমাত্র সুপার এডমিন সুপার এডমিন অ্যাকাউন্ট পরিবর্তন করতে পারবেন।",
-      };
-    }
+  if (existingData.role !== "super_admin" && payload.role === "super_admin") {
+    return {
+      success: false,
+      message: "সিস্টেমে শুধুমাত্র একজন সুপার এডমিন থাকতে পারবেন।",
+    };
+  }
+  if (existingData.role === "super_admin" && payload.role !== "super_admin") {
+    return {
+      success: false,
+      message: "একমাত্র সুপার এডমিন অ্যাকাউন্টের রোল পরিবর্তন করা যাবে না।",
+    };
+  }
+  if (session.profile.role !== "super_admin" && existingData.role === "super_admin") {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন নিজের অ্যাকাউন্ট পরিবর্তন করতে পারবেন।",
+    };
   }
 
   const roleChanged = existingData.role !== payload.role;
@@ -1941,39 +1948,13 @@ export async function updateAdminUserAction(payload: {
 }
 
 export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
-  const session = await requireAdmin();
-  if (!canManageUsers(session.profile)) {
-    return { success: false, message: "অনুমতি নেই।" };
-  }
-  if (id === session.userId) {
-    return {
-      success: false,
-      message: "আপনি নিজের চলমান অ্যাকাউন্ট মুছে ফেলতে পারবেন না।",
-    };
-  }
-
-  const db = getAdminFirestore();
-  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
-
-  try {
-    const targetRef = db.collection("admin_profiles").doc(id);
-    const targetSnap = await targetRef.get();
-    if (
-      session.profile.role !== "super_admin" &&
-      targetSnap.data()?.role === "super_admin"
-    ) {
-      return {
-        success: false,
-        message: "শুধুমাত্র সুপার এডমিন সুপার এডমিন অ্যাকাউন্ট মুছতে পারবেন।",
-      };
-    }
-    await targetRef.delete();
-    revalidatePath("/admin/users");
-    revalidatePath("/admin/settings");
-    return { success: true, message: "ব্যবহারকারী মুছে ফেলা হয়েছে।" };
-  } catch (err) {
-    return { success: false, message: errMsg(err) };
-  }
+  void id;
+  await requireAdmin();
+  return {
+    success: false,
+    message:
+      "ব্যবহারকারী মুছে ফেলা যাবে না। শুধুমাত্র সক্রিয় (Enable) বা নিষ্ক্রিয় (Disable) করা যাবে।",
+  };
 }
 
 export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
