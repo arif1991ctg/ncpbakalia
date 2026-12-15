@@ -5,20 +5,14 @@ import Link from "next/link";
 import {
   Bell,
   Calendar,
-  Download,
   Eye,
   FileText,
   ArrowRight,
-  Loader2,
   Paperclip,
 } from "lucide-react";
 import type { NoticeItem } from "@/types/database";
 import { formatBengaliDate, getPriorityMeta } from "@/lib/utils/bengali";
-import {
-  buildNoticeDownloadFilename,
-  isPdfAttachment,
-  triggerAttachmentDownload,
-} from "@/lib/utils/attachments";
+import { isPdfAttachment } from "@/lib/utils/attachments";
 import { NoticeDetailModal } from "@/components/notices/NoticeDetailModal";
 import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
@@ -30,7 +24,6 @@ export function HomeNoticeSpotlight({
 }) {
   const [lang] = useSiteLanguage();
   const [activeNotice, setActiveNotice] = useState<NoticeItem | null>(null);
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   if (notices.length === 0) return null;
 
@@ -46,23 +39,6 @@ export function HomeNoticeSpotlight({
       .find((line) => line.trim().length > 0)
       ?.trim() ||
     "";
-
-  const handleQuickDownload = async (
-    e: React.MouseEvent,
-    notice: NoticeItem
-  ) => {
-    e.stopPropagation();
-    if (!notice.attachment_url || downloadingId) return;
-    setDownloadingId(notice.id);
-    try {
-      await triggerAttachmentDownload(
-        notice.attachment_url,
-        buildNoticeDownloadFilename(notice, notice.attachment_url)
-      );
-    } finally {
-      setDownloadingId(null);
-    }
-  };
 
   return (
     <section
@@ -117,7 +93,9 @@ export function HomeNoticeSpotlight({
                     alt={`${primary.title} প্রিভিউ`}
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover object-top transition group-hover:scale-105"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="h-full w-full select-none object-cover object-top transition group-hover:scale-105"
                   />
                   <span className="absolute inset-x-0 bottom-0 bg-[#004D38]/90 py-0.5 text-center text-[9px] font-bold text-white">
                     ফাইল
@@ -156,7 +134,7 @@ export function HomeNoticeSpotlight({
               </div>
             </div>
 
-            {/* Smart Single-Row Action Buttons */}
+            {/* View-only Action Button (download disabled) */}
             <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
               <button
                 type="button"
@@ -164,7 +142,7 @@ export function HomeNoticeSpotlight({
                   e.stopPropagation();
                   setActiveNotice(primary);
                 }}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#004D38] sm:flex-initial sm:px-4 sm:text-sm"
+                className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#004D38] sm:w-auto sm:text-sm"
               >
                 {primary.attachment_url ? (
                   <Eye className="h-4 w-4 shrink-0" />
@@ -181,22 +159,6 @@ export function HomeNoticeSpotlight({
                       : "বিস্তারিত দেখুন"}
                 </span>
               </button>
-
-              {primary.attachment_url && (
-                <button
-                  type="button"
-                  onClick={(e) => handleQuickDownload(e, primary)}
-                  disabled={downloadingId === primary.id}
-                  className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#006A4E] bg-[#F4F8F6] px-3.5 py-2 text-xs font-bold text-[#004D38] transition hover:bg-[#006A4E] hover:text-white disabled:opacity-60 sm:flex-initial sm:px-4 sm:text-sm"
-                >
-                  {downloadingId === primary.id ? (
-                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4 shrink-0" />
-                  )}
-                  <span>{lang === "en" ? "Download" : "ডাউনলোড"}</span>
-                </button>
-              )}
             </div>
           </div>
 

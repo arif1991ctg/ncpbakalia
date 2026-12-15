@@ -5,19 +5,13 @@ import { useSearchParams } from "next/navigation";
 import {
   Bell,
   Calendar,
-  Download,
   Search,
   FileText,
   Eye,
   Paperclip,
-  Loader2,
 } from "lucide-react";
 import type { NoticeItem } from "@/types/database";
 import { formatBengaliDate, getPriorityMeta, toBengaliDigits } from "@/lib/utils/bengali";
-import {
-  buildNoticeDownloadFilename,
-  triggerAttachmentDownload,
-} from "@/lib/utils/attachments";
 import { EmptyStateCard } from "@/components/ui/StateBlocks";
 import { NoticeDetailModal } from "@/components/notices/NoticeDetailModal";
 
@@ -32,7 +26,6 @@ export function NoticesDirectoryClient({
   const urlSelectedId = initialSelectedId ?? searchParams.get("id") ?? undefined;
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [activeNotice, setActiveNotice] = useState<NoticeItem | null>(() => {
     if (!urlSelectedId) return null;
     return notices.find((n) => n.id === urlSelectedId) ?? null;
@@ -52,20 +45,6 @@ export function NoticesDirectoryClient({
       );
     });
   }, [notices, priorityFilter, searchQuery]);
-
-  const handleDownload = async (e: React.MouseEvent, notice: NoticeItem) => {
-    e.stopPropagation();
-    if (!notice.attachment_url || downloadingId) return;
-    setDownloadingId(notice.id);
-    try {
-      await triggerAttachmentDownload(
-        notice.attachment_url,
-        buildNoticeDownloadFilename(notice, notice.attachment_url)
-      );
-    } finally {
-      setDownloadingId(null);
-    }
-  };
 
   return (
     <div className="space-y-8">
@@ -189,22 +168,6 @@ export function NoticesDirectoryClient({
                           : "বিস্তারিত দেখুন"}
                       </span>
                     </button>
-
-                    {notice.attachment_url && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDownload(e, notice)}
-                        disabled={downloadingId === notice.id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-2 text-xs font-semibold text-[#004D38] transition hover:border-[#006A4E] hover:bg-[#006A4E]/10 disabled:opacity-60"
-                      >
-                        {downloadingId === notice.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Download className="h-4 w-4" />
-                        )}
-                        <span>ডাউনলোড</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               </article>

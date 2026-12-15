@@ -349,45 +349,59 @@ function MobileBarShell({
   const [lang] = useSiteLanguage();
   const leadersActive = activeHref("/leaders");
   const galleryActive = activeHref("/gallery");
+  const contactActive = activeHref("/contact");
 
   return (
     <div className="relative xl:hidden">
-      {/* Compact Single-Row Bar: Leaders + Photo Gallery + 3-Line Menu Bar */}
+      {/* Compact Single-Row Bar: Leaders + Photo Gallery + Contact + 3-Line Menu Bar */}
       <nav
         aria-label={lang === "en" ? "Mobile quick menu" : "মোবাইল দ্রুত মেনু"}
         data-testid="mobile-top-menu"
-        className="ncp-civic-pattern flex items-center justify-between gap-2 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_55%,#073E31_100%)] px-2.5 py-1.5 sm:px-6 lg:px-8"
+        className="ncp-civic-pattern flex items-center justify-between gap-1 border-t border-white/15 bg-[linear-gradient(125deg,#012D21_0%,#034B37_55%,#073E31_100%)] px-2 py-1.5 min-[380px]:gap-1.5 min-[380px]:px-2.5 sm:px-6 lg:px-8"
       >
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1 min-[380px]:gap-1.5 sm:gap-2.5">
           <Link
             href="/leaders"
             onClick={onCloseMenu}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold tracking-tight transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10.5px] font-bold tracking-tight transition active:scale-95 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-[11.5px] sm:px-3.5 sm:text-[12.5px] ${
               leadersActive
                 ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
                 : "border-amber-300/70 bg-gradient-to-r from-[#92400E]/90 to-[#B45309]/85 text-white shadow-xs hover:brightness-115"
             }`}
           >
-            <Users className="h-3.5 w-3.5 shrink-0 text-amber-200" strokeWidth={2.3} />
+            <Users className="h-3 w-3 shrink-0 text-amber-200 min-[380px]:h-3.5 min-[380px]:w-3.5" strokeWidth={2.3} />
             <span>{lang === "en" ? "Leaders" : "নেতৃবৃন্দ"}</span>
           </Link>
 
           <Link
             href="/gallery"
             onClick={onCloseMenu}
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold tracking-tight transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+            className={`inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10.5px] font-bold tracking-tight transition active:scale-95 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-[11.5px] sm:px-3.5 sm:text-[12.5px] ${
               galleryActive
                 ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
                 : "border-pink-300/65 bg-gradient-to-r from-[#831843]/90 to-[#9D174D]/85 text-white shadow-xs hover:brightness-115"
             }`}
           >
-            <Images className="h-3.5 w-3.5 shrink-0 text-pink-200" strokeWidth={2.3} />
-            <span className="min-[390px]:hidden">
+            <Images className="h-3 w-3 shrink-0 text-pink-200 min-[380px]:h-3.5 min-[380px]:w-3.5" strokeWidth={2.3} />
+            <span className="min-[414px]:hidden">
               {lang === "en" ? "Gallery" : "গ্যালারি"}
             </span>
-            <span className="hidden min-[390px]:inline">
+            <span className="hidden min-[414px]:inline">
               {lang === "en" ? "Photo Gallery" : "ফটো গ্যালারি"}
             </span>
+          </Link>
+
+          <Link
+            href="/contact"
+            onClick={onCloseMenu}
+            className={`inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 py-1.5 text-[10.5px] font-bold tracking-tight transition active:scale-95 min-[380px]:gap-1.5 min-[380px]:px-2.5 min-[380px]:text-[11.5px] sm:px-3.5 sm:text-[12.5px] ${
+              contactActive
+                ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
+                : "border-sky-300/65 bg-gradient-to-r from-[#0C4A6E]/90 to-[#0369A1]/85 text-white shadow-xs hover:brightness-115"
+            }`}
+          >
+            <PhoneCall className="h-3 w-3 shrink-0 text-sky-200 min-[380px]:h-3.5 min-[380px]:w-3.5" strokeWidth={2.3} />
+            <span>{lang === "en" ? "Contact" : "যোগাযোগ"}</span>
           </Link>
         </div>
 
@@ -406,16 +420,16 @@ function MobileBarShell({
                 ? "Open full menu"
                 : "সম্পূর্ণ মেনু খুলুন"
           }
-          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-[11.5px] font-bold text-white shadow-sm transition active:scale-95 sm:px-3.5 sm:text-[12.5px] ${
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-[10.5px] font-bold text-white shadow-sm transition active:scale-95 min-[380px]:gap-1.5 min-[380px]:px-3 min-[380px]:text-[11.5px] sm:px-3.5 sm:text-[12.5px] ${
             menuOpen
               ? "border-amber-200 bg-gradient-to-r from-[#E63946] to-[#C81E2B] shadow-red-950/45"
               : "border-emerald-200/70 bg-gradient-to-r from-[#065F46] to-[#047857] hover:brightness-115"
           }`}
         >
           {menuOpen ? (
-            <X className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.6} />
+            <X className="h-3.5 w-3.5 shrink-0 text-amber-200 min-[380px]:h-4 min-[380px]:w-4" strokeWidth={2.6} />
           ) : (
-            <Menu className="h-4 w-4 shrink-0 text-amber-200" strokeWidth={2.6} />
+            <Menu className="h-3.5 w-3.5 shrink-0 text-amber-200 min-[380px]:h-4 min-[380px]:w-4" strokeWidth={2.6} />
           )}
           <span>
             {menuOpen
