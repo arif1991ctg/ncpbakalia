@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import { canManageUsers, requirePermission } from "@/lib/data/admin-auth";
 import {
   getAdminProfilesList,
@@ -7,6 +8,7 @@ import {
 import { SettingsManagerClient } from "@/components/admin/SettingsManagerClient";
 
 async function SettingsAdminContent() {
+  await connection();
   const session = await requirePermission("settings");
   const allowUserMgmt = canManageUsers(session.profile);
   const [settings, profiles] = await Promise.all([

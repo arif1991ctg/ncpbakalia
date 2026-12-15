@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import {
   canApproveContent,
   canManageSiteConfig,
@@ -8,6 +9,7 @@ import { getAdminContactMessages } from "@/lib/data/admin-queries";
 import { MessagesManagerClient } from "@/components/admin/MessagesManagerClient";
 
 async function MessagesAdminContent() {
+  await connection();
   const session = await requirePermission("messages");
   const messages = await getAdminContactMessages();
   return (

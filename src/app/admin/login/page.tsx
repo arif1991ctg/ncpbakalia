@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/data/admin-auth";
@@ -13,6 +14,7 @@ async function LoginGate({
 }: {
   searchParams: Promise<{ reason?: string }>;
 }) {
+  await connection();
   const sp = await searchParams;
   const auth = await getAdminSession();
 

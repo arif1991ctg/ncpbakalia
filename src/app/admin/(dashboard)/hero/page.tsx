@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import { requirePermission } from "@/lib/data/admin-auth";
 import {
   getAdminGalleryList,
@@ -7,6 +8,7 @@ import {
 import { HeroManagerClient } from "@/components/admin/HeroManagerClient";
 
 async function HeroAdminContent() {
+  await connection();
   await requirePermission("hero");
   const [hero, galleryImages] = await Promise.all([
     getAdminHeroSettings(),

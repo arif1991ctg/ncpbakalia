@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import {
   canViewSensitiveMembershipIdentity,
   requirePermission,
@@ -10,6 +11,7 @@ import {
 import { MembershipManagerClient } from "@/components/admin/MembershipManagerClient";
 
 async function MembershipAdminContent() {
+  await connection();
   const session = await requirePermission("membership");
   const [applications, auditLogs] = await Promise.all([
     getAdminMembershipApplications(),

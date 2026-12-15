@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireAdmin } from "@/lib/data/admin-auth";
@@ -15,6 +16,7 @@ async function AuthenticatedAdminShell({
 }: {
   children: React.ReactNode;
 }) {
+  await connection();
   const session = await requireAdmin();
   const badges = await getAdminShellBadges({
     includePending: hasPermission(session.profile, "approve_publish"),
