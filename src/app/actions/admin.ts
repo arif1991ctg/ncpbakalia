@@ -28,9 +28,11 @@ import {
   canManageSiteConfig,
   canManageUsers,
   getRoleLabelBn,
+  isSuperAdmin,
   requireAdmin,
   type AdminSession,
 } from "@/lib/data/admin-auth";
+import { submitAuthorizationRequest } from "@/lib/data/authorization-requests";
 import {
   resolveUserPermissions,
   type AdminPermissions,
@@ -38,12 +40,36 @@ import {
 import { createSlug } from "@/lib/utils/bengali";
 import type {
   AdminRole,
+  AuthorizationActionType,
   ContactMessageStatus,
   NewsCategory,
   NoticePriority,
   ProgramStatus,
   ReviewableCollection,
 } from "@/types/database";
+
+async function queueSuperAdminRequest(
+  db: FirebaseFirestore.Firestore,
+  session: AdminSession,
+  params: {
+    actionType: AuthorizationActionType;
+    moduleLabel: string;
+    actionLabel: string;
+    targetCollection: string;
+    targetId: string | null;
+    targetTitle: string;
+    payload?: Record<string, unknown> | null;
+  }
+): Promise<ActionResult> {
+  const queued = await submitAuthorizationRequest(db, session, params);
+  revalidatePath("/admin");
+  return {
+    success: true,
+    message: queued.duplicate
+      ? "এই কাজের অনুমোদন অনুরোধ ইতিমধ্যেই সুপার এডমিনের কাছে অপেক্ষমাণ রয়েছে।"
+      : `${params.actionLabel}-এর জন্য সুপার এডমিনের অনুমোদন (Authorization) অনুরোধ পাঠানো হয়েছে। অনুমোদনের পর এটি কার্যকর হবে।`,
+  };
+}
 
 export interface ActionResult {
   success: boolean;
@@ -270,6 +296,18 @@ export async function saveHeroBannerAction(payload: {
   };
 
   try {
+    if (!isSuperAdmin(session.profile)) {
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "save_hero",
+        moduleLabel: "হিরো ব্যানার",
+        actionLabel: "হিরো ব্যানার ও স্লাইডার হালনাগাদ",
+        targetCollection: "hero_settings",
+        targetId: payload.id || "main",
+        targetTitle: title,
+        payload: { record },
+      });
+    }
+
     if (payload.id) {
       await db.collection("hero_settings").doc(payload.id).update(record);
     } else {
@@ -350,14 +388,25 @@ export async function toggleTickerAction(
   is_active: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile)) {
-    return {
-      success: false,
-      message: "প্রকাশ বা বন্ধ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
-    };
+  if (!canAccessTicker(session.profile) && !canApproveContent(session.profile)) {
+    return { success: false, message: "অনুমতি নেই।" };
   }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  if (!isSuperAdmin(session.profile)) {
+    const snap = await db.collection("ticker_messages").doc(id).get();
+    const title = String(snap.data()?.text ?? id).slice(0, 60);
+    return queueSuperAdminRequest(db, session, {
+      actionType: "toggle_publish_ticker",
+      moduleLabel: "চলমান ঘোষণা বার",
+      actionLabel: is_active ? "ঘোষণা চালু করার অনুরোধ" : "ঘোষণা বন্ধ করার অনুরোধ",
+      targetCollection: "ticker_messages",
+      targetId: id,
+      targetTitle: title,
+      payload: { updates: { is_active } },
+    });
+  }
 
   const now = new Date().toISOString();
   try {
@@ -387,15 +436,17 @@ export async function deleteTickerAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("ticker_messages").doc(id);
-    if (!canApproveContent(session.profile)) {
+    if (!isSuperAdmin(session.profile)) {
       const snap = await docRef.get();
-      const data = snap.data();
-      if (data?.is_active || data?.submitted_by_id !== session.userId) {
-        return {
-          success: false,
-          message: "প্রকাশিত ঘোষণা শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
-        };
-      }
+      const title = String(snap.data()?.text ?? id).slice(0, 60);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_ticker",
+        moduleLabel: "চলমান ঘোষণা বার",
+        actionLabel: "ঘোষণা বার্তা মুছে ফেলা",
+        targetCollection: "ticker_messages",
+        targetId: id,
+        targetTitle: title,
+      });
     }
     await docRef.delete();
     revalidatePublicSite();
@@ -509,17 +560,28 @@ export async function toggleNewsPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile)) {
-    return {
-      success: false,
-      message: "সংবাদ প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
-    };
+  if (!canAccessNews(session.profile) && !canApproveContent(session.profile)) {
+    return { success: false, message: "অনুমতি নেই।" };
   }
 
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   const now = new Date().toISOString();
+  if (!isSuperAdmin(session.profile)) {
+    const snap = await db.collection("news_articles").doc(id).get();
+    const title = String(snap.data()?.title ?? id).slice(0, 70);
+    return queueSuperAdminRequest(db, session, {
+      actionType: "toggle_publish_news",
+      moduleLabel: "সংবাদ ও আপডেট",
+      actionLabel: is_published ? "সংবাদ প্রকাশ করার অনুরোধ" : "সংবাদ খসড়া করার অনুরোধ",
+      targetCollection: "news_articles",
+      targetId: id,
+      targetTitle: title,
+      payload: { updates: { is_published, published_at: is_published ? now : null } },
+    });
+  }
+
   try {
     await db.collection("news_articles").doc(id).update({
       is_published,
@@ -556,15 +618,17 @@ export async function deleteNewsAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("news_articles").doc(id);
-    if (!canApproveContent(session.profile)) {
+    if (!isSuperAdmin(session.profile)) {
       const snap = await docRef.get();
-      const data = snap.data();
-      if (data?.is_published || data?.submitted_by_id !== session.userId) {
-        return {
-          success: false,
-          message: "প্রকাশিত সংবাদ শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
-        };
-      }
+      const title = String(snap.data()?.title ?? id).slice(0, 70);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_news",
+        moduleLabel: "সংবাদ ও আপডেট",
+        actionLabel: "সংবাদ মুছে ফেলা",
+        targetCollection: "news_articles",
+        targetId: id,
+        targetTitle: title,
+      });
     }
 
     await docRef.delete();
@@ -625,6 +689,18 @@ export async function upsertMemberAction(payload: {
   };
 
   try {
+    if (!isSuperAdmin(session.profile)) {
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "upsert_member",
+        moduleLabel: "কমিটি ও নেতৃবৃন্দ",
+        actionLabel: payload.id ? "কমিটি সদস্য সম্পাদনা" : "নতুন কমিটি সদস্য যোগ",
+        targetCollection: "committee_members",
+        targetId: payload.id || null,
+        targetTitle: `${record.full_name} (${record.designation})`,
+        payload: { record },
+      });
+    }
+
     if (payload.id) {
       await db.collection("committee_members").doc(payload.id).update(record);
     } else {
@@ -678,27 +754,42 @@ export async function bulkImportMembersAction(
     const existingCountSnap = await db.collection("committee_members").count().get();
     const startOrder = existingCountSnap.data().count + 1;
     const now = new Date().toISOString();
-    const batch = db.batch();
+    const preparedItems = validRows.map((row, idx) => ({
+      full_name: row.full_name.trim(),
+      designation: row.designation.trim(),
+      designation_group:
+        row.designation_group?.trim() || "সাংগঠনিক ও সম্পাদকীয় মণ্ডলী",
+      unit_name: row.unit_name?.trim() || null,
+      photo_url: null,
+      bio: null,
+      phone: row.phone?.trim() || null,
+      email: null,
+      facebook_url: null,
+      display_order: row.display_order ?? startOrder + idx,
+      is_active: true,
+    }));
 
-    validRows.forEach((row, idx) => {
+    if (!isSuperAdmin(session.profile)) {
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "bulk_import_members",
+        moduleLabel: "কমিটি ও নেতৃবৃন্দ",
+        actionLabel: `${preparedItems.length} জন সদস্য বাল্ক ইমপোর্ট`,
+        targetCollection: "committee_members",
+        targetId: null,
+        targetTitle: `${preparedItems[0]?.full_name ?? "সদস্য"} সহ ${preparedItems.length} জন`,
+        payload: { items: preparedItems },
+      });
+    }
+
+    const batch = db.batch();
+    for (const item of preparedItems) {
       const ref = db.collection("committee_members").doc();
       batch.set(ref, {
-        full_name: row.full_name.trim(),
-        designation: row.designation.trim(),
-        designation_group:
-          row.designation_group?.trim() || "সাংগঠনিক ও সম্পাদকীয় মণ্ডলী",
-        unit_name: row.unit_name?.trim() || null,
-        photo_url: null,
-        bio: null,
-        phone: row.phone?.trim() || null,
-        email: null,
-        facebook_url: null,
-        display_order: row.display_order ?? startOrder + idx,
-        is_active: true,
+        ...item,
         created_at: now,
         updated_at: now,
       });
-    });
+    }
 
     await batch.commit();
     invalidatePublicTags("public-members", "public-stats");
@@ -729,6 +820,20 @@ export async function updateMemberPhotoAction(
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
+    if (!isSuperAdmin(session.profile)) {
+      const snap = await db.collection("committee_members").doc(id).get();
+      const name = String(snap.data()?.full_name ?? id);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "update_member_photo",
+        moduleLabel: "কমিটি ও নেতৃবৃন্দ",
+        actionLabel: "সদস্যের ছবি পরিবর্তন",
+        targetCollection: "committee_members",
+        targetId: id,
+        targetTitle: name,
+        payload: { photo_url: photo_url.trim() || null },
+      });
+    }
+
     await db
       .collection("committee_members")
       .doc(id)
@@ -758,6 +863,18 @@ export async function reorderMemberOrderAction(
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
+  if (!isSuperAdmin(session.profile)) {
+    return queueSuperAdminRequest(db, session, {
+      actionType: "reorder_members",
+      moduleLabel: "কমিটি ও নেতৃবৃন্দ",
+      actionLabel: "সদস্য তালিকা ক্রম পরিবর্তন",
+      targetCollection: "committee_members",
+      targetId: "order",
+      targetTitle: `${orderedIds.length} জন সদস্যের ক্রম`,
+      payload: { orderedIds },
+    });
+  }
+
   const batch = db.batch();
   const now = new Date().toISOString();
   orderedIds.forEach((id, idx) => {
@@ -784,6 +901,19 @@ export async function deleteMemberAction(id: string): Promise<ActionResult> {
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
+    if (!isSuperAdmin(session.profile)) {
+      const snap = await db.collection("committee_members").doc(id).get();
+      const name = String(snap.data()?.full_name ?? id);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_member",
+        moduleLabel: "কমিটি ও নেতৃবৃন্দ",
+        actionLabel: "কমিটি সদস্য অপসারণ",
+        targetCollection: "committee_members",
+        targetId: id,
+        targetTitle: name,
+      });
+    }
+
     await db.collection("committee_members").doc(id).delete();
     invalidatePublicTags("public-members", "public-stats");
     revalidatePath("/");
@@ -874,15 +1004,17 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("notices").doc(id);
-    if (!canApproveContent(session.profile)) {
+    if (!isSuperAdmin(session.profile)) {
       const snap = await docRef.get();
-      const data = snap.data();
-      if (data?.is_published || data?.submitted_by_id !== session.userId) {
-        return {
-          success: false,
-          message: "প্রকাশিত নোটিশ শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
-        };
-      }
+      const title = String(snap.data()?.title ?? id).slice(0, 70);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_notice",
+        moduleLabel: "নোটিশ ও কর্মসূচি",
+        actionLabel: "নোটিশ মুছে ফেলা",
+        targetCollection: "notices",
+        targetId: id,
+        targetTitle: title,
+      });
     }
 
     await docRef.delete();
@@ -977,15 +1109,17 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
 
   try {
     const docRef = db.collection("programs").doc(id);
-    if (!canApproveContent(session.profile)) {
+    if (!isSuperAdmin(session.profile)) {
       const snap = await docRef.get();
-      const data = snap.data();
-      if (data?.is_published || data?.submitted_by_id !== session.userId) {
-        return {
-          success: false,
-          message: "প্রকাশিত কর্মসূচি শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
-        };
-      }
+      const title = String(snap.data()?.title ?? id).slice(0, 70);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_program",
+        moduleLabel: "নোটিশ ও কর্মসূচি",
+        actionLabel: "কর্মসূচি মুছে ফেলা",
+        targetCollection: "programs",
+        targetId: id,
+        targetTitle: title,
+      });
     }
 
     await docRef.delete();
@@ -1060,14 +1194,25 @@ export async function toggleGalleryPublishAction(
   is_published: boolean
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canApproveContent(session.profile)) {
-    return {
-      success: false,
-      message: "গ্যালারি ছবি প্রকাশ করার জন্য এডমিনের অনুমোদন প্রয়োজন।",
-    };
+  if (!canAccessGallery(session.profile) && !canApproveContent(session.profile)) {
+    return { success: false, message: "অনুমতি নেই।" };
   }
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  if (!isSuperAdmin(session.profile)) {
+    const snap = await db.collection("gallery_images").doc(id).get();
+    const title = String(snap.data()?.title ?? id).slice(0, 60);
+    return queueSuperAdminRequest(db, session, {
+      actionType: "toggle_publish_gallery",
+      moduleLabel: "ফটো গ্যালারি",
+      actionLabel: is_published ? "ছবি প্রকাশের অনুরোধ" : "ছবি লুকানোর অনুরোধ",
+      targetCollection: "gallery_images",
+      targetId: id,
+      targetTitle: title,
+      payload: { updates: { is_published } },
+    });
+  }
 
   const now = new Date().toISOString();
   try {
@@ -1098,15 +1243,17 @@ export async function deleteGalleryImageAction(id: string): Promise<ActionResult
 
   try {
     const docRef = db.collection("gallery_images").doc(id);
-    if (!canApproveContent(session.profile)) {
+    if (!isSuperAdmin(session.profile)) {
       const snap = await docRef.get();
-      const data = snap.data();
-      if (data?.is_published || data?.submitted_by_id !== session.userId) {
-        return {
-          success: false,
-          message: "প্রকাশিত ছবি শুধুমাত্র এডমিন মুছে ফেলতে পারবেন।",
-        };
-      }
+      const title = String(snap.data()?.title ?? id).slice(0, 60);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_gallery",
+        moduleLabel: "ফটো গ্যালারি",
+        actionLabel: "গ্যালারি ছবি মুছে ফেলা",
+        targetCollection: "gallery_images",
+        targetId: id,
+        targetTitle: title,
+      });
     }
 
     await docRef.delete();
@@ -1174,47 +1321,58 @@ export async function saveSiteSettingsAction(payload: {
     };
   }
 
+  const settingsRecord = {
+    organization_name_bn:
+      payload.organization_name_bn.trim() || "জাতীয় নাগরিক পার্টি (এনসিপি)",
+    organization_name_en:
+      payload.organization_name_en.trim() || "National Citizen Party (NCP)",
+    committee_name_bn:
+      payload.committee_name_bn.trim() || "বাকলিয়া থানা কমিটি",
+    committee_name_en:
+      payload.committee_name_en.trim() || "Bakalia Thana Committee",
+    location_bn:
+      payload.location_bn.trim() || "চট্টগ্রাম মহানগর, বাংলাদেশ",
+    location_en:
+      payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
+    email: payload.email.trim() || "ncpbakalia@gmail.com",
+    website: payload.website.trim() || "ncp-bakalia.com",
+    phone: payload.phone.trim() || null,
+    office_address_bn: payload.office_address_bn.trim() || null,
+    office_hours_bn: payload.office_hours_bn.trim() || null,
+    facebook_url: payload.facebook_url.trim() || null,
+    youtube_url: payload.youtube_url.trim() || null,
+    twitter_url: payload.twitter_url.trim() || null,
+    instagram_url: payload.instagram_url.trim() || null,
+    about_title_bn: payload.about_title_bn.trim() || null,
+    about_subtitle_bn: payload.about_subtitle_bn.trim() || null,
+    about_content_bn: payload.about_content_bn.trim() || null,
+    mission_bn: payload.mission_bn.trim() || null,
+    vision_bn: payload.vision_bn.trim() || null,
+    core_values: coreValues,
+    committee_intro_title_bn: payload.committee_intro_title_bn.trim() || null,
+    committee_intro_content_bn: payload.committee_intro_content_bn.trim() || null,
+    committee_units: committeeUnits,
+    updated_at: new Date().toISOString(),
+    updated_by: session.userId,
+  };
+
   try {
+    if (!isSuperAdmin(session.profile)) {
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "save_settings",
+        moduleLabel: "সাইট সেটিংস ও পরিচিতি",
+        actionLabel: "সাইট সেটিংস হালনাগাদ",
+        targetCollection: "site_settings",
+        targetId: "main",
+        targetTitle: settingsRecord.organization_name_bn,
+        payload: { record: settingsRecord },
+      });
+    }
+
     await db
       .collection("site_settings")
       .doc("main")
-      .set(
-        {
-          organization_name_bn:
-            payload.organization_name_bn.trim() || "জাতীয় নাগরিক পার্টি (এনসিপি)",
-          organization_name_en:
-            payload.organization_name_en.trim() || "National Citizen Party (NCP)",
-          committee_name_bn:
-            payload.committee_name_bn.trim() || "বাকলিয়া থানা কমিটি",
-          committee_name_en:
-            payload.committee_name_en.trim() || "Bakalia Thana Committee",
-          location_bn:
-            payload.location_bn.trim() || "চট্টগ্রাম মহানগর, বাংলাদেশ",
-          location_en:
-            payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
-          email: payload.email.trim() || "ncpbakalia@gmail.com",
-          website: payload.website.trim() || "ncp-bakalia.com",
-          phone: payload.phone.trim() || null,
-          office_address_bn: payload.office_address_bn.trim() || null,
-          office_hours_bn: payload.office_hours_bn.trim() || null,
-          facebook_url: payload.facebook_url.trim() || null,
-          youtube_url: payload.youtube_url.trim() || null,
-          twitter_url: payload.twitter_url.trim() || null,
-          instagram_url: payload.instagram_url.trim() || null,
-          about_title_bn: payload.about_title_bn.trim() || null,
-          about_subtitle_bn: payload.about_subtitle_bn.trim() || null,
-          about_content_bn: payload.about_content_bn.trim() || null,
-          mission_bn: payload.mission_bn.trim() || null,
-          vision_bn: payload.vision_bn.trim() || null,
-          core_values: coreValues,
-          committee_intro_title_bn: payload.committee_intro_title_bn.trim() || null,
-          committee_intro_content_bn: payload.committee_intro_content_bn.trim() || null,
-          committee_units: committeeUnits,
-          updated_at: new Date().toISOString(),
-          updated_by: session.userId,
-        },
-        { merge: true }
-      );
+      .set(settingsRecord, { merge: true });
 
     revalidatePublicSite();
     revalidatePath("/admin/settings");
@@ -1252,10 +1410,7 @@ export async function deleteContactMessageAction(
   id: string
 ): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (
-    !canApproveContent(session.profile) &&
-    !canManageSiteConfig(session.profile)
-  ) {
+  if (!canAccessMessages(session.profile) && !isSuperAdmin(session.profile)) {
     return { success: false, message: "বার্তা মুছে ফেলার অনুমতি নেই।" };
   }
 
@@ -1263,6 +1418,19 @@ export async function deleteContactMessageAction(
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
   try {
+    if (!isSuperAdmin(session.profile)) {
+      const snap = await db.collection("contact_messages").doc(id).get();
+      const subj = String(snap.data()?.subject ?? snap.data()?.name ?? id).slice(0, 60);
+      return await queueSuperAdminRequest(db, session, {
+        actionType: "delete_message",
+        moduleLabel: "নাগরিক বার্তা",
+        actionLabel: "বার্তা মুছে ফেলা",
+        targetCollection: "contact_messages",
+        targetId: id,
+        targetTitle: subj,
+      });
+    }
+
     await db.collection("contact_messages").doc(id).delete();
     revalidatePath("/admin/messages");
     revalidatePath("/admin");
@@ -1791,8 +1959,11 @@ export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
 
 export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
   const session = await requireAdmin();
-  if (!canManageSiteConfig(session.profile)) {
-    return { success: false, message: "অনুমতি নেই।" };
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন প্রাথমিক সাংগঠনিক তথ্য রিসেট/সেট করতে পারবেন।",
+    };
   }
 
   const db = getAdminFirestore();

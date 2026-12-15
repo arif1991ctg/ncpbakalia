@@ -295,6 +295,45 @@ export interface MembershipAuditLog {
   created_at: string;
 }
 
+export type AuthorizationActionType =
+  | "delete_membership"
+  | "upsert_member"
+  | "bulk_import_members"
+  | "update_member_photo"
+  | "reorder_members"
+  | "delete_member"
+  | "save_hero"
+  | "save_settings"
+  | "delete_news"
+  | "delete_notice"
+  | "delete_program"
+  | "delete_ticker"
+  | "delete_gallery"
+  | "delete_message"
+  | "toggle_publish_news"
+  | "toggle_publish_ticker"
+  | "toggle_publish_gallery";
+
+export interface AdminAuthorizationRequest {
+  id: string;
+  action_type: AuthorizationActionType;
+  module_label: string;
+  action_label: string;
+  target_collection: string;
+  target_id: string | null;
+  target_title: string;
+  payload_json: string | null;
+  status: "pending" | "approved" | "rejected";
+  requested_by_id: string;
+  requested_by_name: string;
+  requested_by_designation: string;
+  requested_by_role: AdminRole;
+  reviewed_by_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 export type ReviewableCollection =
   | "news_articles"
   | "notices"

@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Info,
   AlertTriangle,
+  BellRing,
   UserCog,
   KeyRound,
   Megaphone,
@@ -42,7 +43,9 @@ import {
   getAdminAnalyticsSummary,
   getPendingApprovalsList,
 } from "@/lib/data/admin-queries";
+import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
 import { PendingApprovalsPanel } from "@/components/admin/PendingApprovalsPanel";
+import { PendingAuthRequestsPanel } from "@/components/admin/PendingAuthRequestsPanel";
 import {
   formatBengaliDate,
   getDayMonthPartsBn,
@@ -64,11 +67,15 @@ async function DashboardOverviewContent({
 
   const todayBn = formatBengaliDate(new Date(), { includeWeekday: true });
 
-  const [stats, pendingItems, resolvedSearchParams] = await Promise.all([
-    getAdminAnalyticsSummary(),
-    isApprover ? getPendingApprovalsList() : Promise.resolve([]),
-    searchParamsPromise,
-  ]);
+  const [stats, pendingItems, pendingAuthRequests, resolvedSearchParams] =
+    await Promise.all([
+      getAdminAnalyticsSummary(),
+      isApprover ? getPendingApprovalsList() : Promise.resolve([]),
+      isApprover ? getPendingAuthorizationRequests() : Promise.resolve([]),
+      searchParamsPromise,
+    ]);
+  const totalPendingAuthorizations =
+    pendingItems.length + pendingAuthRequests.length;
 
   const publishedRatio =
     stats.totalNews > 0
@@ -337,11 +344,11 @@ async function DashboardOverviewContent({
               </div>
               <div className="mt-1 text-2xl font-extrabold text-white">
                 {toBengaliDigits(
-                  isApprover ? pendingItems.length : stats.recent7DaysViews
+                  isApprover ? totalPendingAuthorizations : stats.recent7DaysViews
                 )}
               </div>
               <div className="text-[10px] text-emerald-100/80">
-                {isApprover ? "টি কন্টেন্ট" : "বার প্রদর্শিত"}
+                {isApprover ? "টি অনুমোদন বাকি" : "বার প্রদর্শিত"}
               </div>
             </div>
           </div>
@@ -352,17 +359,35 @@ async function DashboardOverviewContent({
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3.5 text-sm text-amber-950 sm:px-5 sm:py-4">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div className="min-w-0">
-            <p className="font-bold">অনুমোদন প্রক্রিয়া সক্রিয়</p>
+            <p className="font-bold">সুপার এডমিন অনুমোদন (Authorization) সক্রিয়</p>
             <p className="mt-0.5 text-xs leading-relaxed text-amber-900">
-              আপনার পাঠানো প্রতিটি কন্টেন্ট (সংবাদ, নোটিশ, কর্মসূচি, গ্যালারি বা
-              ঘোষণা বার) এডমিন বা অনুমোদনপ্রাপ্ত কর্তৃপক্ষের অনুমোদনের পর মূল
-              ওয়েবসাইটে প্রকাশিত হবে।
+              আপনার পাঠানো প্রতিটি পোস্ট, পরিবর্তন ও মুছে ফেলার অনুরোধ সুপার
+              এডমিনের চূড়ান্ত অনুমোদনের পরই মূল ওয়েবসাইট ও ডাটাবেসে কার্যকর হবে।
             </p>
           </div>
         </div>
       )}
 
-      {isApprover && <PendingApprovalsPanel items={pendingItems} />}
+      {isApprover && totalPendingAuthorizations > 0 && (
+        <div
+          id="pending-authorizations"
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E63946]/35 bg-gradient-to-r from-red-50 via-amber-50 to-white px-4 py-3.5 text-xs font-extrabold text-[#7F1D1D] shadow-xs sm:px-5 sm:text-sm">
+            <div className="flex items-center gap-2.5">
+              <BellRing className="h-5 w-5 shrink-0 text-[#E63946]" />
+              <span>
+                বিজ্ঞপ্তি: আপনার অনুমোদনের (Super Admin Authorization) জন্য{" "}
+                {toBengaliDigits(totalPendingAuthorizations)}টি কাজ ও অনুরোধ
+                অপেক্ষমাণ রয়েছে!
+              </span>
+            </div>
+          </div>
+
+          <PendingAuthRequestsPanel items={pendingAuthRequests} />
+          <PendingApprovalsPanel items={pendingItems} />
+        </div>
+      )}
 
       {/* Modern KPI Stat Cards */}
       <section className="grid grid-cols-1 gap-3.5 min-[380px]:grid-cols-2 sm:gap-5 xl:grid-cols-4">

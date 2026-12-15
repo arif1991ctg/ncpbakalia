@@ -71,12 +71,15 @@ function PermissionTickGrid({
       }`}
     >
       {ADMIN_PERMISSION_LIST.map((item) => {
-        const checked = Boolean(permissions[item.key]);
+        const superOnly =
+          item.key === "approve_publish" || item.key === "users";
+        const checked = superOnly ? false : Boolean(permissions[item.key]);
+        const itemDisabled = disabled || superOnly;
         return (
           <label
             key={item.key}
             className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs transition ${
-              disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+              itemDisabled ? "cursor-not-allowed opacity-65" : "cursor-pointer"
             } ${
               checked
                 ? "border-[#006A4E]/45 bg-[#006A4E]/8 text-[#004D38]"
@@ -85,13 +88,16 @@ function PermissionTickGrid({
           >
             <input
               type="checkbox"
-              checked={checked}
-              disabled={disabled}
+              checked={disabled && superOnly ? Boolean(permissions[item.key]) : checked}
+              disabled={itemDisabled}
               onChange={(e) => onToggle(item.key, e.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#006A4E]"
             />
             <span className="min-w-0 leading-snug">
-              <span className="block font-bold">{item.label}</span>
+              <span className="block font-bold">
+                {item.label}
+                {superOnly && " (শুধু সুপার এডমিন)"}
+              </span>
               {showDescriptions && (
                 <span className="mt-0.5 block text-[11px] font-normal text-slate-500">
                   {item.description}

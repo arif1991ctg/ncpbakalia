@@ -1,9 +1,10 @@
 import React, { Suspense } from "react";
 import { connection } from "next/server";
 import {
-  canViewSensitiveMembershipIdentity,
+  isSuperAdmin,
   requirePermission,
 } from "@/lib/data/admin-auth";
+import { getPendingMembershipDeleteIds } from "@/lib/data/authorization-requests";
 import {
   getAdminMembershipApplications,
   getAdminMembershipAuditLogs,
@@ -13,16 +14,20 @@ import { MembershipManagerClient } from "@/components/admin/MembershipManagerCli
 async function MembershipAdminContent() {
   await connection();
   const session = await requirePermission("membership");
-  const [applications, auditLogs] = await Promise.all([
+  const superAdmin = isSuperAdmin(session.profile);
+  const [applications, auditLogs, pendingDeleteIds] = await Promise.all([
     getAdminMembershipApplications(),
     getAdminMembershipAuditLogs(150),
+    getPendingMembershipDeleteIds(),
   ]);
 
   return (
     <MembershipManagerClient
       applications={applications}
       auditLogs={auditLogs}
-      canViewSensitive={canViewSensitiveMembershipIdentity(session.profile)}
+      canViewSensitive={superAdmin}
+      isSuperAdmin={superAdmin}
+      pendingDeleteIds={pendingDeleteIds}
     />
   );
 }

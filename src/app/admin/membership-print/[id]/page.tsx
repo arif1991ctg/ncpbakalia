@@ -14,12 +14,15 @@ import { PrintApplicationToolbar } from "@/components/admin/PrintApplicationTool
 
 async function PrintableDossierContent({
   paramsPromise,
+  searchParamsPromise,
 }: {
   paramsPromise: Promise<{ id: string }>;
+  searchParamsPromise: Promise<{ autoprint?: string }>;
 }) {
   await connection();
   await requirePermission("membership");
-  const { id } = await paramsPromise;
+  const [{ id }, sp] = await Promise.all([paramsPromise, searchParamsPromise]);
+  const autoPrint = sp?.autoprint === "1";
 
   const app = await getAdminMembershipApplicationById(id);
   if (!app) notFound();
@@ -35,7 +38,7 @@ async function PrintableDossierContent({
 
   return (
     <div className="min-h-screen bg-slate-100 pb-10 print:min-h-0 print:bg-white print:pb-0">
-      <PrintApplicationToolbar />
+      <PrintApplicationToolbar application={app} autoPrint={autoPrint} />
 
       {/* Crisp A4 Formal Application File */}
       <article className="mx-auto my-6 max-w-[210mm] border border-slate-300 bg-white p-6 shadow-md sm:p-10 print:my-0 print:max-w-none print:border-0 print:p-2 print:shadow-none">
@@ -271,12 +274,17 @@ async function PrintableDossierContent({
 
 export default function AdminMembershipPrintPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ autoprint?: string }>;
 }) {
   return (
     <Suspense fallback={<div className="p-8 text-center text-sm">ফাইল প্রস্তুত হচ্ছে...</div>}>
-      <PrintableDossierContent paramsPromise={params} />
+      <PrintableDossierContent
+        paramsPromise={params}
+        searchParamsPromise={searchParams}
+      />
     </Suspense>
   );
 }

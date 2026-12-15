@@ -21,9 +21,9 @@ import {
   KeyRound,
   PanelLeftClose,
   PanelLeftOpen,
-  Clock,
   Globe,
   UserPlus,
+  BellRing,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -493,12 +493,17 @@ export function AdminShell({
           <div className="flex shrink-0 items-center gap-2">
             {canApprove && badges.pendingCount > 0 && (
               <Link
-                href="/admin"
-                title="অনুমোদনের অপেক্ষায় থাকা কাজ"
-                className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100"
+                href="/admin#pending-authorizations"
+                title="সুপার এডমিনের অনুমোদনের অপেক্ষায় থাকা কাজ"
+                data-testid="super-admin-pending-bell"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E63946]/35 bg-red-50 px-3 py-1 text-[11px] font-extrabold text-[#C81E2B] shadow-2xs transition hover:bg-red-100"
               >
-                <Clock className="h-3 w-3 text-amber-600" />
-                <span className="hidden sm:inline">অনুমোদন:</span>
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#E63946] opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#E63946]" />
+                </span>
+                <BellRing className="h-3.5 w-3.5 text-[#E63946]" />
+                <span className="hidden sm:inline">অনুমোদন বাকি:</span>
                 <span>{toBengaliDigits(badges.pendingCount)}</span>
               </Link>
             )}

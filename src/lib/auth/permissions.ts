@@ -93,7 +93,19 @@ export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
   super_admin: { ...ALL_TRUE_PERMISSIONS },
-  admin: { ...ALL_TRUE_PERMISSIONS },
+  admin: {
+    members: true,
+    news: true,
+    notices_programs: true,
+    ticker: true,
+    gallery: true,
+    messages: true,
+    membership: true,
+    hero: true,
+    settings: true,
+    approve_publish: false,
+    users: false,
+  },
   office_secretary: {
     members: false,
     news: false,
@@ -155,6 +167,11 @@ export function resolveUserPermissions(
 
   const resolved: AdminPermissions = { ...defaults };
   for (const item of ADMIN_PERMISSION_LIST) {
+    // Only Super Admin can hold final authorization / user administration powers
+    if (item.key === "approve_publish" || item.key === "users") {
+      resolved[item.key] = false;
+      continue;
+    }
     const val = raw[item.key];
     if (typeof val === "boolean") {
       resolved[item.key] = val;
@@ -167,14 +184,23 @@ export type PermissionSubject =
   | Pick<AdminProfile, "role" | "permissions">
   | AdminRole;
 
+export function isSuperAdminSubject(subject: PermissionSubject): boolean {
+  const role = typeof subject === "string" ? subject : subject.role;
+  return role === "super_admin";
+}
+
 export function hasPermission(
   subject: PermissionSubject,
   key: AdminPermissionKey
 ): boolean {
   if (typeof subject === "string") {
+    if (key === "approve_publish" || key === "users") {
+      return subject === "super_admin";
+    }
     return Boolean(getDefaultPermissionsForRole(subject)[key]);
   }
   if (subject.role === "super_admin") return true;
+  if (key === "approve_publish" || key === "users") return false;
   return resolveUserPermissions(subject.role, subject.permissions)[key];
 }
 
@@ -195,7 +221,7 @@ export const ROLE_META_OPTIONS: Array<{
     label: "এডমিন",
     defaultDesignation: "এডমিন",
     description:
-      "সদস্য ও কন্টেন্ট ব্যবস্থাপনা, অনুমোদন এবং লগইন ইউজারের রোল/অনুমতি নির্ধারণ",
+      "বিভাগীয় কাজ ও খসড়া তৈরি (যেকোনো প্রকাশ, পরিবর্তন ও ডিলিট সুপার এডমিনের অনুমোদনসাপেক্ষ)",
   },
   {
     value: "office_secretary",

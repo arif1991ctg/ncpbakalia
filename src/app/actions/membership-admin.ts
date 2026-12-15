@@ -5,8 +5,10 @@ import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   canManageMembership,
   canViewSensitiveMembershipIdentity,
+  isSuperAdmin,
   requireAdmin,
 } from "@/lib/data/admin-auth";
+import { submitAuthorizationRequest } from "@/lib/data/authorization-requests";
 import { decryptApplicantIdentity } from "@/lib/membership/security";
 import { MEMBERSHIP_STATUS_META } from "@/lib/membership/validation";
 import type { MembershipStatus } from "@/types/database";
@@ -14,6 +16,7 @@ import type { MembershipStatus } from "@/types/database";
 export interface MembershipActionResult {
   success: boolean;
   message: string;
+  pendingAuthorization?: boolean;
 }
 
 const ALLOWED_STATUSES: ReadonlyArray<MembershipStatus> = [
@@ -33,10 +36,11 @@ export async function updateMembershipApplicationAction(input: {
   adminNotes: string;
 }): Promise<MembershipActionResult> {
   const session = await requireAdmin();
-  if (!canManageMembership(session.profile)) {
+  if (!isSuperAdmin(session.profile)) {
     return {
       success: false,
-      message: "সদস্য আবেদন পরিচালনার অনুমতি আপনার নেই।",
+      message:
+        "সদস্যপদ আবেদন সম্পাদনা ও সিদ্ধান্ত গ্রহণের ক্ষমতা শুধুমাত্র সুপার এডমিনের।",
     };
   }
 
@@ -237,13 +241,10 @@ export async function deleteMembershipApplicationAction(
   docId: string
 ): Promise<MembershipActionResult> {
   const session = await requireAdmin();
-  if (
-    !canManageMembership(session.profile) ||
-    !canViewSensitiveMembershipIdentity(session.profile)
-  ) {
+  if (!canManageMembership(session.profile)) {
     return {
       success: false,
-      message: "আবেদন স্থায়ীভাবে মুছে ফেলার অনুমতি আপনার নেই।",
+      message: "সদস্য আবেদন ব্যবস্থাপনার অনুমতি আপনার নেই।",
     };
   }
 
@@ -253,6 +254,62 @@ export async function deleteMembershipApplicationAction(
   }
 
   const nowIso = new Date().toISOString();
+
+  // Non-super-admin login user: keep delete option available, require Super Admin authorization
+  if (!isSuperAdmin(session.profile)) {
+    try {
+      const appSnap = await db
+        .collection("membership_applications")
+        .doc(docId)
+        .get();
+      if (!appSnap.exists) {
+        return { success: false, message: "আবেদনটি খুঁজে পাওয়া যায়নি।" };
+      }
+      const data = appSnap.data() as {
+        application_id: string;
+        full_name: string;
+        status: MembershipStatus;
+      };
+
+      const queued = await submitAuthorizationRequest(db, session, {
+        actionType: "delete_membership",
+        moduleLabel: "সদস্যপদ আবেদন ব্যবস্থাপনা",
+        actionLabel: "আবেদন স্থায়ীভাবে মুছে ফেলা",
+        targetCollection: "membership_applications",
+        targetId: docId,
+        targetTitle: `${data.full_name} (${data.application_id})`,
+      });
+
+      await db.collection("membership_audit_logs").add({
+        application_doc_id: docId,
+        application_id: data.application_id,
+        action: "note_updated",
+        from_status: data.status,
+        to_status: data.status,
+        details: `${session.profile.full_name} আবেদনটি মুছে ফেলার জন্য সুপার এডমিনের অনুমোদন চেয়েছেন`,
+        actor_id: session.userId,
+        actor_name: session.profile.full_name,
+        actor_role: session.profile.role,
+        created_at: nowIso,
+      });
+
+      revalidatePath("/admin/membership");
+      revalidatePath("/admin");
+
+      return {
+        success: true,
+        pendingAuthorization: true,
+        message: queued.duplicate
+          ? "এই আবেদনটি মুছে ফেলার অনুরোধ ইতিমধ্যেই সুপার এডমিনের অনুমোদনের অপেক্ষায় রয়েছে।"
+          : "আবেদনটি সরাসরি মুছে ফেলা হয়নি — সুপার এডমিনের অনুমোদনের (Authorization) জন্য পাঠানো হয়েছে।",
+      };
+    } catch (err) {
+      return {
+        success: false,
+        message: `অনুরোধ পাঠাতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+      };
+    }
+  }
 
   try {
     let deletedAppId = "";

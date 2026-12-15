@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
   Eye,
   FileSpreadsheet,
   Filter,
@@ -28,6 +29,7 @@ import {
   revealApplicantIdentityAction,
   updateMembershipApplicationAction,
 } from "@/app/actions/membership-admin";
+import { downloadMembershipDossierFile } from "@/lib/membership/export-file";
 import {
   getInterestLabelBn,
   getProfessionLabelBn,
@@ -54,13 +56,20 @@ export function MembershipManagerClient({
   applications,
   auditLogs,
   canViewSensitive,
+  isSuperAdmin,
+  pendingDeleteIds = [],
 }: {
   applications: MembershipApplication[];
   auditLogs: MembershipAuditLog[];
   canViewSensitive: boolean;
+  isSuperAdmin: boolean;
+  pendingDeleteIds?: string[];
 }) {
   const [rows, setRows] = useState<MembershipApplication[]>(applications);
   const [logs, setLogs] = useState<MembershipAuditLog[]>(auditLogs);
+  const [requestedDeleteIds, setRequestedDeleteIds] = useState<string[]>(
+    pendingDeleteIds
+  );
   const [activeTab, setActiveTab] = useState<"applications" | "audit">(
     "applications"
   );
@@ -207,12 +216,11 @@ export function MembershipManagerClient({
   };
 
   const handleDelete = (app: MembershipApplication) => {
-    if (
-      !canViewSensitive ||
-      !window.confirm(
-        `আপনি কি নিশ্চিতভাবে ${app.full_name} (${app.application_id})-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`
-      )
-    ) {
+    const confirmMsg = isSuperAdmin
+      ? `আপনি কি নিশ্চিতভাবে ${app.full_name} (${app.application_id})-এর আবেদনটি স্থায়ীভাবে মুছে ফেলতে চান?`
+      : `আপনি সরাসরি মুছে ফেলতে পারবেন না — ${app.full_name} (${app.application_id})-এর আবেদন মুছে ফেলার জন্য সুপার এডমিনের কাছে অনুমোদন অনুরোধ পাঠাতে চান?`;
+
+    if (!window.confirm(confirmMsg)) {
       return;
     }
 
@@ -220,8 +228,14 @@ export function MembershipManagerClient({
       const res = await deleteMembershipApplicationAction(app.id);
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
-        setRows((prev) => prev.filter((item) => item.id !== app.id));
-        if (selectedId === app.id) setSelectedId(null);
+        if (res.pendingAuthorization) {
+          setRequestedDeleteIds((prev) =>
+            prev.includes(app.id) ? prev : [...prev, app.id]
+          );
+        } else {
+          setRows((prev) => prev.filter((item) => item.id !== app.id));
+          if (selectedId === app.id) setSelectedId(null);
+        }
       }
     });
   };
@@ -348,6 +362,17 @@ export function MembershipManagerClient({
           </button>
         </div>
       </div>
+
+      {!isSuperAdmin && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs font-semibold text-amber-950 sm:text-sm">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <span>
+            আপনি আবেদনসমূহ দেখতে, প্রিন্ট ও ডাউনলোড করতে পারবেন। আবেদন সম্পাদনা
+            করা যাবে না এবং কোনো আবেদন মুছে ফেলার অনুরোধ করলে সুপার এডমিনের
+            অনুমোদনের (Authorization) পর তা কার্যকর হবে।
+          </span>
+        </div>
+      )}
 
       {/* KPI Quick Filters */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3">
@@ -597,18 +622,25 @@ export function MembershipManagerClient({
                               <div>{getInterestLabelBn(app.interested_in)}</div>
                             </td>
                             <td className="px-4 py-3">
-                              <span
-                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
-                              >
-                                {meta.labelBn}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
+                                >
+                                  {meta.labelBn}
+                                </span>
+                                {requestedDeleteIds.includes(app.id) && (
+                                  <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                    ডিলিট অনুমোদন বাকি
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
                                 <Link
-                                  href={`/admin/membership-print/${app.id}`}
+                                  href={`/admin/membership-print/${app.id}?autoprint=1`}
                                   target="_blank"
-                                  title="ফাইল হিসেবে প্রিন্ট / PDF"
+                                  title="ফাইল প্রিন্ট করুন"
                                   className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#004D38] transition hover:bg-[#F4F8F6]"
                                 >
                                   <Printer className="h-3.5 w-3.5" />
@@ -616,22 +648,33 @@ export function MembershipManagerClient({
                                 </Link>
                                 <button
                                   type="button"
+                                  onClick={() => downloadMembershipDossierFile(app)}
+                                  title="ফাইল হিসেবে ডাউনলোড করুন"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#006A4E]/30 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-[#004D38] transition hover:bg-emerald-100"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                  <span>ডাউনলোড</span>
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => openDetailModal(app)}
-                                  className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38]"
                                 >
                                   <Eye className="h-3.5 w-3.5" />
-                                  <span>পর্যালোচনা</span>
+                                  <span>দেখুন</span>
                                 </button>
-                                {canViewSensitive && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDelete(app)}
-                                    title="মুছে ফেলুন"
-                                    className="rounded-lg border border-red-200 p-1.5 text-[#E63946] transition hover:bg-red-50"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(app)}
+                                  title={
+                                    isSuperAdmin
+                                      ? "মুছে ফেলুন"
+                                      : "ডিলিট অনুমোদন অনুরোধ পাঠান"
+                                  }
+                                  className="rounded-lg border border-red-200 p-1.5 text-[#E63946] transition hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -707,34 +750,49 @@ export function MembershipManagerClient({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => openDetailModal(app)}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-3 py-2 text-xs font-bold text-white"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#006A4E] px-2.5 py-2 text-xs font-bold text-white"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          <span>বিস্তারিত</span>
+                          <span>দেখুন</span>
                         </button>
                         <Link
-                          href={`/admin/membership-print/${app.id}`}
+                          href={`/admin/membership-print/${app.id}?autoprint=1`}
                           target="_blank"
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3 py-2 text-xs font-bold text-[#004D38]"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-2.5 py-2 text-xs font-bold text-[#004D38]"
                         >
                           <Printer className="h-3.5 w-3.5" />
-                          <span>ফাইল প্রিন্ট</span>
+                          <span>প্রিন্ট</span>
                         </Link>
-                        {canViewSensitive && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(app)}
-                            aria-label="মুছে ফেলুন"
-                            className="rounded-xl border border-red-200 px-3 py-2 text-xs font-bold text-[#E63946]"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => downloadMembershipDossierFile(app)}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-[#006A4E]/30 bg-emerald-50 px-2.5 py-2 text-xs font-bold text-[#004D38]"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          <span>ডাউনলোড</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(app)}
+                          aria-label={
+                            isSuperAdmin
+                              ? "মুছে ফেলুন"
+                              : "ডিলিট অনুমোদন অনুরোধ পাঠান"
+                          }
+                          className="rounded-xl border border-red-200 px-2.5 py-2 text-xs font-bold text-[#E63946]"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
+                      {requestedDeleteIds.includes(app.id) && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                          ডিলিট অনুমোদনের (Super Admin) অপেক্ষায় রয়েছে
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -779,16 +837,23 @@ export function MembershipManagerClient({
                   </h3>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/admin/membership-print/${selectedApp.id}`}
+                  href={`/admin/membership-print/${selectedApp.id}?autoprint=1`}
                   target="_blank"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-emerald-50 px-3 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-bold text-[#004D38] transition hover:bg-[#F4F8F6]"
                 >
                   <Printer className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">ফাইল প্রিন্ট / PDF</span>
-                  <span className="sm:hidden">প্রিন্ট</span>
+                  <span>প্রিন্ট</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => downloadMembershipDossierFile(selectedApp)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-emerald-50 px-3 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-100"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>ডাউনলোড</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setSelectedId(null)}
@@ -953,66 +1018,101 @@ export function MembershipManagerClient({
                 )}
               </div>
 
-              {/* Status & Notes Control */}
-              <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4">
-                <div className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
-                  আবেদনের স্ট্যাটাস ও প্রশাসনিক নোট
-                </div>
+              {/* Status & Notes Control (Editable ONLY by Super Admin) */}
+              {isSuperAdmin ? (
+                <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-4">
+                  <div className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
+                    আবেদনের স্ট্যাটাস ও প্রশাসনিক নোট (সুপার এডমিন নিয়ন্ত্রণ)
+                  </div>
 
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {STATUS_KEYS.map((st) => {
-                    const active = draftStatus === st;
-                    const meta = MEMBERSHIP_STATUS_META[st];
-                    return (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setDraftStatus(st)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                          active
-                            ? "border-[#006A4E] bg-[#006A4E] text-white shadow-xs"
-                            : `${meta.badgeClass} opacity-80 hover:opacity-100`
-                        }`}
-                      >
-                        {meta.labelEn}
-                      </button>
-                    );
-                  })}
-                </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {STATUS_KEYS.map((st) => {
+                      const active = draftStatus === st;
+                      const meta = MEMBERSHIP_STATUS_META[st];
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setDraftStatus(st)}
+                          className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                            active
+                              ? "border-[#006A4E] bg-[#006A4E] text-white shadow-xs"
+                              : `${meta.badgeClass} opacity-80 hover:opacity-100`
+                          }`}
+                        >
+                          {meta.labelEn}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="admin_internal_notes"
-                    className="mb-1 block text-xs font-bold text-slate-700"
-                  >
-                    অভ্যন্তরীণ প্রশাসনিক নোট (শুধুমাত্র অ্যাডমিনদের জন্য)
-                  </label>
-                  <textarea
-                    id="admin_internal_notes"
-                    rows={3}
-                    value={draftNotes}
-                    onChange={(e) => setDraftNotes(e.target.value)}
-                    placeholder="যাচাই-বাছাই সংক্রান্ত মন্তব্য বা রেফারেন্স নোট লিখুন..."
-                    className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-                  />
-                </div>
+                  <div>
+                    <label
+                      htmlFor="admin_internal_notes"
+                      className="mb-1 block text-xs font-bold text-slate-700"
+                    >
+                      অভ্যন্তরীণ প্রশাসনিক নোট
+                    </label>
+                    <textarea
+                      id="admin_internal_notes"
+                      rows={3}
+                      value={draftNotes}
+                      onChange={(e) => setDraftNotes(e.target.value)}
+                      placeholder="যাচাই-বাছাই সংক্রান্ত মন্তব্য বা রেফারেন্স নোট লিখুন..."
+                      className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                    />
+                  </div>
 
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={handleSaveReview}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60 sm:text-sm"
-                  >
-                    {isPending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="h-4 w-4" />
-                    )}
-                    <span>সিদ্ধান্ত সংরক্ষণ করুন</span>
-                  </button>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleSaveReview}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60 sm:text-sm"
+                    >
+                      {isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-4 w-4" />
+                      )}
+                      <span>সিদ্ধান্ত সংরক্ষণ করুন</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs sm:text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-extrabold text-amber-950">
+                        বর্তমান অবস্থা:{" "}
+                        {MEMBERSHIP_STATUS_META[selectedApp.status]?.labelBn ??
+                          selectedApp.status}
+                      </div>
+                      {selectedApp.admin_notes && (
+                        <p className="mt-1 text-xs text-slate-700">
+                          প্রশাসনিক নোট: {selectedApp.admin_notes}
+                        </p>
+                      )}
+                      <p className="mt-1.5 text-xs font-semibold text-amber-900">
+                        আপনি এই আবেদনটি দেখতে, প্রিন্ট ও ডাউনলোড করতে পারবেন।
+                        সম্পাদনা করা যাবে না; মুছে ফেলার অনুরোধ করলে সুপার এডমিন
+                        অনুমোদন দেওয়ার পর তা মুছে যাবে।
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => handleDelete(selectedApp)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E63946]/35 bg-white px-4 py-2 text-xs font-bold text-[#E63946] transition hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>ডিলিট অনুমোদন অনুরোধ পাঠান</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Application Audit History */}
               <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4">

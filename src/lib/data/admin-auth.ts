@@ -8,6 +8,7 @@ import {
 import { verifySignedSessionToken } from "@/lib/auth/session";
 import {
   hasPermission,
+  isSuperAdminSubject,
   resolveUserPermissions,
   type AdminPermissionKey,
   type PermissionSubject,
@@ -155,12 +156,16 @@ export async function requirePermission(
   return session;
 }
 
+export function isSuperAdmin(subject: PermissionSubject): boolean {
+  return isSuperAdminSubject(subject);
+}
+
 export function canPublishDirectly(subject: PermissionSubject): boolean {
-  return hasPermission(subject, "approve_publish");
+  return isSuperAdminSubject(subject);
 }
 
 export function canApproveContent(subject: PermissionSubject): boolean {
-  return hasPermission(subject, "approve_publish");
+  return isSuperAdminSubject(subject);
 }
 
 export function canManageHero(subject: PermissionSubject): boolean {
@@ -206,6 +211,5 @@ export function canManageMembership(subject: PermissionSubject): boolean {
 export function canViewSensitiveMembershipIdentity(
   subject: PermissionSubject
 ): boolean {
-  const role = typeof subject === "string" ? subject : subject.role;
-  return role === "super_admin" || role === "admin";
+  return isSuperAdminSubject(subject);
 }

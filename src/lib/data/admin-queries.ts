@@ -369,12 +369,16 @@ export async function getAdminShellBadges(options: {
   includeMembership?: boolean;
 }): Promise<{
   pendingCount: number;
+  pendingContentCount: number;
+  pendingAuthCount: number;
   unreadMessagesCount: number;
   pendingMembershipCount: number;
 }> {
   if (!getFirebaseAdminConfig().isConfigured) {
     return {
       pendingCount: 0,
+      pendingContentCount: 0,
+      pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
     };
@@ -383,13 +387,15 @@ export async function getAdminShellBadges(options: {
   if (!db) {
     return {
       pendingCount: 0,
+      pendingContentCount: 0,
+      pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
     };
   }
 
   try {
-    const pendingPromise = options.includePending
+    const pendingContentPromise = options.includePending
       ? Promise.all([
           db.collection("news_articles").where("approval_status", "==", "pending").count().get(),
           db.collection("notices").where("approval_status", "==", "pending").count().get(),
@@ -399,6 +405,15 @@ export async function getAdminShellBadges(options: {
         ]).then((snaps) =>
           snaps.reduce((sum, s) => sum + Number(s.data().count ?? 0), 0)
         )
+      : Promise.resolve(0);
+
+    const pendingAuthPromise = options.includePending
+      ? db
+          .collection("admin_authorization_requests")
+          .where("status", "==", "pending")
+          .count()
+          .get()
+          .then((s) => Number(s.data().count ?? 0))
       : Promise.resolve(0);
 
     const messagesPromise = options.includeMessages
@@ -419,12 +434,30 @@ export async function getAdminShellBadges(options: {
           .then((s) => Number(s.data().count ?? 0))
       : Promise.resolve(0);
 
-    const [pendingCount, unreadMessagesCount, pendingMembershipCount] =
-      await Promise.all([pendingPromise, messagesPromise, membershipPromise]);
-    return { pendingCount, unreadMessagesCount, pendingMembershipCount };
+    const [
+      pendingContentCount,
+      pendingAuthCount,
+      unreadMessagesCount,
+      pendingMembershipCount,
+    ] = await Promise.all([
+      pendingContentPromise,
+      pendingAuthPromise,
+      messagesPromise,
+      membershipPromise,
+    ]);
+
+    return {
+      pendingCount: pendingContentCount + pendingAuthCount,
+      pendingContentCount,
+      pendingAuthCount,
+      unreadMessagesCount,
+      pendingMembershipCount,
+    };
   } catch {
     return {
       pendingCount: 0,
+      pendingContentCount: 0,
+      pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
     };

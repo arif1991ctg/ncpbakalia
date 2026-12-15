@@ -50,11 +50,11 @@ export function PendingApprovalsPanel({
           </div>
           <div className="min-w-0">
             <h3 className="text-base font-bold text-amber-950 sm:text-lg">
-              অনুমোদনের অপেক্ষায় থাকা কাজসমূহ ({toBengaliDigits(items.length)})
+              পোস্ট / কন্টেন্ট অনুমোদন অপেক্ষমাণ ({toBengaliDigits(items.length)})
             </h3>
             <p className="text-xs leading-relaxed text-amber-900/80">
-              দপ্তর সম্পাদক এবং প্রচার ও প্রকাশনা সম্পাদকের পাঠানো কন্টেন্ট অনুমোদন
-              করলেই কেবল মূল ওয়েবসাইটে প্রকাশিত হবে
+              অন্যান্য লগইন ব্যবহারকারীর পাঠানো প্রতিটি কন্টেন্ট শুধুমাত্র সুপার
+              এডমিনের অনুমোদনের পরই মূল ওয়েবসাইটে প্রকাশিত হবে
             </p>
           </div>
         </div>
