@@ -24,6 +24,7 @@ import {
   upsertNewsAction,
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { AiContentAssistant } from "@/components/admin/AiContentAssistant";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 interface NewsFormState {
@@ -337,6 +338,21 @@ export function NewsManagerClient({
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <AiContentAssistant
+                contentType="news"
+                currentTitle={form.title}
+                currentSummary={form.excerpt}
+                currentBody={form.content}
+                onApply={(fields) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    title: fields.title || prev.title,
+                    excerpt: fields.summary || prev.excerpt,
+                    content: fields.body || prev.content,
+                  }))
+                }
+              />
+
               <div>
                 <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
                   সংবাদের শিরোনাম <span className="text-[#E63946]">*</span>
