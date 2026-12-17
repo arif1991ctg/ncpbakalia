@@ -14,6 +14,58 @@ import {
   type VisitorSessionPageHit,
 } from "@/lib/analytics/parse";
 
+// Layer 2: Lightweight in-memory guards per warm server instance (0 Firestore quota on hits!)
+const MAX_CACHE_ENTRIES = 2500;
+const IP_RATE_WINDOW_MS = 60 * 1000;
+const IP_MAX_EVENTS_PER_WINDOW = 15;
+
+const recentPageHits = new Map<string, number>();
+const ipRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function pruneMapIfLarge<K, V>(map: Map<K, V>, shouldDelete: (val: V) => boolean) {
+  if (map.size < MAX_CACHE_ENTRIES) return;
+  for (const [k, v] of map) {
+    if (shouldDelete(v)) map.delete(k);
+  }
+  if (map.size >= MAX_CACHE_ENTRIES) {
+    map.clear();
+  }
+}
+
+function isIpRateLimited(ip: string, nowMs: number): boolean {
+  pruneMapIfLarge(ipRateBuckets, (b) => b.resetAt <= nowMs);
+  const existing = ipRateBuckets.get(ip);
+  if (!existing || existing.resetAt <= nowMs) {
+    ipRateBuckets.set(ip, { count: 1, resetAt: nowMs + IP_RATE_WINDOW_MS });
+    return false;
+  }
+  existing.count += 1;
+  return existing.count > IP_MAX_EVENTS_PER_WINDOW;
+}
+
+function isInMemoryCooldown(dedupKey: string, nowMs: number): boolean {
+  pruneMapIfLarge(recentPageHits, (ts) => nowMs - ts >= REFRESH_WINDOW_MS);
+  const last = recentPageHits.get(dedupKey);
+  if (typeof last === "number" && nowMs - last < REFRESH_WINDOW_MS) {
+    return true;
+  }
+  recentPageHits.set(dedupKey, nowMs);
+  return false;
+}
+
+function isSameOriginRequest(headers: Headers): boolean {
+  const origin = headers.get("origin");
+  if (!origin) return true; // Some privacy browsers omit Origin on same-origin POST
+  const host = headers.get("x-forwarded-host") || headers.get("host");
+  if (!host) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    return originHost === host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function readCookieValue(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader) return null;
   const parts = cookieHeader.split(";");
@@ -28,12 +80,15 @@ function readCookieValue(cookieHeader: string | null, name: string): string | nu
 }
 
 export async function POST(request: Request) {
+  const headers = request.headers;
+
+  // Reject cross-origin abuse requests before touching Firestore
+  if (!isSameOriginRequest(headers)) {
+    return NextResponse.json({ ok: false, skipped: "cross_origin" }, { status: 403 });
+  }
+
   if (!getFirebaseAdminConfig().isConfigured) {
     return NextResponse.json({ ok: false, skipped: "unconfigured" });
-  }
-  const db = getAdminFirestore();
-  if (!db) {
-    return NextResponse.json({ ok: false, skipped: "db_unavailable" });
   }
 
   let body: {
@@ -64,19 +119,27 @@ export async function POST(request: Request) {
       ? body.screen.trim()
       : null;
 
-  const headers = request.headers;
-  const ip = extractClientIp(headers);
   const rawUa = (headers.get("user-agent") ?? "").slice(0, 500);
   const parsedUa = parseUserAgent(rawUa);
-  const geo = parseGeoFromHeaders(headers, ip);
-  const siteHost = headers.get("host");
-  const ref = parseReferrerSource(body.referrer, siteHost);
+
+  // Layer 3: Drop bots/crawlers BEFORE touching Firestore to protect free-tier daily quota
+  if (parsedUa.isBot) {
+    return NextResponse.json({ ok: true, skipped: "bot" });
+  }
+
+  const now = new Date();
+  const nowMs = now.getTime();
+  const ip = extractClientIp(headers);
+
+  // Rate limit aggressive scripts / rapid hammering per IP
+  if (isIpRateLimited(ip, nowMs)) {
+    return NextResponse.json({ ok: true, skipped: "rate_limited" });
+  }
 
   const existingVid = readCookieValue(headers.get("cookie"), VISITOR_COOKIE_NAME);
   const visitorId = existingVid || crypto.randomUUID().replace(/-/g, "");
-  const shouldSetCookie = !existingVid && !parsedUa.isBot;
+  const shouldSetCookie = !existingVid;
 
-  // Identify same visitor per day safely: cookie-backed when available, else IP + UA
   const identitySeed = existingVid
     ? `vid:${existingVid}`
     : `ip:${ip}|ua:${rawUa.slice(0, 120)}`;
@@ -86,10 +149,28 @@ export async function POST(request: Request) {
     .digest("hex")
     .slice(0, 16);
 
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const nowMs = now.getTime();
   const dateKey = getDhakaDateKey(now);
+  const dedupKey = `${dateKey}:${visitorHash}:${pagePath}`;
+
+  // Skip Firestore completely if same visitor already recorded this page within 30 minutes
+  if (isInMemoryCooldown(dedupKey, nowMs)) {
+    return NextResponse.json({
+      ok: true,
+      skipped: "cooldown",
+      isRefresh: true,
+    });
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return NextResponse.json({ ok: false, skipped: "db_unavailable" });
+  }
+
+  const geo = parseGeoFromHeaders(headers, ip);
+  const siteHost = headers.get("host");
+  const ref = parseReferrerSource(body.referrer, siteHost);
+
+  const nowIso = now.toISOString();
   const sessionDocId = `${dateKey}_${visitorHash}`;
   const pageKey =
     encodeURIComponent(pagePath).replace(/%/g, "_").slice(0, 180) || "root";
@@ -123,7 +204,7 @@ export async function POST(request: Request) {
           device_label: parsedUa.deviceLabel,
           os: parsedUa.os,
           browser: parsedUa.browser,
-          is_bot: parsedUa.isBot,
+          is_bot: false,
           user_agent: rawUa,
           country: geo.country,
           country_code: geo.countryCode,
@@ -169,11 +250,22 @@ export async function POST(request: Request) {
         const lastMs = Date.parse(entry.last_at);
         const withinWindow = !Number.isNaN(lastMs) && nowMs - lastMs < REFRESH_WINDOW_MS;
         isRefreshHit = withinWindow;
+        if (withinWindow) {
+          // Cold-start safety: record refresh count on session only, skip aggregate writes below!
+          pages[existingIdx] = {
+            ...entry,
+            refreshes: (entry.refreshes ?? 0) + 1,
+          };
+          tx.update(sessionRef, {
+            refresh_count: (data.refresh_count ?? 0) + 1,
+            pages_visited: pages,
+          });
+          return;
+        }
         pages[existingIdx] = {
           ...entry,
           title: pageTitle || entry.title,
           hits: (entry.hits ?? 0) + 1,
-          refreshes: (entry.refreshes ?? 0) + (withinWindow ? 1 : 0),
           last_at: nowIso,
         };
       } else {
@@ -186,7 +278,6 @@ export async function POST(request: Request) {
           first_at: nowIso,
           last_at: nowIso,
         });
-        // Keep doc lightweight (latest 25 unique pages per visitor/day)
         if (pages.length > 25) {
           pages.sort((a, b) => b.last_at.localeCompare(a.last_at));
           pages.length = 25;
@@ -219,7 +310,6 @@ export async function POST(request: Request) {
         referrer_url: keepReferrer.url,
         screen: screen || data.screen || null,
         total_hits: (data.total_hits ?? 0) + 1,
-        refresh_count: (data.refresh_count ?? 0) + (isRefreshHit ? 1 : 0),
         unique_pages_count: (data.unique_pages_count ?? 0) + (isFirstVisitToPageToday ? 1 : 0),
         last_seen_at: nowIso,
         last_page_path: pagePath,
@@ -228,11 +318,9 @@ export async function POST(request: Request) {
       });
     });
 
-    // Aggregate counters (bots counted separately so real audience stays accurate)
-    const writes: Promise<unknown>[] = [];
-
-    if (!parsedUa.isBot) {
-      writes.push(
+    // Layer 4: On cold-start repeat refreshes within 30m, skip all 3 aggregate writes (saves 75% quota!)
+    if (!isRefreshHit) {
+      const writes: Promise<unknown>[] = [
         db
           .collection("analytics_meta")
           .doc("totals")
@@ -241,9 +329,6 @@ export async function POST(request: Request) {
               total_views: FieldValue.increment(1),
               ...(isNewUniqueToday
                 ? { total_unique_visits: FieldValue.increment(1) }
-                : {}),
-              ...(isRefreshHit
-                ? { total_refresh_hits: FieldValue.increment(1) }
                 : {}),
             },
             { merge: true }
@@ -257,9 +342,6 @@ export async function POST(request: Request) {
               views: FieldValue.increment(1),
               ...(isNewUniqueToday
                 ? { unique_visitors: FieldValue.increment(1) }
-                : {}),
-              ...(isRefreshHit
-                ? { refresh_hits: FieldValue.increment(1) }
                 : {}),
             },
             { merge: true }
@@ -275,17 +357,13 @@ export async function POST(request: Request) {
               ...(isFirstVisitToPageToday
                 ? { unique_count: FieldValue.increment(1) }
                 : {}),
-              ...(isRefreshHit
-                ? { refresh_count: FieldValue.increment(1) }
-                : {}),
               last_viewed_at: nowIso,
             },
             { merge: true }
-          )
-      );
+          ),
+      ];
 
-      // Only increment news views_count when NOT a rapid refresh (prevents refresh inflation)
-      if (newsId && !isRefreshHit) {
+      if (newsId) {
         writes.push(
           db
             .collection("news_articles")
@@ -294,22 +372,9 @@ export async function POST(request: Request) {
             .catch(() => null)
         );
       }
-    } else {
-      writes.push(
-        db
-          .collection("analytics_daily")
-          .doc(dateKey)
-          .set(
-            {
-              date: dateKey,
-              bot_hits: FieldValue.increment(1),
-            },
-            { merge: true }
-          )
-      );
-    }
 
-    await Promise.all(writes);
+      await Promise.all(writes);
+    }
   } catch {
     // Non-fatal analytics error
     return NextResponse.json({ ok: false }, { status: 200 });
@@ -319,7 +384,6 @@ export async function POST(request: Request) {
     ok: true,
     isUniqueToday: isNewUniqueToday,
     isRefresh: isRefreshHit,
-    isBot: parsedUa.isBot,
   });
 
   if (shouldSetCookie) {

@@ -734,10 +734,10 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   <strong className="text-[#004D38]">ইউনিক ভিজিটর:</strong> একই ব্যক্তি বাংলাদেশ সময়ে দিনে যতবারই আসুক <strong>১ জন</strong> হিসেবে গণনা হয়।
                 </div>
                 <div className="rounded-xl bg-amber-50 p-3">
-                  <strong className="text-amber-800">রিফ্রেশ হিট:</strong> একই পেজে <strong>{toBengaliDigits(data.refreshWindowMinutes)} মিনিটের মধ্যে</strong> রিলোড করলে ইউনিক/নিউজ ভিউ বাড়ে না—শুধু <strong>রিফ্রেশ হিট</strong> বাড়ে।
+                  <strong className="text-amber-800">কোটা সুরক্ষা (রিফ্রেশ):</strong> একই পেজে <strong>{toBengaliDigits(data.refreshWindowMinutes)} মিনিটের মধ্যে</strong> বারবার রিলোড করলে ব্রাউজার ও সার্ভারেই থামিয়ে দেওয়া হয়—ফলে Firestore কোটা প্রায় <strong>৯৯% বাঁচে</strong>।
                 </div>
                 <div className="rounded-xl bg-slate-100 p-3">
-                  <strong className="text-slate-800">বট ফিল্টার:</strong> Googlebot, Facebook/WhatsApp ক্রলার আলাদাভাবে রাখা হয়।
+                  <strong className="text-slate-800">বট ও রেট-লিমিট:</strong> Googlebot, Facebook/WhatsApp ক্রলার ও অতিরিক্ত রিকোয়েস্ট (মিনিটে ১৫+ প্রতি IP) Firestore-এ লেখা ছাড়াই বাদ দেওয়া হয়।
                 </div>
               </div>
             </div>

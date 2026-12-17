@@ -2,6 +2,39 @@
 
 import { useEffect, useRef } from "react";
 
+const STORAGE_KEY = "ncp_pv_v1";
+const COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes — matches server window to protect Firestore quota
+const MAX_STORED_PATHS = 40;
+
+function isWithinClientCooldown(pagePath: string, nowMs: number): boolean {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const map = JSON.parse(raw) as Record<string, number>;
+    const lastTs = map[pagePath];
+    return typeof lastTs === "number" && nowMs - lastTs < COOLDOWN_MS;
+  } catch {
+    return false;
+  }
+}
+
+function markClientTracked(pagePath: string, nowMs: number): void {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const pruned: Array<[string, number]> = Object.entries(parsed).filter(
+      ([, ts]) => typeof ts === "number" && nowMs - ts < COOLDOWN_MS
+    );
+    const filtered = pruned.filter(([p]) => p !== pagePath);
+    filtered.push([pagePath, nowMs]);
+    // Keep storage tiny
+    const trimmed = filtered.slice(-MAX_STORED_PATHS);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(trimmed)));
+  } catch {
+    // Storage disabled or full — server-side guard still protects Firestore
+  }
+}
+
 export function PageViewTracker({
   pagePath,
   pageTitle,
@@ -18,7 +51,15 @@ export function PageViewTracker({
     if (trackedRef.current === key) return;
     trackedRef.current = key;
 
+    const nowMs = Date.now();
+    // Layer 1: Skip API & Firestore completely when refreshing the same page within 30 minutes
+    if (isWithinClientCooldown(pagePath, nowMs)) {
+      return;
+    }
+
     const run = () => {
+      markClientTracked(pagePath, Date.now());
+
       const payload = {
         pagePath,
         pageTitle,
