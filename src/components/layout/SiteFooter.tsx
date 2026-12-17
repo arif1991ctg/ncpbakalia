@@ -121,6 +121,13 @@ export async function SiteFooter() {
               </div>
               <div className="flex items-center gap-1.5">
                 <Link
+                  href="/emergency"
+                  prefetch={false}
+                  className="rounded-md border border-rose-300/35 bg-rose-500/20 px-2 py-0.5 font-bold text-rose-100"
+                >
+                  <T bn="জরুরি সেবা" en="Emergency" />
+                </Link>
+                <Link
                   href="/contact"
                   prefetch={false}
                   className="rounded-md bg-white px-2 py-0.5 font-bold text-[#033F2D]"
@@ -239,6 +246,13 @@ export async function SiteFooter() {
                     <span className="break-all">{email}</span>
                   </a>
                   <div className="flex items-center gap-1.5">
+                    <Link
+                      href="/emergency"
+                      prefetch={false}
+                      className="rounded-lg border border-rose-300/35 bg-rose-500/20 px-2.5 py-1 font-bold text-rose-100 transition hover:bg-rose-500/30"
+                    >
+                      <T bn="জরুরি সেবা" en="Emergency" />
+                    </Link>
                     <Link
                       href="/contact"
                       prefetch={false}

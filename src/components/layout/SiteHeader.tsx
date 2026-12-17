@@ -14,6 +14,7 @@ import {
   Newspaper,
   PhoneCall,
   ShieldCheck,
+  Siren,
   UserPlus,
   Users,
   Wrench,
@@ -549,7 +550,7 @@ function MobileBarShell({
                 href="/verify"
                 prefetch={false}
                 onClick={onCloseMenu}
-                className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-semibold transition active:scale-[0.98] sm:col-span-2 ${
+                className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                   activeHref("/verify")
                     ? "border-white bg-white text-[#033F2D] shadow-sm"
                     : "border-white/12 bg-white/[0.07] text-emerald-50 hover:bg-white/[0.14]"
@@ -565,6 +566,30 @@ function MobileBarShell({
                 />
                 <span className="truncate">
                   {lang === "en" ? "Verify ID Card (QR)" : "কার্ড যাচাই (QR)"}
+                </span>
+              </Link>
+              <Link
+                href="/emergency"
+                prefetch={false}
+                onClick={onCloseMenu}
+                className={`col-span-2 flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 ${
+                  activeHref("/emergency")
+                    ? "border-white bg-white text-[#033F2D] shadow-sm"
+                    : "border-rose-300/35 bg-rose-500/20 text-white hover:bg-rose-500/30"
+                }`}
+              >
+                <Siren
+                  className={`h-4 w-4 shrink-0 ${
+                    activeHref("/emergency")
+                      ? "text-[#C82834]"
+                      : "text-rose-200"
+                  }`}
+                  strokeWidth={2.1}
+                />
+                <span className="truncate">
+                  {lang === "en"
+                    ? "Emergency Helplines (999 • Health • Power • Fire)"
+                    : "জরুরি সেবা ও হেল্পলাইন (৯৯৯ • বিদ্যুৎ • স্বাস্থ্য • ফায়ার)"}
                 </span>
               </Link>
             </div>

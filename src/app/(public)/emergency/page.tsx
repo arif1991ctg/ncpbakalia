@@ -1,0 +1,36 @@
+import React from "react";
+import type { Metadata } from "next";
+import { PageBanner } from "@/components/layout/PageBanner";
+import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { EmergencyDirectoryClient } from "@/components/emergency/EmergencyDirectoryClient";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "জরুরি সেবা ও হেল্পলাইন",
+    description:
+      "বাকলিয়া ও চট্টগ্রামবাসীর জন্য জরুরি হেল্পলাইন: ৯৯৯, স্বাস্থ্য বাতায়ন (১৬২৬৩), ফায়ার সার্ভিস (১০২), বিদ্যুৎ (১৬৯৯৯), গ্যাস (১৬৫১২), ওয়াসা ও সিটি কর্পোরেশন (১৬১০৪)।",
+    path: "/emergency",
+    image: heroImg,
+    imageAlt: "জরুরি সেবা ও হেল্পলাইন — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
+
+export default function EmergencyServicesPage() {
+  return (
+    <>
+      <PageViewTracker pagePath="/emergency" pageTitle="জরুরি সেবা ও হেল্পলাইন" />
+      <PageBanner
+        badge="EMERGENCY HELPLINE • ২৪/৭ জরুরি সেবা"
+        title="জরুরি সেবা ও হেল্পলাইন"
+        subtitle="পুলিশ (৯৯৯), স্বাস্থ্য বাতায়ন ও অ্যাম্বুলেন্স (১৬২৬৩), ফায়ার সার্ভিস (১০২), বিদ্যুৎ (১৬৯৯৯), গ্যাস, ওয়াসা এবং সিটি কর্পোরেশনের (১৬১০৪) সরাসরি ১-ট্যাপ কল নম্বর।"
+        breadcrumbLabel="জরুরি সেবা"
+      />
+      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+        <EmergencyDirectoryClient />
+      </div>
+    </>
+  );
+}

@@ -5,9 +5,9 @@ import {
   Bell,
   CalendarCheck,
   LifeBuoy,
-  MapPin,
   Newspaper,
   PhoneCall,
+  Siren,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -139,7 +139,7 @@ export async function HeroSection() {
               >
                 <LifeBuoy className="h-4 w-4 shrink-0 text-[#05513A]" />
                 <span className="truncate">
-                  <T bn="সাহায্য ও সমস্যা জানান" en="Seek Help / Issues" />
+                  <T bn="নাগরিক সাহায্য ও সমস্যা" en="Citizen Help & Issues" />
                 </span>
               </Link>
               <Link
@@ -205,7 +205,7 @@ export async function HeroSection() {
               >
                 <LifeBuoy className="h-4 w-4 shrink-0 text-[#05513A]" />
                 <span>
-                  <T bn="নাগরিক সাহায্য / সমস্যা জানান" en="Citizen Help & Issues" />
+                  <T bn="নাগরিক সাহায্য ও সমস্যা" en="Citizen Help & Issues" />
                 </span>
               </Link>
 
@@ -281,7 +281,7 @@ export async function HeroSection() {
             </Link>
           )}
 
-          {stats.programsCount > 0 ? (
+          {stats.programsCount > 0 && (
             <Link
               href="/programs"
               prefetch={false}
@@ -295,18 +295,18 @@ export async function HeroSection() {
                 <T bn="কর্মসূচি" en="Programs" />
               </span>
             </Link>
-          ) : (
-            <Link
-              href="/issues"
-              prefetch={false}
-              className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-white/[0.13]"
-            >
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-              <span className="truncate text-emerald-100/90">
-                <T bn="ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ সেবা" en="Wards 17, 18, 19 & 35" />
-              </span>
-            </Link>
           )}
+
+          <Link
+            href="/emergency"
+            prefetch={false}
+            className="flex items-center gap-2 rounded-xl border border-rose-300/35 bg-rose-500/15 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-500/25"
+          >
+            <Siren className="h-3.5 w-3.5 shrink-0 text-rose-200" />
+            <span className="truncate">
+              <T bn="জরুরি সেবা (৯৯৯ / বিদ্যুৎ)" en="Emergency Helplines" />
+            </span>
+          </Link>
         </div>
       </div>
       {hero?.popup?.enabled && <HomePopupModal popup={hero.popup} />}
