@@ -1,18 +1,14 @@
 import React from "react";
 import Link from "next/link";
 import {
+  BadgeCheck,
   MapPin,
   Clock,
   ArrowRight,
   Users,
   FileText,
-  PhoneCall,
 } from "lucide-react";
-import {
-  formatTelHref,
-  isCallablePhone,
-  sortTopPairFirst,
-} from "@/lib/utils/members";
+import { sortTopPairFirst } from "@/lib/utils/members";
 import {
   getCommitteeMembers,
   getGalleryImages,
@@ -281,13 +277,15 @@ export async function HomeLeadersSection() {
       />
 
       <div className="mt-5 sm:mt-7">
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
           {topLeaders.map((member) => (
-            <div
+            <Link
               key={member.id}
-              className="group flex flex-col overflow-hidden rounded-xl border border-[#DBE7E1] bg-white shadow-xs transition hover:-translate-y-1 hover:border-[#006A4E]/40 hover:shadow-lg sm:rounded-2xl"
+              href="/leaders"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xs transition duration-300 hover:-translate-y-1 hover:border-[#006A4E]/50 hover:shadow-xl sm:rounded-3xl"
             >
-              <div className="relative aspect-[4/4.2] w-full overflow-hidden bg-[#F4F8F6]">
+              <div className="h-1 w-full bg-gradient-to-r from-[#006A4E] via-[#00A878] to-[#E63946] opacity-80 transition group-hover:opacity-100" />
+              <div className="relative aspect-[4/4.3] w-full overflow-hidden bg-gradient-to-b from-[#EAF2EE] to-[#F4F8F6]">
                 {member.photo_url ? (
                   <SmartImage
                     src={member.photo_url}
@@ -301,45 +299,29 @@ export async function HomeLeadersSection() {
                     <Users className="h-10 w-10 opacity-60 sm:h-12 sm:w-12" />
                   </div>
                 )}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#003325]/90 via-[#003325]/40 to-transparent p-2.5 pt-8 text-white sm:p-4 sm:pt-10">
-                  <span className="inline-block rounded bg-[#E63946] px-1.5 py-0.5 text-[10px] font-bold sm:px-2 sm:text-[11px]">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#00281d]/92 via-[#003325]/45 to-transparent px-2.5 pb-2.5 pt-9 text-white sm:px-4 sm:pb-3">
+                  <span className="inline-block max-w-full truncate rounded-full bg-[#E63946] px-2 py-0.5 text-[10px] font-bold shadow-xs sm:px-2.5 sm:text-[11px]">
                     {member.designation}
                   </span>
                 </div>
               </div>
-              <div className="flex flex-1 flex-col p-2.5 sm:p-4">
-                <h3 className="line-clamp-2 text-xs font-bold leading-snug text-[#0D1B16] sm:text-base">
-                  {member.full_name}
+              <div className="flex flex-1 flex-col p-3 sm:p-4">
+                <h3 className="flex items-start gap-1 text-xs font-extrabold leading-snug text-[#0D1B16] transition group-hover:text-[#006A4E] sm:text-base">
+                  <span className="line-clamp-2">{member.full_name}</span>
+                  <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#006A4E] sm:h-4 sm:w-4" />
                 </h3>
                 {member.unit_name && (
-                  <p className="mt-0.5 line-clamp-1 text-[10px] font-medium text-[#006A4E] sm:text-xs">
-                    {member.unit_name}
+                  <p className="mt-1 line-clamp-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#006A4E] sm:text-xs">
+                    <MapPin className="h-3 w-3 shrink-0 text-[#E63946]" />
+                    <span className="truncate">{member.unit_name}</span>
                   </p>
                 )}
-                {member.phone && (
-                  <div className="mt-auto pt-2 sm:pt-3">
-                    <div className="flex flex-col gap-1.5 rounded-lg border border-[#006A4E]/15 bg-[#F4F8F6] p-1.5 sm:gap-2 sm:rounded-xl sm:p-2.5">
-                      <span className="truncate text-xs font-extrabold tracking-wide text-[#004D38] tabular-nums sm:text-base">
-                        {member.phone}
-                      </span>
-                      {isCallablePhone(member.phone) ? (
-                        <a
-                          href={formatTelHref(member.phone)}
-                          className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#006A4E] px-2 py-1 text-[11px] font-bold text-white transition hover:bg-[#004D38] sm:gap-1.5 sm:rounded-lg sm:px-3 sm:py-1.5 sm:text-xs"
-                        >
-                          <PhoneCall className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                          <span>কল করুন</span>
-                        </a>
-                      ) : (
-                        <span className="inline-flex w-full items-center justify-center rounded-md border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 sm:rounded-lg sm:text-xs">
-                          নম্বর অপ্রকাশিত
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
+                <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-2.5 text-[10px] font-bold text-[#006A4E] sm:pt-3 sm:text-xs">
+                  <span>প্রোফাইল দেখুন</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </div>

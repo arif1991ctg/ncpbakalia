@@ -32,7 +32,9 @@ async function LeadersContent() {
   if (res.error) {
     return <ErrorStateCard message={res.error} />;
   }
-  return <MembersDirectoryClient members={res.data} />;
+  // Never expose personal leader phone numbers in public HTML/RSC payload
+  const publicMembers = res.data.map((m) => ({ ...m, phone: null }));
+  return <MembersDirectoryClient members={publicMembers} />;
 }
 
 export default function LeadersPage() {
