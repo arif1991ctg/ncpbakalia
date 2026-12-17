@@ -12,7 +12,7 @@ export interface PhotocardPayload {
 export type PhotocardFormat = "square" | "portrait";
 export type PhotocardTheme = "emerald" | "crimson" | "light";
 
-function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
+export function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new window.Image();
     if (!src.startsWith("data:") && !src.startsWith("blob:")) {
@@ -82,7 +82,7 @@ function wrapText(
   return lines;
 }
 
-function drawRoundedRect(
+export function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,

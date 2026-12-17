@@ -278,6 +278,13 @@ export function MembershipTrackClient() {
         </div>
       )}
 
+      {result && result.status !== "approved" && result.status !== "rejected" && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-semibold text-[#004D38] sm:text-sm">
+          আবেদনটি চূড়ান্ত অনুমোদিত (Approved) হলে এই পেজ থেকেই আপনার এনসিপি ডিজিটাল{" "}
+          <strong>আইডি কার্ড</strong> ও <strong>ভিজিটিং কার্ড</strong> ডাউনলোড করতে পারবেন।
+        </div>
+      )}
+
       {result && result.status === "approved" && (
         <MemberDigitalCard
           member={{

@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   Filter,
   History,
+  IdCard,
   Loader2,
   Lock,
   MessageCircle,
@@ -41,6 +42,10 @@ import {
   sanitizeCsvCell,
 } from "@/lib/membership/validation";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import {
+  NcpCardModal,
+  type AdminCardSubject,
+} from "@/components/admin/NcpCardModal";
 import type {
   MembershipApplication,
   MembershipAuditLog,
@@ -103,6 +108,33 @@ export function MembershipManagerClient({
     number: string;
   } | null>(null);
   const [revealing, setRevealing] = useState(false);
+  const [cardSubject, setCardSubject] = useState<AdminCardSubject | null>(null);
+
+  const openCardModalForApp = (app: MembershipApplication) => {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
+    const approved = app.status === "approved";
+    setCardSubject({
+      kind: "applicant",
+      defaultStyle: "id_card",
+      isApproved: approved,
+      person: {
+        fullName: app.full_name,
+        designation: getInterestLabelBn(app.interested_in),
+        unitLabel: getWardLabelBn(app.ward),
+        memberId: app.application_id,
+        photoUrl: app.photo_url,
+        phone: app.mobile,
+        email: app.email,
+        badgeLabel: approved ? "অনুমোদিত সদস্য" : "সদস্যপদ আবেদনকারী",
+        dateLabel: approved
+          ? `অনুমোদিত: ${formatBengaliDate(app.reviewed_at || app.updated_at || app.created_at)}`
+          : `আবেদন: ${formatBengaliDate(app.created_at)}`,
+        qrUrl: `${origin}/join/track?id=${encodeURIComponent(app.application_id)}`,
+        qrLabel: "স্ক্যান করে যাচাই",
+      },
+    });
+  };
 
   const [feedback, setFeedback] = useState<{
     ok: boolean;
@@ -778,6 +810,15 @@ export function MembershipManagerClient({
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openCardModalForApp(app)}
+                                  title="আইডি কার্ড / ভিজিটিং কার্ড তৈরি"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                                >
+                                  <IdCard className="h-3.5 w-3.5 text-[#006A4E]" />
+                                  <span>কার্ড</span>
+                                </button>
                                 <Link
                                   href={`/admin/membership-print/${app.id}?autoprint=1`}
                                   target="_blank"
@@ -914,6 +955,14 @@ export function MembershipManagerClient({
                           <Eye className="h-3.5 w-3.5" />
                           <span>দেখুন</span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => openCardModalForApp(app)}
+                          className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-bold text-amber-900"
+                        >
+                          <IdCard className="h-3.5 w-3.5 text-[#006A4E]" />
+                          <span>কার্ড</span>
+                        </button>
                         <Link
                           href={`/admin/membership-print/${app.id}?autoprint=1`}
                           target="_blank"
@@ -1012,6 +1061,14 @@ export function MembershipManagerClient({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openCardModalForApp(selectedApp)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                >
+                  <IdCard className="h-3.5 w-3.5 text-[#006A4E]" />
+                  <span>আইডি / ভিজিটিং কার্ড</span>
+                </button>
                 <Link
                   href={`/admin/membership-print/${selectedApp.id}?autoprint=1`}
                   target="_blank"
@@ -1352,6 +1409,11 @@ export function MembershipManagerClient({
           </div>
         </div>
       )}
+
+      <NcpCardModal
+        subject={cardSubject}
+        onClose={() => setCardSubject(null)}
+      />
     </div>
   );
 }

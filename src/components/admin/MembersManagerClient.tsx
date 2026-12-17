@@ -12,6 +12,7 @@ import {
   Loader2,
   Upload,
   Camera,
+  CreditCard,
   Search,
 } from "lucide-react";
 import type { CommitteeMember } from "@/types/database";
@@ -23,6 +24,10 @@ import {
   upsertMemberAction,
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import {
+  NcpCardModal,
+  type AdminCardSubject,
+} from "@/components/admin/NcpCardModal";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { uploadFileToCloudinary } from "@/lib/cloudinary/client-upload";
 import { toBengaliDigits } from "@/lib/utils/bengali";
@@ -67,6 +72,7 @@ export function MembersManagerClient({
   const [bulkText, setBulkText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [uploadingMemberId, setUploadingMemberId] = useState<string | null>(null);
+  const [cardSubject, setCardSubject] = useState<AdminCardSubject | null>(null);
   const [form, setForm] = useState<MemberFormState>(() =>
     EMPTY_MEMBER(members.length + 1)
   );
@@ -300,6 +306,40 @@ export function MembersManagerClient({
                         <h3 className="text-base font-bold text-[#0D1B16]">
                           {member.full_name}
                         </h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const origin =
+                              typeof window !== "undefined"
+                                ? window.location.origin
+                                : "https://ncpbakalia.vercel.app";
+                            setCardSubject({
+                              kind: "leader",
+                              defaultStyle: "visiting_card",
+                              person: {
+                                fullName: member.full_name,
+                                designation: member.designation,
+                                unitLabel:
+                                  member.unit_name ||
+                                  member.designation_group ||
+                                  "বাকলিয়া থানা কমিটি",
+                                memberId: `NCP-BKL-L-${String(member.display_order || index + 1).padStart(2, "0")}`,
+                                photoUrl: member.photo_url,
+                                phone: member.phone,
+                                email: member.email,
+                                badgeLabel: "কমিটি নেতৃত্ব",
+                                dateLabel: "বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর",
+                                qrUrl: `${origin}/leaders`,
+                                qrLabel: "নেতৃবৃন্দ যাচাই",
+                              },
+                            });
+                          }}
+                          title="ভিজিটিং কার্ড / আইডি কার্ড তৈরি ও ডাউনলোড"
+                          className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 transition hover:bg-amber-100"
+                        >
+                          <CreditCard className="h-3 w-3 text-[#006A4E]" />
+                          <span>আইডি / ভিজিটিং কার্ড</span>
+                        </button>
                         {!member.is_active && (
                           <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
                             নিষ্ক্রিয়
@@ -668,6 +708,11 @@ export function MembersManagerClient({
           </div>
         </div>
       )}
+
+      <NcpCardModal
+        subject={cardSubject}
+        onClose={() => setCardSubject(null)}
+      />
     </div>
   );
 }
