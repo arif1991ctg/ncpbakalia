@@ -16,6 +16,7 @@ import {
   renderNcpCardToCanvas,
   type NcpCardPerson,
   type NcpCardStyle,
+  type NcpCardTheme,
 } from "@/lib/cards/render-ncp-card";
 
 export interface AdminCardSubject {
@@ -36,6 +37,7 @@ function NcpCardModalInner({
   const [style, setStyle] = useState<NcpCardStyle>(
     () => subject.defaultStyle ?? (subject.kind === "leader" ? "visiting_card" : "id_card")
   );
+  const [theme, setTheme] = useState<NcpCardTheme>("executive_dark");
   const [showPhoto, setShowPhoto] = useState(() => Boolean(subject.person.photoUrl));
   const [showPhone, setShowPhone] = useState(() => Boolean(subject.person.phone));
   const [showEmail, setShowEmail] = useState(() => Boolean(subject.person.email));
@@ -62,6 +64,7 @@ function NcpCardModalInner({
       if (!canvas) return;
       await renderNcpCardToCanvas(canvas, {
         style,
+        theme,
         showPhoto,
         showPhone,
         showEmail,
@@ -77,11 +80,16 @@ function NcpCardModalInner({
     return () => {
       cancelled = true;
     };
-  }, [subject, style, showPhoto, showPhone, showEmail, overrideBadge]);
+  }, [subject, style, theme, showPhoto, showPhone, showEmail, overrideBadge]);
 
   const handleStyleSwitch = (nextStyle: NcpCardStyle) => {
     setRendering(true);
     setStyle(nextStyle);
+  };
+
+  const handleThemeSwitch = (nextTheme: NcpCardTheme) => {
+    setRendering(true);
+    setTheme(nextTheme);
   };
 
   const handleDownload = () => {
@@ -155,6 +163,34 @@ function NcpCardModalInner({
             >
               <IdCard className="h-4 w-4" />
               <span>আইডি কার্ড</span>
+            </button>
+          </div>
+
+          {/* Theme Tabs */}
+          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-1.5">
+            <button
+              type="button"
+              onClick={() => handleThemeSwitch("executive_dark")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                theme === "executive_dark"
+                  ? "bg-[#06291E] text-[#FDE047] shadow-xs"
+                  : "text-slate-700 hover:bg-white"
+              }`}
+            >
+              <span className="h-2.5 w-2.5 rounded-full border border-[#FDE047]/70 bg-[#06291E]" />
+              <span>এক্সিকিউটিভ ডার্ক</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleThemeSwitch("pearl_white")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                theme === "pearl_white"
+                  ? "border border-[#005B3F]/20 bg-white text-[#004D38] shadow-xs"
+                  : "text-slate-700 hover:bg-white"
+              }`}
+            >
+              <span className="h-2.5 w-2.5 rounded-full border border-slate-300 bg-white" />
+              <span>প্রিমিয়াম হোয়াইট</span>
             </button>
           </div>
 

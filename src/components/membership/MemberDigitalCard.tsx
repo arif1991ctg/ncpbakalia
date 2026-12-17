@@ -7,6 +7,7 @@ import { formatBengaliDate } from "@/lib/utils/bengali";
 import {
   renderNcpCardToCanvas,
   type NcpCardStyle,
+  type NcpCardTheme,
 } from "@/lib/cards/render-ncp-card";
 
 export interface ApprovedMemberCardData {
@@ -21,6 +22,7 @@ export interface ApprovedMemberCardData {
 export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [style, setStyle] = useState<NcpCardStyle>("id_card");
+  const [theme, setTheme] = useState<NcpCardTheme>("executive_dark");
   const [rendering, setRendering] = useState(true);
   const [copiedCaption, setCopiedCaption] = useState(false);
 
@@ -29,13 +31,13 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
     const draw = async () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      setRendering(true);
       const verifyOrigin =
         typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
       const verifyUrl = `${verifyOrigin}/verify/${encodeURIComponent(member.application_id)}`;
 
       await renderNcpCardToCanvas(canvas, {
         style,
+        theme,
         showPhoto: true,
         person: {
           fullName: member.full_name,
@@ -56,7 +58,17 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
     return () => {
       cancelled = true;
     };
-  }, [member, style]);
+  }, [member, style, theme]);
+
+  const handleStyleSwitch = (nextStyle: NcpCardStyle) => {
+    setRendering(true);
+    setStyle(nextStyle);
+  };
+
+  const handleThemeSwitch = (nextTheme: NcpCardTheme) => {
+    setRendering(true);
+    setTheme(nextTheme);
+  };
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
@@ -102,7 +114,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#DBE7E1] bg-white p-1.5">
         <button
           type="button"
-          onClick={() => setStyle("id_card")}
+          onClick={() => handleStyleSwitch("id_card")}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
             style === "id_card"
               ? "bg-[#004D38] text-white shadow-xs"
@@ -114,7 +126,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
         </button>
         <button
           type="button"
-          onClick={() => setStyle("visiting_card")}
+          onClick={() => handleStyleSwitch("visiting_card")}
           className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
             style === "visiting_card"
               ? "bg-[#004D38] text-white shadow-xs"
@@ -123,6 +135,34 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
         >
           <CreditCard className="h-4 w-4" />
           <span>ভিজিটিং কার্ড</span>
+        </button>
+      </div>
+
+      {/* Card Theme Selector */}
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#DBE7E1] bg-white p-1.5">
+        <button
+          type="button"
+          onClick={() => handleThemeSwitch("executive_dark")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+            theme === "executive_dark"
+              ? "bg-[#06291E] text-[#FDE047] shadow-xs"
+              : "text-slate-600 hover:bg-[#F4F8F6]"
+          }`}
+        >
+          <span className="h-2.5 w-2.5 rounded-full border border-[#FDE047]/70 bg-[#06291E]" />
+          <span>এক্সিকিউটিভ ডার্ক</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleThemeSwitch("pearl_white")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition sm:text-sm ${
+            theme === "pearl_white"
+              ? "border border-[#005B3F]/25 bg-[#F4F8F6] text-[#004D38] shadow-xs"
+              : "text-slate-600 hover:bg-[#F4F8F6]"
+          }`}
+        >
+          <span className="h-2.5 w-2.5 rounded-full border border-slate-300 bg-white" />
+          <span>প্রিমিয়াম হোয়াইট</span>
         </button>
       </div>
 

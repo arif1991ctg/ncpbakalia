@@ -89,7 +89,7 @@ async function readCachedVerificationRecord(
           .where("display_order", "==", targetOrder)
           .limit(3)
           .get();
-        const found =
+        let found: CommitteeMember | null =
           snap.docs
             .map((d) => ({
               id: d.id,
@@ -102,6 +102,24 @@ async function readCachedVerificationRecord(
                 ...(snap.docs[0].data() as Omit<CommitteeMember, "id">),
               }
             : null);
+
+        // Fallback for manual lookups (e.g., display_order gaps or index-based IDs)
+        if (!found) {
+          const allSnap = await db.collection("committee_members").get();
+          const allSorted = allSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<CommitteeMember, "id">),
+            }))
+            .sort((a, b) => {
+              const orderDiff = (a.display_order || 9999) - (b.display_order || 9999);
+              if (orderDiff !== 0) return orderDiff;
+              return (a.created_at || "").localeCompare(b.created_at || "");
+            });
+          const activeSorted = allSorted.filter((m) => m.is_active);
+          found = activeSorted[targetOrder - 1] ?? allSorted[targetOrder - 1] ?? null;
+        }
+
         leaderDoc = found;
       }
     }
