@@ -11,6 +11,7 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Sparkles,
 } from "lucide-react";
 import type {
   NoticeItem,
@@ -28,6 +29,10 @@ import {
 import { AiContentAssistant } from "@/components/admin/AiContentAssistant";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import {
+  PhotocardGeneratorModal,
+  type PhotocardPayload,
+} from "@/components/admin/PhotocardGeneratorModal";
+import {
   formatBengaliDate,
   getPriorityMeta,
   getProgramStatusMeta,
@@ -43,6 +48,7 @@ export function NoticesProgramsManagerClient({
   canPublishDirectly?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<"notices" | "programs">("notices");
+  const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -304,6 +310,23 @@ export function NoticesProgramsManagerClient({
                       )}
                       <button
                         type="button"
+                        onClick={() =>
+                          setPhotocard({
+                            badge: p.label,
+                            title: n.title,
+                            subtitle: n.summary || n.content.slice(0, 140),
+                            dateText: formatBengaliDate(n.published_at),
+                            referenceNo: n.notice_number,
+                            imageUrl: n.attachment_url,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>ফটোকার্ড</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openNoticeEdit(n)}
                         className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E]"
                       >
@@ -416,6 +439,22 @@ export function NoticesProgramsManagerClient({
                           <span>অনুমোদন ও প্রকাশ</span>
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhotocard({
+                            badge: st.label,
+                            title: p.title,
+                            subtitle: `${formatBengaliDate(p.program_date)}${p.venue ? ` • ${p.venue}` : ""}`,
+                            dateText: formatBengaliDate(p.program_date),
+                            imageUrl: p.image_url,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>ফটোকার্ড</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => openProgramEdit(p)}
@@ -827,6 +866,11 @@ export function NoticesProgramsManagerClient({
           </div>
         </div>
       )}
+
+      <PhotocardGeneratorModal
+        payload={photocard}
+        onClose={() => setPhotocard(null)}
+      />
     </div>
   );
 }

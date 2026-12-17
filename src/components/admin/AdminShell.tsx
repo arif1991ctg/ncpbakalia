@@ -25,6 +25,7 @@ import {
   UserPlus,
   BellRing,
   Activity,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -140,6 +141,13 @@ export function AdminShell({
           allowed: canMessages,
           badge: canMessages ? badges.unreadMessagesCount : 0,
           badgeTone: "red",
+        },
+        {
+          href: "/admin/issues",
+          label: "নাগরিক সমস্যা বোর্ড",
+          shortLabel: "সমস্যা",
+          icon: Wrench,
+          allowed: canMessages || isSuperAdmin,
         },
       ],
     },

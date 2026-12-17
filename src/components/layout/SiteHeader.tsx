@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   UserPlus,
   Users,
+  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -122,6 +123,17 @@ const NAV_ITEMS: NavItemConfig[] = [
     iconTone: "text-pink-200",
   },
   {
+    href: "/issues",
+    label: "সমস্যা সমাধান",
+    labelEn: "Civic Issues",
+    mobileLabel: "সমস্যা",
+    mobileLabelEn: "Issues",
+    icon: Wrench,
+    mobileTone:
+      "border-cyan-300/65 bg-gradient-to-r from-[#155E75]/90 to-[#0E7490]/85 text-white hover:brightness-115",
+    iconTone: "text-cyan-200",
+  },
+  {
     href: "/about",
     label: "আমাদের সম্পর্কে",
     labelEn: "About",
@@ -182,7 +194,7 @@ function StaticHeaderNavAndCta() {
           <Link
             key={item.href}
             href={item.href}
-            className="whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-semibold text-emerald-50/95 transition hover:bg-white/15 hover:text-white 2xl:px-2.5 2xl:text-[13.5px]"
+            className="whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11.5px] font-semibold text-emerald-50/95 transition hover:bg-white/15 hover:text-white 2xl:px-2 2xl:text-[13px]"
           >
             {lang === "en" ? item.labelEn : item.label}
           </Link>
@@ -310,7 +322,7 @@ function InteractiveHeaderActions({
             <Link
               key={item.href}
               href={item.href}
-              className={`relative whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-semibold transition 2xl:px-2.5 2xl:text-[13.5px] ${
+              className={`relative whitespace-nowrap rounded-lg px-1.5 py-1.5 text-[11.5px] font-semibold transition 2xl:px-2 2xl:text-[13px] ${
                 active
                   ? "bg-gradient-to-r from-[#E63946] to-[#C81E2B] text-white shadow-sm shadow-red-950/35 ring-1 ring-amber-300/80"
                   : "text-emerald-50/95 hover:bg-white/15 hover:text-white"
@@ -520,7 +532,7 @@ function MobileBarShell({
               <Link
                 href="/join/track"
                 onClick={onCloseMenu}
-                className={`flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 sm:justify-center ${
+                className={`col-span-2 flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 ${
                   activeHref("/join/track")
                     ? "border-amber-300 bg-gradient-to-r from-[#E63946] via-[#E11D48] to-[#B91C1C] text-white shadow-md shadow-red-950/45"
                     : "border-amber-300/70 bg-gradient-to-r from-[#0F766E]/90 to-[#065F46]/90 text-amber-100 shadow-xs hover:brightness-115"

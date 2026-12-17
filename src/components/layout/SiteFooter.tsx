@@ -185,6 +185,15 @@ export async function SiteFooter() {
                 </li>
                 <li>
                   <Link
+                    href="/issues"
+                    prefetch={false}
+                    className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"
+                  >
+                    <T bn="নাগরিক সমস্যা" en="Civic Issues" />
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     href="/contact"
                     prefetch={false}
                     className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-100 transition hover:bg-white/15"

@@ -490,6 +490,63 @@ async function readCachedOrganizationStats(): Promise<{
   };
 }
 
+export async function getPublicCitizenIssues() {
+  if (!getFirebaseAdminConfig().isConfigured) {
+    return unconfiguredResult<import("@/lib/issues/constants").PublicCitizenIssue[]>([]);
+  }
+  try {
+    const data = await readCachedPublicIssues();
+    return { data, error: null, isConfigured: true };
+  } catch (err) {
+    return {
+      data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
+  }
+}
+
+async function readCachedPublicIssues(): Promise<
+  import("@/lib/issues/constants").PublicCitizenIssue[]
+> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_PROFILE);
+  cacheTag("public-issues");
+
+  const db = requireDb();
+  const snap = await db
+    .collection("citizen_issues")
+    .where("is_public", "==", true)
+    .get();
+
+  return snap.docs
+    .map((d) => {
+      const row = d.data() as Record<string, unknown>;
+      // Explicitly omit private reporter_name, reporter_phone, and admin_note
+      return {
+        id: d.id,
+        tracking_id: String(row.tracking_id ?? ""),
+        ward: String(row.ward ?? "ward_17"),
+        category: String(row.category ?? "অন্যান্য"),
+        title: String(row.title ?? ""),
+        area_name: String(row.area_name ?? ""),
+        description: String(row.description ?? ""),
+        before_photo_url:
+          typeof row.before_photo_url === "string" ? row.before_photo_url : null,
+        after_photo_url:
+          typeof row.after_photo_url === "string" ? row.after_photo_url : null,
+        status: (row.status as import("@/lib/issues/constants").CitizenIssueStatus) ?? "received",
+        resolution_note:
+          typeof row.resolution_note === "string" ? row.resolution_note : null,
+        created_at: String(row.created_at ?? ""),
+        updated_at: String(row.updated_at ?? ""),
+        resolved_at:
+          typeof row.resolved_at === "string" ? row.resolved_at : null,
+      };
+    })
+    .sort((a, b) => sortDescDate(a.updated_at || a.created_at, b.updated_at || b.created_at));
+}
+
 export async function getOrganizationStats(): Promise<{
   newsCount: number;
   membersCount: number;

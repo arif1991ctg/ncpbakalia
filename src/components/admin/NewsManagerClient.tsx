@@ -15,6 +15,7 @@ import {
   Loader2,
   CheckCircle2,
   Clock,
+  Sparkles,
 } from "lucide-react";
 import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
 import {
@@ -25,6 +26,10 @@ import {
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { AiContentAssistant } from "@/components/admin/AiContentAssistant";
+import {
+  PhotocardGeneratorModal,
+  type PhotocardPayload,
+} from "@/components/admin/PhotocardGeneratorModal";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 interface NewsFormState {
@@ -63,6 +68,7 @@ export function NewsManagerClient({
 }) {
   const [isPending, startTransition] = useTransition();
   const [editingOpen, setEditingOpen] = useState(false);
+  const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -293,6 +299,25 @@ export function NewsManagerClient({
 
                   <button
                     type="button"
+                    onClick={() =>
+                      setPhotocard({
+                        badge: article.category,
+                        title: article.title,
+                        subtitle: article.excerpt,
+                        dateText: formatBengaliDate(
+                          article.published_at || article.created_at
+                        ),
+                        imageUrl: article.thumbnail_url,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>ফটোকার্ড</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => openEdit(article)}
                     className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
                   >
@@ -513,6 +538,11 @@ export function NewsManagerClient({
           </div>
         </div>
       )}
+
+      <PhotocardGeneratorModal
+        payload={photocard}
+        onClose={() => setPhotocard(null)}
+      />
     </div>
   );
 }

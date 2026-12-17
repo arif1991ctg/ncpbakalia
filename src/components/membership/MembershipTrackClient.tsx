@@ -19,6 +19,7 @@ import {
   MEMBERSHIP_STATUS_META,
 } from "@/lib/membership/validation";
 import { formatBengaliDate } from "@/lib/utils/bengali";
+import { MemberDigitalCard } from "@/components/membership/MemberDigitalCard";
 import type { MembershipStatus } from "@/types/database";
 
 interface TrackedApplication {
@@ -26,6 +27,7 @@ interface TrackedApplication {
   full_name: string;
   ward: string;
   interested_in: string;
+  photo_url?: string | null;
   status: MembershipStatus;
   created_at: string;
   updated_at: string;
@@ -274,6 +276,19 @@ export function MembershipTrackClient() {
             </div>
           </div>
         </div>
+      )}
+
+      {result && result.status === "approved" && (
+        <MemberDigitalCard
+          member={{
+            application_id: result.application_id,
+            full_name: result.full_name,
+            ward: result.ward,
+            interested_in: result.interested_in,
+            photo_url: result.photo_url ?? null,
+            approved_at: result.reviewed_at || result.updated_at || result.created_at,
+          }}
+        />
       )}
     </div>
   );

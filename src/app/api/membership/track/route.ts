@@ -125,13 +125,15 @@ export async function POST(req: NextRequest) {
       full_name: string;
       ward: string;
       interested_in: string;
+      photo_url?: string | null;
       status: MembershipStatus;
       created_at: string;
       updated_at: string;
       reviewed_at: string | null;
     };
 
-    // Intentionally return ONLY non-sensitive public tracking summary fields
+    // Intentionally return ONLY non-sensitive public tracking summary fields;
+    // photo_url is exposed ONLY for approved members so they can download their digital card.
     return NextResponse.json({
       success: true,
       application: {
@@ -139,6 +141,7 @@ export async function POST(req: NextRequest) {
         full_name: row.full_name,
         ward: row.ward,
         interested_in: row.interested_in,
+        photo_url: row.status === "approved" ? (row.photo_url ?? null) : null,
         status: row.status,
         created_at: row.created_at,
         updated_at: row.updated_at,

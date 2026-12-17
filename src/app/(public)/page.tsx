@@ -189,14 +189,22 @@ export default function HomePage() {
                   আমাদের সাথে যোগাযোগ করুন।
                 </p>
               </div>
-              <Link
-                href="/contact"
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50 sm:w-auto"
-              >
-                <PhoneCall className="h-4 w-4 text-[#006A4E]" />
-                <span>যোগাযোগ করুন</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row">
+                <Link
+                  href="/issues"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#E63946] to-[#C81E2B] px-5 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:brightness-110"
+                >
+                  <span>এলাকার সমস্যা জানান</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  href="/contact"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#004D38] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50"
+                >
+                  <PhoneCall className="h-4 w-4 text-[#006A4E]" />
+                  <span>যোগাযোগ করুন</span>
+                </Link>
+              </div>
             </div>
           </div>
         </div>

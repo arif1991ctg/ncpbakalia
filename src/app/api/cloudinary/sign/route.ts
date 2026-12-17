@@ -5,7 +5,7 @@ import { hasPermission, type AdminPermissionKey } from "@/lib/auth/permissions";
 import { getCloudinaryConfig } from "@/lib/cloudinary/config";
 
 const FOLDER_PERMISSION_MAP: Record<
-  "news" | "members" | "gallery" | "hero" | "notices",
+  "news" | "members" | "gallery" | "hero" | "notices" | "issues",
   AdminPermissionKey
 > = {
   news: "news",
@@ -13,6 +13,7 @@ const FOLDER_PERMISSION_MAP: Record<
   gallery: "gallery",
   hero: "hero",
   notices: "notices_programs",
+  issues: "messages",
 };
 
 const ALLOWED_FOLDERS = new Set<string>([
