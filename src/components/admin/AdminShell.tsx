@@ -24,10 +24,11 @@ import {
   Globe,
   UserPlus,
   BellRing,
+  Activity,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
-import { getRoleLabelBn, hasPermission } from "@/lib/auth/permissions";
+import { getRoleLabelBn, hasPermission, isSuperAdminSubject } from "@/lib/auth/permissions";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -78,6 +79,7 @@ export function AdminShell({
   const canHero = hasPermission(profile, "hero");
   const canUsers = hasPermission(profile, "users");
   const canSettings = hasPermission(profile, "settings");
+  const isSuperAdmin = isSuperAdminSubject(profile);
 
   const displayDesignation =
     profile.designation || getRoleLabelBn(role);
@@ -174,6 +176,13 @@ export function AdminShell({
           shortLabel: "ইউজার",
           icon: UserCog,
           allowed: canUsers,
+        },
+        {
+          href: "/admin/analytics",
+          label: "ভিজিটর ও অ্যানালিটিক্স",
+          shortLabel: "ভিজিটর",
+          icon: Activity,
+          allowed: isSuperAdmin,
         },
         {
           href: "/admin/settings",

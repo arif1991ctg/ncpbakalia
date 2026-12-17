@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { trackPageView } from "@/app/actions/public";
 
 export function PageViewTracker({
   pagePath,
@@ -12,14 +11,33 @@ export function PageViewTracker({
   pageTitle?: string;
   newsId?: string;
 }) {
-  const trackedRef = useRef(false);
+  const trackedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (trackedRef.current) return;
-    trackedRef.current = true;
+    const key = `${pagePath}|${newsId ?? ""}`;
+    if (trackedRef.current === key) return;
+    trackedRef.current = key;
 
     const run = () => {
-      void trackPageView({ pagePath, pageTitle, newsId });
+      const payload = {
+        pagePath,
+        pageTitle,
+        newsId,
+        referrer: typeof document !== "undefined" ? document.referrer : "",
+        screen:
+          typeof window !== "undefined" && window.screen
+            ? `${window.screen.width}x${window.screen.height}`
+            : "",
+      };
+
+      void fetch("/api/analytics/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).catch(() => {
+        // Non-fatal analytics failure
+      });
     };
 
     const w = window as Window & {
@@ -32,7 +50,7 @@ export function PageViewTracker({
       return () => w.cancelIdleCallback?.(idleId);
     }
 
-    const timer = window.setTimeout(run, 1200);
+    const timer = window.setTimeout(run, 1000);
     return () => window.clearTimeout(timer);
   }, [pagePath, pageTitle, newsId]);
 
