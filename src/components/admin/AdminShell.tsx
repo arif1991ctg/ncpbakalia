@@ -26,6 +26,7 @@ import {
   BellRing,
   Activity,
   Wrench,
+  FileImage,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -125,6 +126,13 @@ export function AdminShell({
           shortLabel: "ঘোষণা",
           icon: Megaphone,
           allowed: canTicker,
+        },
+        {
+          href: "/admin/photocard",
+          label: "ফটোকার্ড মেকার",
+          shortLabel: "ফটোকার্ড",
+          icon: FileImage,
+          allowed: true,
         },
         {
           href: "/admin/gallery",

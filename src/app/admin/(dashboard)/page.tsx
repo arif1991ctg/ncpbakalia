@@ -23,6 +23,7 @@ import {
   Settings,
   Activity,
   UserPlus,
+  FileImage,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -178,6 +179,14 @@ async function DashboardOverviewContent({
       allowed: canAccessGallery(profile),
     },
     {
+      title: "ফটোকার্ড মেকার",
+      desc: "কাস্টম পোস্টার তৈরি",
+      href: "/admin/photocard",
+      icon: FileImage,
+      tone: "bg-amber-50 text-amber-800",
+      allowed: true,
+    },
+    {
       title: "সদস্যপদ আবেদন",
       desc: "Join NCP যাচাই ও অনুমোদন",
       href: "/admin/membership",
@@ -308,6 +317,13 @@ async function DashboardOverviewContent({
                   <span>+ সদস্য ও ছবি</span>
                 </Link>
               )}
+              <Link
+                href="/admin/photocard"
+                className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-amber-300 px-3 py-1.5 text-xs font-extrabold text-[#002B1F] shadow-xs transition active:scale-[0.98] hover:bg-amber-200 sm:px-3.5 sm:py-2"
+              >
+                <FileImage className="h-3.5 w-3.5" />
+                <span>+ ফটোকার্ড</span>
+              </Link>
               <Link
                 href="/admin/account"
                 className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-black/25 px-3 py-1.5 text-xs font-bold text-emerald-100 transition active:scale-[0.98] hover:bg-black/35 sm:px-3.5 sm:py-2"

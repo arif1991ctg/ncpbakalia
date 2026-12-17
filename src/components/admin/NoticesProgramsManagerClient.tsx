@@ -316,7 +316,7 @@ export function NoticesProgramsManagerClient({
                             title: n.title,
                             subtitle: n.summary || n.content.slice(0, 140),
                             dateText: formatBengaliDate(n.published_at),
-                            referenceNo: n.notice_number,
+                            referenceNo: n.notice_number ? `স্মারক: ${n.notice_number}` : null,
                             imageUrl: n.attachment_url,
                           })
                         }
