@@ -40,7 +40,7 @@ import {
   resolveUserPermissions,
   type AdminPermissions,
 } from "@/lib/auth/permissions";
-import { createSlug } from "@/lib/utils/bengali";
+import { createSlug, sanitizeCustomSlug } from "@/lib/utils/bengali";
 import type {
   AdminRole,
   AuthorizationActionType,
@@ -118,6 +118,7 @@ function revalidatePublicSite() {
   revalidatePath("/notices");
   revalidatePath("/gallery");
   revalidatePath("/contact");
+  revalidatePath("/sitemap.xml");
 }
 
 function errMsg(err: unknown, fallback = "ত্রুটি"): string {
@@ -540,32 +541,34 @@ export async function upsertNewsAction(payload: {
     };
   }
 
-  const slug =
-    payload.slug && payload.slug.trim()
-      ? payload.slug.trim()
-      : createSlug(title);
+  const customSlug = payload.slug?.trim()
+    ? sanitizeCustomSlug(payload.slug)
+    : "";
+  const slug = customSlug || createSlug(title);
 
   const now = new Date().toISOString();
   const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
 
   try {
     if (payload.id) {
-      await db
-        .collection("news_articles")
-        .doc(payload.id)
-        .update({
-          title,
-          excerpt,
-          content,
-          category: payload.category,
-          thumbnail_url: payload.thumbnail_url.trim() || null,
-          is_featured: payload.is_featured,
-          is_published: approval.isPublished,
-          author_name: payload.author_name.trim() || session.profile.full_name,
-          updated_at: now,
-          ...(approval.isPublished ? { published_at: now } : {}),
-          ...approval.fields,
-        });
+      const updateData: Record<string, unknown> = {
+        title,
+        excerpt,
+        content,
+        category: payload.category,
+        thumbnail_url: payload.thumbnail_url.trim() || null,
+        is_featured: payload.is_featured,
+        is_published: approval.isPublished,
+        author_name: payload.author_name.trim() || session.profile.full_name,
+        updated_at: now,
+        ...(approval.isPublished ? { published_at: now } : {}),
+        ...approval.fields,
+      };
+      // Only update slug if user provided a clean custom slug (preserves existing shared URLs)
+      if (customSlug) {
+        updateData.slug = customSlug;
+      }
+      await db.collection("news_articles").doc(payload.id).update(updateData);
     } else {
       await db.collection("news_articles").add({
         title,
@@ -590,6 +593,7 @@ export async function upsertNewsAction(payload: {
     revalidatePath("/");
     revalidatePath("/news");
     revalidatePath(`/news/${encodeURIComponent(slug)}`);
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/news");
     revalidatePath("/admin");
     return {
@@ -1032,6 +1036,10 @@ export async function upsertNoticeAction(payload: {
     invalidatePublicTags("public-notices", "public-stats");
     revalidatePath("/");
     revalidatePath("/notices");
+    if (payload.id) {
+      revalidatePath(`/notices/${encodeURIComponent(payload.id)}`);
+    }
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin");
     return {
@@ -1072,6 +1080,8 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
     invalidatePublicTags("public-notices", "public-stats");
     revalidatePath("/");
     revalidatePath("/notices");
+    revalidatePath(`/notices/${encodeURIComponent(id)}`);
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");

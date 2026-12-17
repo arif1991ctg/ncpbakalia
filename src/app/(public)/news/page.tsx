@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getPublishedNews } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { NewsDirectoryClient } from "@/components/news/NewsDirectoryClient";
 import {
@@ -10,11 +12,21 @@ import {
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "সংবাদ ও আপডেট",
-  description:
-    "জাতীয় রাজনীতি, এনসিপি সংবাদ, চট্টগ্রাম সংবাদ, বাকলিয়া সংবাদ ও সাংগঠনিক কার্যক্রমের সর্বশেষ খবর ও আপডেট।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [newsRes, fallbackImg] = await Promise.all([
+    getPublishedNews({ limit: 5 }),
+    getActiveHeroOgImage(),
+  ]);
+  const latestImg = newsRes.data.find((n) => n.thumbnail_url)?.thumbnail_url || fallbackImg;
+  return buildPageMetadata({
+    title: "সংবাদ ও আপডেট",
+    description:
+      "জাতীয় রাজনীতি, এনসিপি সংবাদ, চট্টগ্রাম সংবাদ, বাকলিয়া সংবাদ ও সাংগঠনিক কার্যক্রমের সর্বশেষ খবর ও আপডেট।",
+    path: "/news",
+    image: latestImg,
+    imageAlt: "এনসিপি বাকলিয়া থানা কমিটির সংবাদ ও আপডেট",
+  });
+}
 
 async function NewsListContent() {
   const res = await getPublishedNews();

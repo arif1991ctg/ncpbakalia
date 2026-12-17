@@ -130,18 +130,33 @@ export function estimateReadingTimeBn(text: string): string {
 }
 
 export function createSlug(title: string): string {
-  const normalized = title
+  const ascii = title
     .trim()
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]+/gu, "")
+    .replace(/[^a-z0-9\s-]+/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 
-  if (!normalized) {
-    return `news-${Date.now()}`;
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const suffix = Date.now().toString(36).slice(-4);
+
+  // Produce clean, shareable ASCII slugs (avoiding %E0%A6... encoded URLs)
+  if (!ascii || ascii.length < 3) {
+    return `news-${datePart}-${suffix}`;
   }
-  return `${normalized.slice(0, 80)}-${Date.now().toString(36)}`;
+  return `${ascii.slice(0, 64)}-${suffix}`;
+}
+
+export function sanitizeCustomSlug(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]+/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 80);
 }
 
 export function getCategoryStyle(category: NewsCategory | string): {

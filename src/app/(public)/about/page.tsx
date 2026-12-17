@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Compass, Eye, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
 import { getSiteSettings } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import {
   EmptyStateCard,
@@ -12,11 +14,17 @@ import {
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "আমাদের সম্পর্কে",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের আদর্শ, লক্ষ্য, উদ্দেশ্য ও সাংগঠনিক মূলনীতি।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "আমাদের সম্পর্কে",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের আদর্শ, লক্ষ্য, উদ্দেশ্য ও সাংগঠনিক মূলনীতি।",
+    path: "/about",
+    image: heroImg,
+    imageAlt: "আমাদের সম্পর্কে — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 async function AboutContent() {
   const res = await getSiteSettings();

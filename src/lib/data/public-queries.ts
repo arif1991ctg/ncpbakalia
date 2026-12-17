@@ -315,6 +315,27 @@ export async function getPublishedNotices(options?: {
   }
 }
 
+export async function getNoticeById(
+  id: string
+): Promise<QueryResult<NoticeItem | null>> {
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+  try {
+    const cleanId = decodeURIComponent(id).trim();
+    const items = await readCachedPublishedNotices();
+    return {
+      data: items.find((n) => n.id === cleanId) ?? null,
+      error: null,
+      isConfigured: true,
+    };
+  } catch (err) {
+    return {
+      data: null,
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
+  }
+}
+
 async function readCachedPublishedPrograms(): Promise<ProgramItem[]> {
   "use cache";
   cacheLife(PUBLIC_CACHE_PROFILE);
@@ -350,6 +371,27 @@ export async function getPublishedPrograms(options?: {
   } catch (err) {
     return {
       data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
+  }
+}
+
+export async function getProgramById(
+  id: string
+): Promise<QueryResult<ProgramItem | null>> {
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+  try {
+    const cleanId = decodeURIComponent(id).trim();
+    const items = await readCachedPublishedPrograms();
+    return {
+      data: items.find((p) => p.id === cleanId) ?? null,
+      error: null,
+      isConfigured: true,
+    };
+  } catch (err) {
+    return {
+      data: null,
       error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
       isConfigured: true,
     };
@@ -395,6 +437,27 @@ export async function getGalleryImages(options?: {
   } catch (err) {
     return {
       data: [],
+      error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
+      isConfigured: true,
+    };
+  }
+}
+
+export async function getGalleryImageById(
+  id: string
+): Promise<QueryResult<GalleryImage | null>> {
+  if (!getFirebaseAdminConfig().isConfigured) return unconfiguredResult(null);
+  try {
+    const cleanId = decodeURIComponent(id).trim();
+    const items = await readCachedGalleryImages();
+    return {
+      data: items.find((g) => g.id === cleanId) ?? null,
+      error: null,
+      isConfigured: true,
+    };
+  } catch (err) {
+    return {
+      data: null,
       error: err instanceof Error ? err.message : "ডাটাবেস ত্রুটি",
       isConfigured: true,
     };

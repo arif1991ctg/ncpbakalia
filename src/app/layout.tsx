@@ -3,6 +3,13 @@ import {
   Noto_Sans_Bengali,
   Plus_Jakarta_Sans,
 } from "next/font/google";
+import {
+  buildOgImageUrl,
+  getSiteUrl,
+  SITE_DESCRIPTION_DEFAULT,
+  SITE_NAME_BN,
+  SITE_TITLE_DEFAULT,
+} from "@/lib/seo/site";
 import "./globals.css";
 
 const notoSansBengali = Noto_Sans_Bengali({
@@ -19,17 +26,18 @@ const plusJakarta = Plus_Jakarta_Sans({
   display: "swap",
 });
 
+const siteUrl = getSiteUrl();
+const defaultOgImage = buildOgImageUrl();
+const googleVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://ncp-bakalia.com"
-  ),
+  metadataBase: new URL(siteUrl),
   title: {
-    default:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি | চট্টগ্রাম মহানগর",
-    template: "%s | এনসিপি বাকলিয়া থানা কমিটি",
+    default: SITE_TITLE_DEFAULT,
+    template: `%s | ${SITE_NAME_BN}`,
   },
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর, বাংলাদেশের অফিসিয়াল ওয়েবসাইট। সর্বশেষ রাজনৈতিক সংবাদ, সাংগঠনিক কর্মসূচি, নোটিশ বোর্ড ও নেতৃত্ব পরিচিতি।",
+  description: SITE_DESCRIPTION_DEFAULT,
   keywords: [
     "National Citizen Party",
     "NCP Bangladesh",
@@ -38,21 +46,34 @@ export const metadata: Metadata = {
     "এনসিপি বাকলিয়া থানা",
     "চট্টগ্রাম মহানগর",
   ],
+  ...(googleVerification
+    ? { verification: { google: googleVerification } }
+    : {}),
   openGraph: {
     type: "website",
     locale: "bn_BD",
-    siteName: "এনসিপি বাকলিয়া থানা কমিটি",
+    siteName: SITE_NAME_BN,
+    url: siteUrl,
     title: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
     description:
       "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর — সংবাদ, কর্মসূচি, নোটিশ ও সাংগঠনিক কার্যক্রম।",
     images: [
       {
-        url: "/images/ncp-logo.png",
-        width: 440,
-        height: 440,
-        alt: "জাতীয় নাগরিক পার্টি (এনসিপি) লোগো",
+        url: defaultOgImage,
+        secureUrl: defaultOgImage,
+        width: 1200,
+        height: 630,
+        alt: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+        type: "image/jpeg",
       },
     ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+    description:
+      "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর — সংবাদ, কর্মসূচি, নোটিশ ও সাংগঠনিক কার্যক্রম।",
+    images: [defaultOgImage],
   },
 };
 

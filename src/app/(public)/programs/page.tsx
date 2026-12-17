@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getPublishedPrograms } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ProgramsDirectoryClient } from "@/components/programs/ProgramsDirectoryClient";
 import {
@@ -10,11 +12,21 @@ import {
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "কর্মসূচি",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির আসন্ন, চলমান ও সম্পন্ন রাজনৈতিক ও জনসেবামূলক কর্মসূচি।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [programsRes, fallbackImg] = await Promise.all([
+    getPublishedPrograms({ limit: 5 }),
+    getActiveHeroOgImage(),
+  ]);
+  const latestImg = programsRes.data.find((p) => p.image_url)?.image_url || fallbackImg;
+  return buildPageMetadata({
+    title: "কর্মসূচি",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির আসন্ন, চলমান ও সম্পন্ন রাজনৈতিক ও জনসেবামূলক কর্মসূচি।",
+    path: "/programs",
+    image: latestImg,
+    imageAlt: "এনসিপি বাকলিয়া থানা কমিটির সাংগঠনিক কর্মসূচি",
+  });
+}
 
 async function ProgramsContent() {
   const res = await getPublishedPrograms();

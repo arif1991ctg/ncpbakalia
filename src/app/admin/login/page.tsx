@@ -7,6 +7,7 @@ import { AdminLoginClient } from "@/components/admin/AdminLoginClient";
 
 export const metadata: Metadata = {
   title: "এডমিন লগইন",
+  robots: { index: false, follow: false },
 };
 
 async function LoginGate({

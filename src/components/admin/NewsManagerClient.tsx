@@ -405,6 +405,25 @@ export function NewsManagerClient({
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                  URL স্লাগ (ঐচ্ছিক, ইংরেজি ছোট হাতের অক্ষরে)
+                </label>
+                <input
+                  type="text"
+                  value={form.slug}
+                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                  placeholder="যেমন: bakalia-committee-meeting-2026 (খালি রাখলে স্বয়ংক্রিয়ভাবে পরিচ্ছন্ন URL হবে)"
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-xs font-mono focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  শেয়ার লিংক হবে:{" "}
+                  <span className="font-mono text-[#004D38]">
+                    /news/{form.slug.trim() ? form.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-") : "news-YYYYMMDD-xxxx"}
+                  </span>
+                </p>
+              </div>
+
               <ImageUploadField
                 label="থাম্বনেইল ছবি"
                 folder="news"

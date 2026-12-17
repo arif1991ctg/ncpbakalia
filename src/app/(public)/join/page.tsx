@@ -5,12 +5,20 @@ import { ShieldCheck, UserCheck, Users } from "lucide-react";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { MembershipFormClient } from "@/components/membership/MembershipFormClient";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "Join NCP — সদস্যপদ আবেদন | এনসিপি বাকলিয়া থানা কমিটি",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের অনলাইন সদস্যপদ আবেদন ও নিবন্ধন ফর্ম।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "Join NCP — সদস্যপদ আবেদন",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের অনলাইন সদস্যপদ আবেদন ও নিবন্ধন ফর্ম।",
+    path: "/join",
+    image: heroImg,
+    imageAlt: "Join NCP — এনসিপি বাকলিয়া থানা কমিটি সদস্যপদ আবেদন",
+  });
+}
 
 export default function JoinNcpPage() {
   return (

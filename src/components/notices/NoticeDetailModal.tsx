@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   X,
   FileText,
   Calendar,
   Paperclip,
+  Share2,
 } from "lucide-react";
 import type { NoticeItem } from "@/types/database";
 import { formatBengaliDate, getPriorityMeta } from "@/lib/utils/bengali";
@@ -162,6 +164,14 @@ export function NoticeDetailModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/notices/${encodeURIComponent(notice.id)}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-[#006A4E]/10 px-3.5 py-2 text-xs font-bold text-[#004D38] transition hover:bg-[#006A4E] hover:text-white sm:text-sm"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>লিংক ও শেয়ার</span>
+            </Link>
             <button
               type="button"
               onClick={onClose}

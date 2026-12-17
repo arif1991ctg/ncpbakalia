@@ -16,17 +16,25 @@ import {
   YoutubeIcon,
 } from "@/components/brand/SocialIcons";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
 import { SectionSkeleton } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "যোগাযোগ",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাথে সরাসরি যোগাযোগ করুন।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "যোগাযোগ",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাথে সরাসরি যোগাযোগ করুন।",
+    path: "/contact",
+    image: heroImg,
+    imageAlt: "যোগাযোগ — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 async function ContactInfoPanel() {
   const [{ data: settings }, membersRes] = await Promise.all([

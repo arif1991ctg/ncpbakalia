@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Calendar, Clock, MapPin, Search, UserCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Calendar, Clock, MapPin, Search, UserCheck } from "lucide-react";
 import type { ProgramItem } from "@/types/database";
 import {
   formatBengaliDate,
@@ -158,6 +159,16 @@ export function ProgramsDirectoryClient({
                           <span>আয়োজনে: {program.organizer}</span>
                         </div>
                       )}
+                    </div>
+
+                    <div className="pt-2">
+                      <Link
+                        href={`/programs/${encodeURIComponent(program.id)}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006A4E] transition hover:text-[#004D38] sm:text-sm"
+                      >
+                        <span>বিস্তারিত ও শেয়ার</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
                     </div>
                   </div>
                 </div>

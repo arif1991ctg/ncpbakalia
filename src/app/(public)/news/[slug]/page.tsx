@@ -11,6 +11,8 @@ import {
   Newspaper,
 } from "lucide-react";
 import { getNewsBySlug, getPublishedNews } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { absoluteUrl, buildOgImageUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import {
   estimateReadingTimeBn,
   formatBengaliDate,
@@ -32,31 +34,32 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
+  const { slug } = await params;
+  const fallbackImg = await getActiveHeroOgImage();
   try {
-    const { slug } = await params;
     const res = await getNewsBySlug(slug);
     if (res.data) {
-      return {
+      return buildPageMetadata({
         title: res.data.title,
         description: res.data.excerpt,
-        openGraph: {
-          title: res.data.title,
-          description: res.data.excerpt,
-          type: "article",
-          publishedTime: res.data.published_at ?? res.data.created_at,
-          images: res.data.thumbnail_url ? [res.data.thumbnail_url] : undefined,
-        },
-      };
+        path: `/news/${encodeURIComponent(res.data.slug)}`,
+        image: res.data.thumbnail_url || fallbackImg,
+        imageAlt: res.data.title,
+        type: "article",
+        publishedTime: res.data.published_at ?? res.data.created_at,
+      });
     }
   } catch {
     // Fallback metadata
   }
 
-  return {
+  return buildPageMetadata({
     title: "সংবাদ বিস্তারিত",
     description:
       "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির সংবাদ বিস্তারিত।",
-  };
+    path: `/news/${encodeURIComponent(slug)}`,
+    image: fallbackImg,
+  });
 }
 
 async function NewsArticleDetail({
@@ -102,8 +105,37 @@ async function NewsArticleDetail({
     .map((p) => p.trim())
     .filter(Boolean);
 
+  const articleUrl = absoluteUrl(`/news/${encodeURIComponent(article.slug)}`);
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: article.title,
+    description: article.excerpt,
+    datePublished: article.published_at || article.created_at,
+    dateModified: article.updated_at || article.published_at || article.created_at,
+    url: articleUrl,
+    mainEntityOfPage: articleUrl,
+    image: [buildOgImageUrl(article.thumbnail_url)],
+    author: {
+      "@type": "Person",
+      name: article.author_name,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+      logo: {
+        "@type": "ImageObject",
+        url: absoluteUrl("/images/ncp-logo.png"),
+      },
+    },
+  };
+
   return (
     <article className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(articleJsonLd) }}
+      />
       <PageViewTracker
         pagePath={`/news/${encodeURIComponent(article.slug)}`}
         pageTitle={article.title}

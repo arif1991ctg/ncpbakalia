@@ -3,12 +3,20 @@ import type { Metadata } from "next";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { MembershipTrackClient } from "@/components/membership/MembershipTrackClient";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "আবেদন ট্র্যাক করুন — Join NCP | এনসিপি বাকলিয়া থানা কমিটি",
-  description:
-    "আপনার এনসিপি সদস্যপদ আবেদনের বর্তমান অবস্থা আবেদন আইডি এবং নিবন্ধিত মোবাইল নম্বরের মাধ্যমে যাচাই করুন।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "আবেদন ট্র্যাক করুন — Join NCP",
+    description:
+      "আপনার এনসিপি সদস্যপদ আবেদনের বর্তমান অবস্থা আবেদন আইডি এবং নিবন্ধিত মোবাইল নম্বরের মাধ্যমে যাচাই করুন।",
+    path: "/join/track",
+    image: heroImg,
+    imageAlt: "আবেদন ট্র্যাকিং — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 export default function JoinTrackPage() {
   return (

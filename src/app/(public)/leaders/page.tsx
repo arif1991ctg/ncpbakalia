@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getCommitteeMembers } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
 import {
@@ -10,11 +12,17 @@ import {
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "নেতৃবৃন্দ",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির দায়িত্বশীল নেতৃবৃন্দ ও সদস্যদের পূর্ণাঙ্গ পরিচিতি।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "নেতৃবৃন্দ",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির দায়িত্বশীল নেতৃবৃন্দ ও সদস্যদের পূর্ণাঙ্গ পরিচিতি।",
+    path: "/leaders",
+    image: heroImg,
+    imageAlt: "নেতৃবৃন্দ — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 async function LeadersContent() {
   const res = await getCommitteeMembers();

@@ -6,6 +6,8 @@ import {
   getCommitteeMembers,
   getSiteSettings,
 } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 import { sortTopPairFirst } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
@@ -18,11 +20,17 @@ import {
 import { SmartImage } from "@/components/ui/SmartImage";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "কমিটি পরিচিতি",
-  description:
-    "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাংগঠনিক কাঠামো, ওয়ার্ড ইউনিট ও দায়িত্বশীল নেতৃত্বের পরিচিতি।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "কমিটি পরিচিতি",
+    description:
+      "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাংগঠনিক কাঠামো, ওয়ার্ড ইউনিট ও দায়িত্বশীল নেতৃত্বের পরিচিতি।",
+    path: "/committee",
+    image: heroImg,
+    imageAlt: "কমিটি পরিচিতি — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 async function CommitteeContent() {
   const [settingsRes, membersRes] = await Promise.all([

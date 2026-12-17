@@ -4,12 +4,20 @@ import Link from "next/link";
 import { ArrowLeft, Lock, ShieldCheck, UserCheck } from "lucide-react";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata, getSiteUrl } from "@/lib/seo/site";
 
-export const metadata: Metadata = {
-  title: "গোপনীয়তা নীতি (Privacy Policy) | এনসিপি বাকলিয়া থানা কমিটি",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির ডিজিটাল পোর্টাল ও সদস্যপদ আবেদনের তথ্য সংগ্রহ, ব্যবহার ও সংরক্ষণ নীতিমালা।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const heroImg = await getActiveHeroOgImage();
+  return buildPageMetadata({
+    title: "গোপনীয়তা নীতি (Privacy Policy)",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির ডিজিটাল পোর্টাল ও সদস্যপদ আবেদনের তথ্য সংগ্রহ, ব্যবহার ও সংরক্ষণ নীতিমালা।",
+    path: "/privacy",
+    image: heroImg,
+    imageAlt: "গোপনীয়তা নীতি — এনসিপি বাকলিয়া থানা কমিটি",
+  });
+}
 
 export default function PrivacyPolicyPage() {
   return (
@@ -32,7 +40,7 @@ export default function PrivacyPolicyPage() {
             <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#006A4E]" />
               <div className="text-xs leading-relaxed text-[#0D1B16] sm:text-sm">
-                এই নীতিমালা <span className="font-bold">ncp-bakalia.com</span>{" "}
+                এই নীতিমালা <span className="font-bold">{new URL(getSiteUrl()).hostname}</span>{" "}
                 ও বাকলিয়া থানা কমিটির অফিসিয়াল সদস্যপদ আবেদন ব্যবস্থার মাধ্যমে
                 সংগৃহীত সকল তথ্যের ক্ষেত্রে প্রযোজ্য।
               </div>

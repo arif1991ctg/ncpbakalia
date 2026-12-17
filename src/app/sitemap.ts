@@ -1,25 +1,88 @@
 import type { MetadataRoute } from "next";
+import {
+  getGalleryImages,
+  getPublishedNews,
+  getPublishedNotices,
+  getPublishedPrograms,
+} from "@/lib/data/public-queries";
+import { getSiteUrl } from "@/lib/seo/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://ncp-bakalia.com";
-  const routes = [
-    "",
-    "/about",
-    "/committee",
-    "/leaders",
-    "/news",
-    "/programs",
-    "/notices",
-    "/gallery",
-    "/contact",
-    "/join",
-    "/join/track",
-    "/privacy",
+function safeDate(input?: string | null): Date | undefined {
+  if (!input) return undefined;
+  const parsed = new Date(input);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const baseUrl = getSiteUrl();
+
+  const staticRoutes: Array<{
+    path: string;
+    changeFrequency: "daily" | "weekly" | "monthly";
+    priority: number;
+  }> = [
+    { path: "", changeFrequency: "daily", priority: 1.0 },
+    { path: "/notices", changeFrequency: "daily", priority: 0.9 },
+    { path: "/news", changeFrequency: "daily", priority: 0.9 },
+    { path: "/leaders", changeFrequency: "weekly", priority: 0.85 },
+    { path: "/programs", changeFrequency: "daily", priority: 0.85 },
+    { path: "/gallery", changeFrequency: "weekly", priority: 0.8 },
+    { path: "/committee", changeFrequency: "weekly", priority: 0.8 },
+    { path: "/about", changeFrequency: "monthly", priority: 0.75 },
+    { path: "/join", changeFrequency: "monthly", priority: 0.8 },
+    { path: "/join/track", changeFrequency: "monthly", priority: 0.5 },
+    { path: "/contact", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
   ];
 
-  return routes.map((route) => ({
-    url: `${baseUrl}${route}`,
-    changeFrequency: route === "" || route === "/news" ? "daily" : "weekly",
-    priority: route === "" ? 1.0 : 0.8,
+  const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
+    url: `${baseUrl}${route.path}`,
+    changeFrequency: route.changeFrequency,
+    priority: route.priority,
   }));
+
+  const [newsRes, noticesRes, programsRes, galleryRes] = await Promise.all([
+    getPublishedNews(),
+    getPublishedNotices(),
+    getPublishedPrograms(),
+    getGalleryImages(),
+  ]);
+
+  for (const article of newsRes.data) {
+    entries.push({
+      url: `${baseUrl}/news/${encodeURIComponent(article.slug)}`,
+      lastModified: safeDate(article.updated_at || article.published_at || article.created_at),
+      changeFrequency: "weekly",
+      priority: 0.85,
+    });
+  }
+
+  for (const notice of noticesRes.data) {
+    entries.push({
+      url: `${baseUrl}/notices/${encodeURIComponent(notice.id)}`,
+      lastModified: safeDate(notice.updated_at || notice.published_at || notice.created_at),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    });
+  }
+
+  for (const program of programsRes.data) {
+    entries.push({
+      url: `${baseUrl}/programs/${encodeURIComponent(program.id)}`,
+      lastModified: safeDate(program.updated_at || program.program_date || program.created_at),
+      changeFrequency: "weekly",
+      priority: 0.75,
+    });
+  }
+
+  for (const img of galleryRes.data) {
+    entries.push({
+      url: `${baseUrl}/gallery/${encodeURIComponent(img.id)}`,
+      lastModified: safeDate(img.created_at),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
+
+  return entries;
 }

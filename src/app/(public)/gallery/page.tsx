@@ -1,6 +1,8 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { getGalleryImages } from "@/lib/data/public-queries";
+import { getActiveHeroOgImage } from "@/lib/seo/media";
+import { buildPageMetadata } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { GalleryDirectoryClient } from "@/components/gallery/GalleryDirectoryClient";
 import {
@@ -10,11 +12,21 @@ import {
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
-export const metadata: Metadata = {
-  title: "ফটো গ্যালারি",
-  description:
-    "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির সভা, সমাবেশ ও গণসংযোগের স্থিরচিত্র।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [galleryRes, fallbackImg] = await Promise.all([
+    getGalleryImages({ limit: 3 }),
+    getActiveHeroOgImage(),
+  ]);
+  const latest = galleryRes.data[0];
+  return buildPageMetadata({
+    title: "ফটো গ্যালারি",
+    description:
+      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির সভা, সমাবেশ ও গণসংযোগের স্থিরচিত্র।",
+    path: "/gallery",
+    image: latest?.image_url || fallbackImg,
+    imageAlt: latest?.title || "এনসিপি বাকলিয়া থানা কমিটির ফটো গ্যালারি",
+  });
+}
 
 async function GalleryContent() {
   const res = await getGalleryImages();

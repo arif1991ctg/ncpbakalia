@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
   Calendar,
+  Share2,
   X,
 } from "lucide-react";
 import type { GalleryImage } from "@/types/database";
@@ -283,6 +285,16 @@ export function GalleryDirectoryClient({ images }: { images: GalleryImage[] }) {
                       {activeImage.caption}
                     </p>
                   )}
+                  <div className="pt-2">
+                    <Link
+                      href={`/gallery/${encodeURIComponent(activeImage.id)}`}
+                      onClick={() => setLightboxIndex(null)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#006A4E]"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      <span>ছবির লিংক ও শেয়ার</span>
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
