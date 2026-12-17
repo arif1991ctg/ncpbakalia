@@ -51,6 +51,7 @@ export async function updateCitizenIssueAction(payload: {
       });
 
     updateTag("public-issues");
+    revalidatePath("/");
     revalidatePath("/issues");
     revalidatePath("/admin/issues");
     revalidatePath("/sitemap.xml");
@@ -75,6 +76,7 @@ export async function deleteCitizenIssueAction(id: string): Promise<IssueActionR
   try {
     await db.collection("citizen_issues").doc(id).delete();
     updateTag("public-issues");
+    revalidatePath("/");
     revalidatePath("/issues");
     revalidatePath("/admin/issues");
     return { success: true, message: "অভিযোগটি মুছে ফেলা হয়েছে।" };

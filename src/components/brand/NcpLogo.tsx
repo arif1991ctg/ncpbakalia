@@ -10,6 +10,7 @@ interface NcpLogoProps {
   iconOnly?: boolean;
   vibrant?: boolean;
   translate?: boolean;
+  priority?: boolean;
 }
 
 export function NcpLogo({
@@ -18,6 +19,7 @@ export function NcpLogo({
   iconOnly = false,
   vibrant = false,
   translate = false,
+  priority = false,
 }: NcpLogoProps) {
   const [lang] = useSiteLanguage();
   const isEn = translate && lang === "en";
@@ -53,9 +55,9 @@ export function NcpLogo({
               ? "National Citizen Party (NCP) Logo"
               : "জাতীয় নাগরিক পার্টি (এনসিপি) লোগো"
           }
-          width={96}
-          height={96}
-          priority
+          width={64}
+          height={64}
+          priority={priority}
           className="h-full w-full rounded-full object-contain"
         />
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Bell,
@@ -13,9 +14,16 @@ import {
 import type { NoticeItem } from "@/types/database";
 import { formatBengaliDate, getPriorityMeta } from "@/lib/utils/bengali";
 import { isPdfAttachment } from "@/lib/utils/attachments";
-import { NoticeDetailModal } from "@/components/notices/NoticeDetailModal";
 import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
+
+const LazyNoticeDetailModal = dynamic(
+  () =>
+    import("@/components/notices/NoticeDetailModal").then(
+      (m) => m.NoticeDetailModal
+    ),
+  { ssr: false }
+);
 
 export function HomeNoticeSpotlight({
   notices,
@@ -61,6 +69,7 @@ export function HomeNoticeSpotlight({
 
           <Link
             href="/notices"
+            prefetch={false}
             className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#006A4E]/25 bg-white px-3 py-1 text-xs font-bold text-[#006A4E] shadow-2xs transition hover:border-[#006A4E] hover:bg-[#006A4E] hover:text-white"
           >
             <span>{lang === "en" ? "All Notices" : "সব নোটিশ"}</span>
@@ -194,10 +203,12 @@ export function HomeNoticeSpotlight({
         </div>
       </div>
 
-      <NoticeDetailModal
-        notice={activeNotice}
-        onClose={() => setActiveNotice(null)}
-      />
+      {activeNotice && (
+        <LazyNoticeDetailModal
+          notice={activeNotice}
+          onClose={() => setActiveNotice(null)}
+        />
+      )}
     </section>
   );
 }

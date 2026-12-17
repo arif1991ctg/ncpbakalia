@@ -24,18 +24,26 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-async function IssuesContent() {
-  const res = await getPublicCitizenIssues();
+async function IssuesContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ report?: string }>;
+}) {
+  const [res, sp] = await Promise.all([getPublicCitizenIssues(), searchParams]);
   if (!res.isConfigured) {
     return <SetupRequiredBanner context="নাগরিক সমস্যা ও সমাধান বোর্ড" />;
   }
   if (res.error) {
     return <ErrorStateCard message={res.error} />;
   }
-  return <IssuesBoardClient issues={res.data} />;
+  return <IssuesBoardClient issues={res.data} defaultOpenReport={sp?.report === "1"} />;
 }
 
-export default function CitizenIssuesPage() {
+export default function CitizenIssuesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ report?: string }>;
+}) {
   return (
     <>
       <PageViewTracker pagePath="/issues" pageTitle="নাগরিক সমস্যা ও সমাধান বোর্ড" />
@@ -47,7 +55,7 @@ export default function CitizenIssuesPage() {
       />
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <Suspense fallback={<SectionSkeleton cards={4} />}>
-          <IssuesContent />
+          <IssuesContent searchParams={searchParams} />
         </Suspense>
       </div>
     </>

@@ -14,7 +14,7 @@ import "./globals.css";
 
 const notoSansBengali = Noto_Sans_Bengali({
   variable: "--font-noto-bengali",
-  subsets: ["bengali", "latin"],
+  subsets: ["bengali"],
   weight: ["400", "600", "700"],
   display: "swap",
 });
@@ -24,6 +24,7 @@ const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "600", "700"],
   display: "swap",
+  preload: false,
 });
 
 const siteUrl = getSiteUrl();

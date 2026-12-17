@@ -122,18 +122,6 @@ body {
   }
 }
 
-@keyframes ncp-glow-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 10px rgba(110, 231, 183, 0.45))
-      drop-shadow(0 0 22px rgba(230, 57, 70, 0.25));
-  }
-  50% {
-    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.85))
-      drop-shadow(0 0 34px rgba(16, 185, 129, 0.65));
-  }
-}
-
 .ncp-shimmer-text {
   background: linear-gradient(
     115deg,
@@ -144,17 +132,22 @@ body {
     #ff7a85 75%,
     #ffffff 100%
   );
-  background-size: 260% 260%;
+  background-size: 240% 240%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation:
-    ncp-shimmer-sweep 2.8s ease-in-out infinite,
-    ncp-glow-pulse 2.2s ease-in-out infinite;
+  animation: ncp-shimmer-sweep 4s ease-in-out infinite;
 }
 
 .ncp-sparkle-dot {
-  animation: ncp-star-twinkle 1.4s ease-in-out infinite;
+  animation: ncp-star-twinkle 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ncp-shimmer-text,
+  .ncp-sparkle-dot {
+    animation: none;
+  }
 }
 
 @media print {
