@@ -153,7 +153,7 @@ async function NewsArticleDetail({
         </Link>
       </div>
 
-      {/* Article Header */}
+      {/* 1. Article Headline */}
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
@@ -173,34 +173,11 @@ async function NewsArticleDetail({
         <h1 className="text-2xl font-bold leading-snug text-[#0D1B16] sm:text-4xl">
           {article.title}
         </h1>
-
-        <p className="border-l-4 border-[#006A4E] bg-[#F4F8F6] px-4 py-3 text-base font-medium leading-relaxed text-slate-700 sm:text-lg">
-          {article.excerpt}
-        </p>
-
-        <div className="flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 py-3.5 text-xs text-slate-600 sm:text-sm">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0D1B16]">
-              <User className="h-4 w-4 text-[#006A4E]" />
-              {article.author_name}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-4 w-4 text-[#006A4E]" />
-              {estimateReadingTimeBn(article.content)}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Eye className="h-4 w-4 text-[#006A4E]" />
-              {toBengaliDigits(article.views_count)} বার পঠিত
-            </span>
-          </div>
-
-          <ShareButtons title={article.title} />
-        </div>
       </header>
 
-      {/* Featured Image */}
+      {/* 2. Featured Image */}
       {article.thumbnail_url ? (
-        <div className="relative mt-7 aspect-[16/9] w-full overflow-hidden rounded-3xl border border-[#DBE7E1] bg-slate-100 shadow-sm">
+        <div className="relative mt-6 aspect-[16/9] w-full overflow-hidden rounded-3xl border border-[#DBE7E1] bg-slate-100 shadow-sm">
           <SmartImage
             src={article.thumbnail_url}
             alt={article.title}
@@ -211,7 +188,7 @@ async function NewsArticleDetail({
           />
         </div>
       ) : (
-        <div className="ncp-civic-pattern mt-7 flex h-44 items-center justify-center rounded-3xl bg-gradient-to-r from-[#004D38] to-[#006A4E] text-white">
+        <div className="ncp-civic-pattern mt-6 flex h-44 items-center justify-center rounded-3xl bg-gradient-to-r from-[#004D38] to-[#006A4E] text-white">
           <div className="flex items-center gap-3">
             <Newspaper className="h-8 w-8 opacity-80" />
             <span className="text-base font-bold">
@@ -221,8 +198,35 @@ async function NewsArticleDetail({
         </div>
       )}
 
-      {/* Article Body */}
-      <div className="mt-8 space-y-5 text-base leading-[1.85] text-[#1A2823] sm:text-[17px]">
+      {/* 3. Meta & Copy/Share Actions (directly below image) */}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 py-3.5 text-xs text-slate-600 sm:text-sm">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#0D1B16]">
+            <User className="h-4 w-4 text-[#006A4E]" />
+            {article.author_name}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="h-4 w-4 text-[#006A4E]" />
+            {estimateReadingTimeBn(article.content)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Eye className="h-4 w-4 text-[#006A4E]" />
+            {toBengaliDigits(article.views_count)} বার পঠিত
+          </span>
+        </div>
+
+        <ShareButtons title={article.title} />
+      </div>
+
+      {/* 4. Excerpt / Summary */}
+      {article.excerpt && (
+        <p className="mt-6 rounded-r-2xl border-l-4 border-[#006A4E] bg-[#F4F8F6] px-4 py-3.5 text-base font-medium leading-relaxed text-slate-700 sm:px-5 sm:text-lg">
+          {article.excerpt}
+        </p>
+      )}
+
+      {/* 5. Article Details Body */}
+      <div className="mt-7 space-y-5 text-base leading-[1.85] text-[#1A2823] sm:text-[17px]">
         {paragraphs.length > 0 ? (
           paragraphs.map((para, idx) => (
             <p key={idx} className="whitespace-pre-line">
