@@ -13,14 +13,13 @@ import {
   Eye,
   FileText,
   Globe,
-  Info,
+  HelpCircle,
   Laptop,
   MapPin,
   Monitor,
   RefreshCw,
   Search,
   Share2,
-  ShieldCheck,
   Smartphone,
   Tablet,
   Users,
@@ -34,17 +33,13 @@ import type {
 } from "@/lib/analytics/parse";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
-function DeviceIcon({ type, className = "h-4 w-4" }: { type: string; className?: string }) {
-  switch (type) {
-    case "mobile":
-      return <Smartphone className={className} />;
-    case "tablet":
-      return <Tablet className={className} />;
-    case "bot":
-      return <Bot className={className} />;
-    default:
-      return <Monitor className={className} />;
-  }
+type PanelTab = "overview" | "visitors" | "pages" | "breakdown";
+
+function DeviceIcon({ type, className = "h-3.5 w-3.5" }: { type: string; className?: string }) {
+  if (type === "mobile") return <Smartphone className={className} />;
+  if (type === "tablet") return <Tablet className={className} />;
+  if (type === "bot") return <Bot className={className} />;
+  return <Monitor className={className} />;
 }
 
 function shortDateBn(dateKey: string): string {
@@ -56,6 +51,8 @@ function shortDateBn(dateKey: string): string {
 export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData }) {
   const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<PanelTab>("overview");
+  const [showRules, setShowRules] = useState(false);
 
   // Filters
   const [dateFilter, setDateFilter] = useState<"today" | "7d" | "all">("all");
@@ -64,7 +61,6 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
   const [browserFilter, setBrowserFilter] = useState<string>("all");
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [showRuleInfo, setShowRuleInfo] = useState(true);
 
   // Modals
   const [selectedSession, setSelectedSession] = useState<VisitorSessionRecord | null>(null);
@@ -72,36 +68,45 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
   const [copiedIp, setCopiedIp] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!selectedSession && !selectedPage) return;
-    const prevOverflow = document.body.style.overflow;
+    if (!selectedSession && !selectedPage && !showRules) return;
+    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setSelectedSession(null);
         setSelectedPage(null);
+        setShowRules(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [selectedSession, selectedPage]);
+  }, [selectedSession, selectedPage, showRules]);
 
   const handleManualRefresh = () => {
     setRefreshing(true);
     router.refresh();
-    window.setTimeout(() => setRefreshing(false), 700);
+    window.setTimeout(() => setRefreshing(false), 650);
   };
 
   const handleCopyIp = async (ip: string) => {
     try {
       await navigator.clipboard.writeText(ip);
       setCopiedIp(ip);
-      window.setTimeout(() => setCopiedIp(null), 1800);
+      window.setTimeout(() => setCopiedIp(null), 1600);
     } catch {
       // Clipboard blocked
     }
+  };
+
+  const applyFilterAndOpenVisitors = (kind: "device" | "browser" | "location" | "search", val: string) => {
+    if (kind === "device") setDeviceFilter(val);
+    if (kind === "browser") setBrowserFilter(val);
+    if (kind === "location") setLocationFilter(val);
+    if (kind === "search") setSearchQuery(val === "all" ? "" : val);
+    setActiveTab("visitors");
   };
 
   const filteredSessions = useMemo(() => {
@@ -111,10 +116,8 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
     return data.sessions.filter((s) => {
       if (trafficFilter === "human" && s.is_bot) return false;
       if (trafficFilter === "bot" && !s.is_bot) return false;
-
       if (dateFilter === "today" && s.date_key !== data.todayDateKey) return false;
       if (dateFilter === "7d" && !recent7Keys.has(s.date_key)) return false;
-
       if (deviceFilter !== "all" && s.device_type !== deviceFilter) return false;
       if (browserFilter !== "all" && s.browser !== browserFilter) return false;
       if (locationFilter !== "all" && s.location_label !== locationFilter) return false;
@@ -137,7 +140,6 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
           .toLowerCase();
         if (!hay.includes(q)) return false;
       }
-
       return true;
     });
   }, [
@@ -164,7 +166,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
     );
   }, [data.sessions, selectedPage]);
 
-  const hasActiveFilters =
+  const hasFilters =
     deviceFilter !== "all" ||
     browserFilter !== "all" ||
     locationFilter !== "all" ||
@@ -181,66 +183,48 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
     setSearchQuery("");
   };
 
-  const renderBreakdownCard = (
+  const renderCompactBreakdown = (
     title: string,
     icon: React.ReactNode,
     items: AnalyticsBreakdownItem[],
-    activeKey: string,
-    onSelect: (key: string) => void,
-    emptyText: string
+    kind: "device" | "browser" | "location" | "search",
+    limit: number
   ) => {
+    const sliced = items.slice(0, limit);
     const total = items.reduce((sum, i) => sum + i.sessions, 0) || 1;
     return (
-      <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[#0D1B16]">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#006A4E]/10 text-[#006A4E]">
-              {icon}
-            </span>
-            <span>{title}</span>
-          </div>
-          {activeKey !== "all" && (
-            <button
-              type="button"
-              onClick={() => onSelect("all")}
-              className="text-[11px] font-bold text-[#E63946] hover:underline"
-            >
-              ফিল্টার তুলুন
-            </button>
-          )}
+      <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-extrabold text-[#003B2A]">
+          <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#006A4E]/10 text-[#006A4E]">
+            {icon}
+          </span>
+          <span>{title}</span>
         </div>
 
-        {items.length === 0 ? (
-          <p className="py-4 text-center text-xs text-slate-400">{emptyText}</p>
+        {sliced.length === 0 ? (
+          <div className="py-3 text-center text-[11px] text-slate-400">ডেটা নেই</div>
         ) : (
-          <div className="space-y-2.5">
-            {items.map((item) => {
-              const pct = Math.max(4, Math.round((item.sessions / total) * 100));
-              const isSelected = activeKey === item.key;
+          <div className="space-y-1.5">
+            {sliced.map((item) => {
+              const pct = Math.max(5, Math.round((item.sessions / total) * 100));
               return (
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => onSelect(isSelected ? "all" : item.key)}
-                  className={`block w-full rounded-xl p-2 text-left transition ${
-                    isSelected
-                      ? "bg-[#006A4E]/10 ring-1 ring-[#006A4E]"
-                      : "hover:bg-[#F4F8F6]"
-                  }`}
+                  onClick={() => applyFilterAndOpenVisitors(kind, item.key)}
+                  className="block w-full rounded-lg px-1.5 py-1 text-left transition hover:bg-[#F4F8F6]"
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2 text-xs">
-                    <span className="truncate font-bold text-[#0D1B16]">
+                  <div className="mb-0.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate font-semibold text-[#0D1B16]">
                       {item.label}
                     </span>
-                    <span className="shrink-0 font-semibold text-slate-500">
-                      {toBengaliDigits(item.sessions)} জন ({toBengaliDigits(pct)}%)
+                    <span className="shrink-0 font-bold text-slate-500 tabular-nums">
+                      {toBengaliDigits(item.sessions)} ({toBengaliDigits(pct)}%)
                     </span>
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className={`h-full rounded-full transition-all ${
-                        isSelected ? "bg-[#E63946]" : "bg-[#006A4E]"
-                      }`}
+                      className="h-full rounded-full bg-[#006A4E]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -254,347 +238,255 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header Banner */}
-      <div className="rounded-2xl border border-[#DBE7E1] bg-gradient-to-br from-[#003325] via-[#004D38] to-[#00281d] p-4 text-white shadow-md sm:rounded-3xl sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold text-amber-200">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>শুধুমাত্র সুপার এডমিন • রিয়েল-টাইম অ্যানালিটিক্স</span>
-            </div>
-            <h2 className="text-xl font-extrabold sm:text-2xl">
-              ভিজিটর ও ট্রাফিক অ্যানালিটিক্স
-            </h2>
-            <p className="max-w-2xl text-xs text-emerald-100/90 sm:text-sm">
-              ডিভাইস, লোকেশন, ব্রাউজার, IP ঠিকানা, শীর্ষ ভিজিটেড পেজ ও রিফ্রেশ হিট — যেকোনো
-              সারিতে ক্লিক করলে পূর্ণাঙ্গ বিস্তারিত খুলবে।
-            </p>
-          </div>
+    <div className="space-y-3.5">
+      {/* Compact Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#004D38] text-white shadow-xs">
+            <Activity className="h-4 w-4" />
+          </span>
+          <h2 className="truncate text-base font-extrabold text-[#0D1B16] sm:text-lg">
+            ভিজিটর ও অ্যানালিটিক্স
+          </h2>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowRuleInfo((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
-            >
-              <Info className="h-3.5 w-3.5 text-amber-300" />
-              <span>গণনার নিয়ম</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleManualRefresh}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#004D38] shadow-sm transition hover:bg-emerald-50"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              <span>রিফ্রেশ</span>
-            </button>
-          </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowRules(true)}
+            className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#004D38] hover:border-[#006A4E]"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[#006A4E]" />
+            <span>নিয়ম</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleManualRefresh}
+            className="inline-flex items-center gap-1 rounded-xl bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-[#004D38]"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+            <span>রিফ্রেশ</span>
+          </button>
         </div>
       </div>
 
-      {/* Refresh Counting Explanation Banner */}
-      {showRuleInfo && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-xs text-[#0D1B16] sm:text-sm">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-extrabold text-[#004D38]">
-              <Info className="h-4 w-4 shrink-0 text-[#006A4E]" />
-              <span>একই ব্যক্তি বারবার রিফ্রেশ করলে কীভাবে গণনা হয়?</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowRuleInfo(false)}
-              aria-label="বন্ধ করুন"
-              className="rounded-lg p-1 text-slate-500 hover:bg-emerald-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-3">
-            <div className="rounded-xl border border-emerald-200/80 bg-white p-3">
-              <div className="font-bold text-[#006A4E]">১. ইউনিক ভিজিটর (Unique)</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                একজন ব্যক্তি একই দিনে (বাংলাদেশ সময়) যতবারই রিলোড করুক বা একাধিক পেজ দেখুক,{" "}
-                <strong className="text-[#0D1B16]">১ জন ইউনিক ভিজিটর</strong> হিসেবে গণনা হয়
-                (সুরক্ষিত কুকি + ডিভাইস হ্যাশ দিয়ে)।
-              </p>
-            </div>
-            <div className="rounded-xl border border-amber-200/80 bg-white p-3">
-              <div className="font-bold text-amber-700">
-                ২. রিফ্রেশ হিট (Refresh Hit)
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                একই ভিজিটর একই পেজে{" "}
-                <strong className="text-[#0D1B16]">
-                  {toBengaliDigits(data.refreshWindowMinutes)} মিনিটের মধ্যে
-                </strong>{" "}
-                বারবার রিফ্রেশ করলে ইউনিক বা নিউজ ভিউ বাড়বে না—শুধু{" "}
-                <strong>রিফ্রেশ হিট</strong> হিসেবে আলাদা গণনা হবে।
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="font-bold text-slate-700">৩. মোট হিট ও বট ফিল্টার</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                মোট হিট = সব লোড। তবে Googlebot, Facebook বা WhatsApp প্রিভিউ ক্রলারগুলো{" "}
-                <strong className="text-[#0D1B16]">বট</strong> হিসেবে আলাদা রাখা হয়।
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      {/* Ultra-Compact KPI Strip (All 6 metrics visible at a glance!) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:grid-cols-6">
         {[
-          {
-            label: "আজকের মোট ভিউ",
-            value: toBengaliDigits(data.totals.todayViews),
-            sub: "বাংলাদেশ সময় অনুযায়ী",
-            icon: Eye,
-            accent: "text-[#006A4E] bg-[#006A4E]/10",
-          },
-          {
-            label: "আজকের ইউনিক ভিজিটর",
-            value: toBengaliDigits(data.totals.todayUniqueVisitors),
-            sub: "একই ব্যক্তি = ১ জন",
-            icon: Users,
-            accent: "text-blue-700 bg-blue-50",
-          },
-          {
-            label: "আজকের রিফ্রেশ হিট",
-            value: toBengaliDigits(data.totals.todayRefreshHits),
-            sub: `${toBengaliDigits(data.refreshWindowMinutes)} মি. এর ভেতরে`,
-            icon: RefreshCw,
-            accent: "text-amber-700 bg-amber-50",
-          },
-          {
-            label: "সর্বমোট পেজভিউ",
-            value: toBengaliDigits(data.totals.allTimeViews),
-            sub: "সকল সময়ের মোট",
-            icon: Activity,
-            accent: "text-emerald-700 bg-emerald-50",
-          },
-          {
-            label: "মোবাইল ভিজিটর",
-            value: `${toBengaliDigits(data.totals.mobileSharePct)}%`,
-            sub: `${toBengaliDigits(data.totals.sampledHumanCount)}টি সেশনে`,
-            icon: Smartphone,
-            accent: "text-purple-700 bg-purple-50",
-          },
-          {
-            label: "আজকের বট হিট",
-            value: toBengaliDigits(data.totals.todayBotHits),
-            sub: "আলাদাভাবে চিহ্নিত",
-            icon: Bot,
-            accent: "text-[#E63946] bg-red-50",
-          },
+          { label: "আজ ভিউ", value: toBengaliDigits(data.totals.todayViews), icon: Eye, tone: "text-[#006A4E] bg-[#006A4E]/10" },
+          { label: "আজ ইউনিক", value: toBengaliDigits(data.totals.todayUniqueVisitors), icon: Users, tone: "text-blue-700 bg-blue-50" },
+          { label: "রিফ্রেশ হিট", value: toBengaliDigits(data.totals.todayRefreshHits), icon: RefreshCw, tone: "text-amber-700 bg-amber-50" },
+          { label: "মোট ভিউ", value: toBengaliDigits(data.totals.allTimeViews), icon: Activity, tone: "text-emerald-700 bg-emerald-50" },
+          { label: "মোবাইল", value: `${toBengaliDigits(data.totals.mobileSharePct)}%`, icon: Smartphone, tone: "text-purple-700 bg-purple-50" },
+          { label: "আজ বট", value: toBengaliDigits(data.totals.todayBotHits), icon: Bot, tone: "text-[#C81E2B] bg-red-50" },
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
             <div
               key={kpi.label}
-              className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:p-4"
+              className="flex items-center gap-2 rounded-xl border border-[#DBE7E1] bg-white px-2.5 py-2 shadow-2xs sm:gap-2.5 sm:px-3 sm:py-2.5"
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${kpi.accent}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
+              <span className={`hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:flex ${kpi.tone}`}>
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="truncate text-base font-extrabold leading-tight text-[#0D1B16] tabular-nums sm:text-lg">
+                  {kpi.value}
+                </div>
+                <div className="truncate text-[10px] font-semibold text-slate-500 sm:text-[11px]">
+                  {kpi.label}
+                </div>
               </div>
-              <div className="text-xl font-extrabold text-[#0D1B16] sm:text-2xl">
-                {kpi.value}
-              </div>
-              <div className="mt-0.5 text-[11px] font-bold text-slate-700 sm:text-xs">
-                {kpi.label}
-              </div>
-              <div className="text-[10px] text-slate-400">{kpi.sub}</div>
             </div>
           );
         })}
       </div>
 
-      {/* 14-Day Trend Bar Chart */}
-      <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-extrabold text-[#0D1B16] sm:text-base">
-              গত ১৪ দিনের ট্রাফিক প্রবণতা
-            </h3>
-            <p className="text-[11px] text-slate-500">
-              সবুজ বার: মোট ভিউ • গাঢ় অংশ: ইউনিক ভিজিটর
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-xs bg-emerald-300" /> মোট ভিউ
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-xs bg-[#006A4E]" /> ইউনিক
-            </span>
-          </div>
-        </div>
+      {/* Smart Tab Switcher */}
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-[#DBE7E1] bg-white p-1 shadow-2xs">
+        {(
+          [
+            { id: "overview", label: "এক নজরে" },
+            { id: "visitors", label: `ভিজিটর (${toBengaliDigits(filteredSessions.length)})` },
+            { id: "pages", label: `পেজ (${toBengaliDigits(data.topPages.length)})` },
+            { id: "breakdown", label: "ব্রেকডাউন" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex-1 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              activeTab === tab.id
+                ? "bg-[#004D38] text-white shadow-2xs"
+                : "text-slate-600 hover:bg-[#F4F8F6] hover:text-[#004D38]"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="grid grid-cols-14 items-end gap-1 pt-2 sm:gap-2">
-          {data.dailyTrend.map((day) => {
-            const totalPct = day.views > 0 ? Math.max(8, Math.round((day.views / maxDailyViews) * 100)) : 2;
-            const uniqPct = day.unique_visitors > 0 ? Math.max(6, Math.round((day.unique_visitors / maxDailyViews) * 100)) : 0;
-            return (
-              <div
-                key={day.date}
-                title={`${day.date}: মোট ${day.views} ভিউ, ${day.unique_visitors} ইউনিক, ${day.refresh_hits} রিফ্রেশ`}
-                className="flex flex-col items-center gap-1"
-              >
-                <span className="hidden text-[9px] font-bold text-slate-500 sm:block">
-                  {day.views > 0 ? toBengaliDigits(day.views) : ""}
-                </span>
-                <div className="relative flex h-24 w-full items-end justify-center overflow-hidden rounded-t-md bg-slate-100 sm:h-28">
-                  <div
-                    className="w-full rounded-t-md bg-emerald-200 transition-all"
-                    style={{ height: `${totalPct}%` }}
-                  />
-                  {uniqPct > 0 && (
-                    <div
-                      className="absolute inset-x-0 bottom-0 rounded-t-md bg-[#006A4E]"
-                      style={{ height: `${Math.min(uniqPct, totalPct)}%` }}
-                    />
-                  )}
+      {/* TAB 1: ONE-GLANCE OVERVIEW */}
+      {activeTab === "overview" && (
+        <div className="space-y-3.5">
+          {/* Compact Trend + Top 5 Pages Side-by-Side */}
+          <div className="grid gap-3.5 lg:grid-cols-12">
+            {/* 14-Day Trend */}
+            <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs lg:col-span-7">
+              <div className="mb-2 flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-extrabold text-[#003B2A]">১৪ দিনের ট্রাফিক</span>
+                <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-xs bg-emerald-200" /> ভিউ
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-xs bg-[#006A4E]" /> ইউনিক
+                  </span>
                 </div>
-                <span className="text-[9px] font-semibold text-slate-500">
-                  {shortDateBn(day.date)}
-                </span>
               </div>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* Breakdown Cards (Click to filter sessions) */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {renderBreakdownCard(
-          "ডিভাইস",
-          <Smartphone className="h-4 w-4" />,
-          data.devices,
-          deviceFilter,
-          setDeviceFilter,
-          "এখনো কোনো ডিভাইস ডেটা জমা হয়নি"
-        )}
-        {renderBreakdownCard(
-          "ব্রাউজার ও অ্যাপ",
-          <Globe className="h-4 w-4" />,
-          data.browsers,
-          browserFilter,
-          setBrowserFilter,
-          "এখনো কোনো ব্রাউজার ডেটা জমা হয়নি"
-        )}
-        {renderBreakdownCard(
-          "লোকেশন (শহর/দেশ)",
-          <MapPin className="h-4 w-4" />,
-          data.locations,
-          locationFilter,
-          setLocationFilter,
-          "এখনো কোনো লোকেশন ডেটা জমা হয়নি"
-        )}
-        {renderBreakdownCard(
-          "ট্রাফিক উৎস (Referrer)",
-          <Share2 className="h-4 w-4" />,
-          data.referrers,
-          "all",
-          (val) => setSearchQuery(val === "all" ? "" : val),
-          "এখনো কোনো রেফারার ডেটা জমা হয়নি"
-        )}
-      </div>
+              <div className="grid grid-cols-14 items-end gap-1 pt-1">
+                {data.dailyTrend.map((day) => {
+                  const totalPct = day.views > 0 ? Math.max(10, Math.round((day.views / maxDailyViews) * 100)) : 3;
+                  const uniqPct = day.unique_visitors > 0 ? Math.max(8, Math.round((day.unique_visitors / maxDailyViews) * 100)) : 0;
+                  return (
+                    <div
+                      key={day.date}
+                      title={`${day.date}: ${day.views} ভিউ • ${day.unique_visitors} ইউনিক • ${day.refresh_hits} রিফ্রেশ`}
+                      className="flex flex-col items-center gap-0.5"
+                    >
+                      <div className="relative flex h-20 w-full items-end overflow-hidden rounded-t bg-slate-100">
+                        <div className="w-full rounded-t bg-emerald-200" style={{ height: `${totalPct}%` }} />
+                        {uniqPct > 0 && (
+                          <div
+                            className="absolute inset-x-0 bottom-0 rounded-t bg-[#006A4E]"
+                            style={{ height: `${Math.min(uniqPct, totalPct)}%` }}
+                          />
+                        )}
+                      </div>
+                      <span className="text-[8px] font-semibold text-slate-400 sm:text-[9px]">
+                        {shortDateBn(day.date)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
-      {/* Top Visited Pages (Click to inspect visitors of that page) */}
-      <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs sm:p-5">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E]/10 text-[#006A4E]">
-              <FileText className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-extrabold text-[#0D1B16] sm:text-base">
-                সর্বাধিক ভিজিটেড পেজ (Top Visited Pages)
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                কোনো পেজে ক্লিক করলে কারা সেটি ভিজিট করেছে তা দেখতে পাবেন
-              </p>
+            {/* Top 5 Pages */}
+            <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs lg:col-span-5">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-[#003B2A]">শীর্ষ পেজসমূহ</span>
+                {data.topPages.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("pages")}
+                    className="text-[10px] font-bold text-[#006A4E] hover:underline"
+                  >
+                    সব দেখুন →
+                  </button>
+                )}
+              </div>
+
+              {data.topPages.length === 0 ? (
+                <div className="py-6 text-center text-[11px] text-slate-400">ডেটা নেই</div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {data.topPages.slice(0, 5).map((p, i) => (
+                    <button
+                      key={p.page_path}
+                      type="button"
+                      onClick={() => setSelectedPage(p)}
+                      className="flex w-full items-center justify-between gap-2 py-1.5 text-left transition hover:bg-[#F4F8F6]"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#006A4E]/10 text-[10px] font-extrabold text-[#004D38]">
+                          {toBengaliDigits(i + 1)}
+                        </span>
+                        <span className="truncate text-[11px] font-semibold text-[#0D1B16]">
+                          {p.title}
+                        </span>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38] tabular-nums">
+                        {toBengaliDigits(p.total_views)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-        </div>
 
-        {data.topPages.length === 0 ? (
-          <p className="py-8 text-center text-xs text-slate-400">
-            এখনো কোনো পেজভিউ রেকর্ড হয়নি।
-          </p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {data.topPages.slice(0, 12).map((page, idx) => (
-              <button
-                key={page.page_path}
-                type="button"
-                onClick={() => setSelectedPage(page)}
-                className="flex w-full flex-col gap-2 py-3 text-left transition hover:bg-[#F4F8F6] sm:flex-row sm:items-center sm:justify-between sm:rounded-xl sm:px-3"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#006A4E]/10 text-xs font-extrabold text-[#004D38]">
-                    {toBengaliDigits(idx + 1)}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-bold text-[#0D1B16] sm:text-sm">
-                      {page.title}
-                    </div>
-                    <div className="truncate font-mono text-[11px] text-slate-500">
-                      {page.page_path}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-2 pl-10 text-[11px] sm:pl-0">
-                  <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 font-bold text-[#004D38]">
-                    মোট: {toBengaliDigits(page.total_views)}
-                  </span>
-                  {page.unique_views > 0 && (
-                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 font-bold text-blue-700">
-                      ইউনিক: {toBengaliDigits(page.unique_views)}
-                    </span>
-                  )}
-                  {page.refresh_hits > 0 && (
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 font-bold text-amber-700">
-                      রিফ্রেশ: {toBengaliDigits(page.refresh_hits)}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
+          {/* Compact 4-Column Breakdown Snapshot */}
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            {renderCompactBreakdown("ডিভাইস", <Smartphone className="h-3.5 w-3.5" />, data.devices, "device", 4)}
+            {renderCompactBreakdown("ব্রাউজার", <Globe className="h-3.5 w-3.5" />, data.browsers, "browser", 4)}
+            {renderCompactBreakdown("লোকেশন", <MapPin className="h-3.5 w-3.5" />, data.locations, "location", 4)}
+            {renderCompactBreakdown("উৎস", <Share2 className="h-3.5 w-3.5" />, data.referrers, "search", 4)}
           </div>
-        )}
-      </div>
 
-      {/* Visitor Sessions Table & Mobile Cards */}
-      <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs sm:p-5">
-        <div className="mb-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-extrabold text-[#0D1B16] sm:text-base">
-                সাম্প্রতিক ভিজিটর সেশন ({toBengaliDigits(filteredSessions.length)})
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                সর্বশেষ {toBengaliDigits(data.totals.sampledSessionsCount)}টি সেশন • যেকোনো
-                সারিতে ক্লিক করলে পূর্ণাঙ্গ তথ্য দেখা যাবে
-              </p>
-            </div>
-            {hasActiveFilters && (
+          {/* Compact Latest 5 Visitors Preview */}
+          <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold text-[#003B2A]">সাম্প্রতিক ভিজিটর</span>
               <button
                 type="button"
-                onClick={clearFilters}
-                className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B] hover:bg-red-100"
+                onClick={() => setActiveTab("visitors")}
+                className="text-[10px] font-bold text-[#006A4E] hover:underline"
               >
-                সব ফিল্টার রিসেট
+                সম্পূর্ণ তালিকা →
               </button>
+            </div>
+            {filteredSessions.length === 0 ? (
+              <div className="py-4 text-center text-[11px] text-slate-400">
+                নতুন ভিজিটর এলেই এখানে ডিভাইস, লোকেশন ও IP দেখা যাবে।
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {filteredSessions.slice(0, 5).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedSession(s)}
+                    className="flex w-full items-center justify-between gap-2 py-2 text-left text-[11px] transition hover:bg-[#F4F8F6]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#006A4E]/10 text-[#006A4E]">
+                        <DeviceIcon type={s.device_type} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-[#0D1B16]">
+                          {s.device_label} • {s.browser}
+                        </div>
+                        <div className="truncate text-[10px] text-slate-500">
+                          {s.location_label} • <span className="font-mono">{s.ip_address}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38]">
+                        {toBengaliDigits(s.total_hits)} হিট
+                      </span>
+                      {s.refresh_count > 0 && (
+                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                          ↻{toBengaliDigits(s.refresh_count)}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
             )}
           </div>
+        </div>
+      )}
 
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap gap-1.5">
+      {/* TAB 2: FULL VISITORS LIST */}
+      {activeTab === "visitors" && (
+        <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:p-4">
+          <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: "today", label: "আজ" },
@@ -606,7 +498,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   key={t.id}
                   type="button"
                   onClick={() => setDateFilter(t.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                     dateFilter === t.id
                       ? "bg-[#006A4E] text-white"
                       : "border border-[#DBE7E1] bg-[#F4F8F6] text-slate-700"
@@ -615,9 +507,6 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   {t.label}
                 </button>
               ))}
-
-              <span className="mx-1 hidden self-center text-slate-300 sm:inline">|</span>
-
               {(
                 [
                   { id: "human", label: "মানুষ" },
@@ -629,7 +518,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   key={t.id}
                   type="button"
                   onClick={() => setTrafficFilter(t.id)}
-                  className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                     trafficFilter === t.id
                       ? "bg-[#004D38] text-white"
                       : "border border-[#DBE7E1] bg-white text-slate-600"
@@ -638,159 +527,223 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   {t.label}
                 </button>
               ))}
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B]"
+                >
+                  রিসেট ×
+                </button>
+              )}
             </div>
 
-            <div className="relative w-full lg:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full lg:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="IP, শহর, ব্রাউজার বা পেজ খুঁজুন..."
-                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] py-2 pl-9 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:text-sm"
+                placeholder="IP, শহর, ব্রাউজার, পেজ..."
+                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
               />
             </div>
           </div>
-        </div>
 
-        {filteredSessions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#DBE7E1] bg-[#F4F8F6]/60 px-4 py-10 text-center text-xs text-slate-500">
-            কোনো ভিজিটর সেশন পাওয়া যায়নি। এই আপডেট লাইভ হওয়ার পর নতুন ভিজিটর এলেই এখানে
-            ডিভাইস, লোকেশন, ব্রাউজার ও IP সহ বিস্তারিত দেখা যাবে।
-          </div>
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
-                    <th className="py-2.5 pr-3">ডিভাইস ও ব্রাউজার</th>
-                    <th className="px-3 py-2.5">লোকেশন</th>
-                    <th className="px-3 py-2.5">IP ঠিকানা</th>
-                    <th className="px-3 py-2.5">সর্বশেষ পেজ</th>
-                    <th className="px-3 py-2.5 text-center">হিট / রিফ্রেশ</th>
-                    <th className="py-2.5 pl-3 text-right">সর্বশেষ সময়</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredSessions.map((s) => (
-                    <tr
-                      key={s.id}
-                      onClick={() => setSelectedSession(s)}
-                      className="cursor-pointer transition hover:bg-[#F4F8F6]"
-                    >
-                      <td className="py-3 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#006A4E]/10 text-[#006A4E]">
-                            <DeviceIcon type={s.device_type} className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 font-bold text-[#0D1B16]">
-                              <span className="truncate">{s.device_label}</span>
-                              {s.is_bot && (
-                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-bold text-[#C81E2B]">
-                                  BOT
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              {s.browser} • {s.os}
+          {filteredSessions.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">কোনো ভিজিটর সেশন পাওয়া যায়নি।</div>
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                      <th className="py-2 pr-3">ডিভাইস / ব্রাউজার</th>
+                      <th className="px-2 py-2">লোকেশন</th>
+                      <th className="px-2 py-2">IP</th>
+                      <th className="px-2 py-2">শেষ পেজ</th>
+                      <th className="px-2 py-2 text-center">হিট</th>
+                      <th className="py-2 pl-2 text-right">সময়</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredSessions.map((s) => (
+                      <tr
+                        key={s.id}
+                        onClick={() => setSelectedSession(s)}
+                        className="cursor-pointer transition hover:bg-[#F4F8F6]"
+                      >
+                        <td className="py-2.5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#006A4E]/10 text-[#006A4E]">
+                              <DeviceIcon type={s.device_type} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-bold text-[#0D1B16]">
+                                {s.device_label}
+                                {s.is_bot && (
+                                  <span className="ml-1 rounded bg-red-100 px-1 py-0.5 text-[9px] text-[#C81E2B]">
+                                    BOT
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {s.browser} • {s.os}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 font-medium text-slate-700">
-                        <div className="inline-flex items-center gap-1">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E63946]" />
-                          <span>{s.location_label}</span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 font-mono text-[11px] font-semibold text-[#004D38]">
-                        {s.ip_address}
-                      </td>
-                      <td className="max-w-[220px] px-3 py-3">
-                        <div className="truncate font-semibold text-[#0D1B16]">
-                          {s.last_page_title}
-                        </div>
-                        <div className="truncate font-mono text-[10px] text-slate-400">
+                        </td>
+                        <td className="px-2 py-2.5 text-[11px] text-slate-700">{s.location_label}</td>
+                        <td className="px-2 py-2.5 font-mono text-[11px] font-semibold text-[#004D38]">
+                          {s.ip_address}
+                        </td>
+                        <td className="max-w-[180px] truncate px-2 py-2.5 text-[11px] font-semibold text-slate-700">
                           {s.last_page_path}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <div className="inline-flex items-center gap-1">
-                          <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 font-bold text-[#004D38]">
+                        </td>
+                        <td className="px-2 py-2.5 text-center">
+                          <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38]">
                             {toBengaliDigits(s.total_hits)}
                           </span>
                           {s.refresh_count > 0 && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
                               ↻{toBengaliDigits(s.refresh_count)}
                             </span>
                           )}
-                        </div>
-                      </td>
-                      <td className="py-3 pl-3 text-right text-[11px] text-slate-500">
-                        {formatBengaliDate(s.last_seen_at, { includeTime: true })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        </td>
+                        <td className="py-2.5 pl-2 text-right text-[10px] text-slate-500">
+                          {formatBengaliDate(s.last_seen_at, { includeTime: true })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            {/* Mobile Cards */}
-            <div className="space-y-2.5 lg:hidden">
-              {filteredSessions.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSelectedSession(s)}
-                  className="block w-full rounded-2xl border border-[#DBE7E1] bg-[#FAFDFB] p-3.5 text-left transition active:scale-[0.99] hover:border-[#006A4E]/50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#006A4E]/10 text-[#006A4E]">
-                        <DeviceIcon type={s.device_type} className="h-4 w-4" />
+              <div className="space-y-2 lg:hidden">
+                {filteredSessions.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSelectedSession(s)}
+                    className="block w-full rounded-xl border border-[#DBE7E1] bg-[#FAFDFB] p-3 text-left text-[11px] active:scale-[0.99]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-extrabold text-[#0D1B16]">
+                        {s.device_label} • {s.browser}
                       </span>
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-extrabold text-[#0D1B16]">
-                          {s.device_label} • {s.browser}
-                        </div>
-                        <div className="truncate text-[11px] text-slate-500">
-                          {s.os} • {s.location_label}
-                        </div>
-                      </div>
+                      <span className="shrink-0 rounded-full bg-[#006A4E] px-2 py-0.5 text-[10px] font-bold text-white">
+                        {toBengaliDigits(s.total_hits)}
+                        {s.refresh_count > 0 ? ` (↻${toBengaliDigits(s.refresh_count)})` : ""}
+                      </span>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#006A4E] px-2 py-0.5 text-[10px] font-bold text-white">
-                      {toBengaliDigits(s.total_hits)} হিট
-                    </span>
-                  </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                      <span className="truncate">{s.location_label}</span>
+                      <span className="shrink-0 font-mono font-semibold text-[#004D38]">
+                        {s.ip_address}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px]">
-                    <span className="font-mono font-semibold text-[#004D38]">
-                      IP: {s.ip_address}
+      {/* TAB 3: ALL TOP PAGES */}
+      {activeTab === "pages" && (
+        <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:p-4">
+          {data.topPages.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">কোনো পেজভিউ রেকর্ড নেই।</div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {data.topPages.map((p, idx) => (
+                <button
+                  key={p.page_path}
+                  type="button"
+                  onClick={() => setSelectedPage(p)}
+                  className="flex w-full flex-col gap-1.5 py-2.5 text-left transition hover:bg-[#F4F8F6] sm:flex-row sm:items-center sm:justify-between sm:rounded-lg sm:px-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#006A4E]/10 text-[11px] font-extrabold text-[#004D38]">
+                      {toBengaliDigits(idx + 1)}
                     </span>
-                    <span className="text-slate-500">
-                      {formatBengaliDate(s.last_seen_at, { includeTime: true })}
-                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-[#0D1B16]">{p.title}</div>
+                      <div className="truncate font-mono text-[10px] text-slate-400">{p.page_path}</div>
+                    </div>
                   </div>
-
-                  <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="truncate font-semibold text-slate-700">
-                      {s.last_page_path}
+                  <div className="flex shrink-0 items-center gap-1.5 pl-8 text-[10px] sm:pl-0">
+                    <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 font-bold text-[#004D38]">
+                      মোট {toBengaliDigits(p.total_views)}
                     </span>
-                    {s.refresh_count > 0 && (
-                      <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        রিফ্রেশ: {toBengaliDigits(s.refresh_count)}
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 font-bold text-blue-700">
+                      ইউনিক {toBengaliDigits(p.unique_views)}
+                    </span>
+                    {p.refresh_hits > 0 && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-700">
+                        ↻ {toBengaliDigits(p.refresh_hits)}
                       </span>
                     )}
                   </div>
                 </button>
               ))}
             </div>
-          </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: FULL BREAKDOWN */}
+      {activeTab === "breakdown" && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {renderCompactBreakdown("ডিভাইস", <Smartphone className="h-3.5 w-3.5" />, data.devices, "device", 10)}
+          {renderCompactBreakdown("ব্রাউজার ও অ্যাপ", <Globe className="h-3.5 w-3.5" />, data.browsers, "browser", 10)}
+          {renderCompactBreakdown("অপারেটিং সিস্টেম", <Laptop className="h-3.5 w-3.5" />, data.operatingSystems, "search", 10)}
+          {renderCompactBreakdown("লোকেশন", <MapPin className="h-3.5 w-3.5" />, data.locations, "location", 10)}
+          {renderCompactBreakdown("ট্রাফিক উৎস", <Share2 className="h-3.5 w-3.5" />, data.referrers, "search", 10)}
+        </div>
+      )}
+
+      {/* Compact Counting Rules Modal */}
+      {showRules &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 backdrop-blur-xs"
+            onClick={() => setShowRules(false)}
+          >
+            <div
+              className="w-full max-w-md space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-[#003B2A]">গণনার নিয়ম</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowRules(false)}
+                  aria-label="বন্ধ করুন"
+                  className="rounded-lg bg-slate-100 p-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="space-y-2 text-xs leading-relaxed text-slate-600">
+                <div className="rounded-xl bg-emerald-50 p-3">
+                  <strong className="text-[#004D38]">ইউনিক ভিজিটর:</strong> একই ব্যক্তি বাংলাদেশ সময়ে দিনে যতবারই আসুক <strong>১ জন</strong> হিসেবে গণনা হয়।
+                </div>
+                <div className="rounded-xl bg-amber-50 p-3">
+                  <strong className="text-amber-800">রিফ্রেশ হিট:</strong> একই পেজে <strong>{toBengaliDigits(data.refreshWindowMinutes)} মিনিটের মধ্যে</strong> রিলোড করলে ইউনিক/নিউজ ভিউ বাড়ে না—শুধু <strong>রিফ্রেশ হিট</strong> বাড়ে।
+                </div>
+                <div className="rounded-xl bg-slate-100 p-3">
+                  <strong className="text-slate-800">বট ফিল্টার:</strong> Googlebot, Facebook/WhatsApp ক্রলার আলাদাভাবে রাখা হয়।
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
         )}
-      </div>
 
       {/* Full Visitor Session Details Modal */}
       {selectedSession &&
@@ -806,206 +759,130 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
               className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xl sm:rounded-3xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#003325] to-[#005941] px-4 py-4 text-white sm:px-6">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold">
-                      <DeviceIcon type={selectedSession.device_type} className="h-3.5 w-3.5" />
-                      {selectedSession.device_label}
-                    </span>
-                    {selectedSession.is_bot ? (
-                      <span className="rounded-full bg-[#E63946] px-2 py-0.5 text-[10px] font-bold">
-                        বট / ক্রলার
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-emerald-400/25 px-2 py-0.5 text-[10px] font-bold text-emerald-100">
-                        মানব ভিজিটর
+              <div className="flex items-start justify-between gap-3 bg-gradient-to-r from-[#003325] to-[#005941] px-4 py-3.5 text-white sm:px-6">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
+                    <DeviceIcon type={selectedSession.device_type} className="h-3.5 w-3.5" />
+                    <span>{selectedSession.device_label}</span>
+                    {selectedSession.is_bot && (
+                      <span className="rounded bg-[#E63946] px-1.5 py-0.5 text-[9px] text-white">
+                        BOT
                       </span>
                     )}
                   </div>
-                  <h3 className="text-base font-extrabold sm:text-lg">
-                    ভিজিটরের পূর্ণাঙ্গ বিবরণ
-                  </h3>
-                  <p className="text-[11px] text-emerald-100">
-                    তারিখ: {selectedSession.date_key} • সেশন আইডি: #{selectedSession.visitor_hash}
-                  </p>
+                  <div className="mt-0.5 text-sm font-extrabold sm:text-base">
+                    {selectedSession.location_label} • {selectedSession.browser}
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedSession(null)}
                   aria-label="বন্ধ করুন"
-                  className="shrink-0 rounded-full bg-white/15 p-2 text-white hover:bg-[#E63946]"
+                  className="shrink-0 rounded-full bg-white/15 p-1.5 hover:bg-[#E63946]"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-                {/* Summary KPI Strip */}
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-3 text-center">
-                    <div className="text-lg font-extrabold text-[#004D38]">
+              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-[#F4F8F6] p-2.5 text-center">
+                    <div className="text-base font-extrabold text-[#004D38]">
                       {toBengaliDigits(selectedSession.total_hits)}
                     </div>
-                    <div className="text-[10px] font-bold text-slate-600">মোট হিট</div>
+                    <div className="text-[10px] font-bold text-slate-500">মোট হিট</div>
                   </div>
-                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-center">
-                    <div className="text-lg font-extrabold text-blue-800">
+                  <div className="rounded-xl bg-blue-50 p-2.5 text-center">
+                    <div className="text-base font-extrabold text-blue-800">
                       {toBengaliDigits(selectedSession.unique_pages_count)}
                     </div>
                     <div className="text-[10px] font-bold text-blue-700">ভিন্ন পেজ</div>
                   </div>
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
-                    <div className="text-lg font-extrabold text-amber-800">
+                  <div className="rounded-xl bg-amber-50 p-2.5 text-center">
+                    <div className="text-base font-extrabold text-amber-800">
                       {toBengaliDigits(selectedSession.refresh_count)}
                     </div>
-                    <div className="text-[10px] font-bold text-amber-700">রিফ্রেশ হিট</div>
+                    <div className="text-[10px] font-bold text-amber-700">রিফ্রেশ</div>
                   </div>
                 </div>
 
-                {/* Details Grid */}
-                <div className="grid gap-3 text-xs sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="text-[10px] font-bold text-slate-400">IP ঠিকানা</div>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="font-mono text-sm font-bold text-[#004D38]">
+                <div className="grid gap-2.5 text-xs sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 p-2.5">
+                    <div className="text-[10px] text-slate-400">IP ঠিকানা</div>
+                    <div className="mt-0.5 flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-[#004D38]">
                         {selectedSession.ip_address}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleCopyIp(selectedSession.ip_address)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2 py-1 text-[10px] font-bold text-[#004D38]"
+                        className="inline-flex items-center gap-1 rounded bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38]"
                       >
-                        {copiedIp === selectedSession.ip_address ? (
-                          <>
-                            <Check className="h-3 w-3" /> কপি
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3 w-3" /> কপি
-                          </>
-                        )}
+                        {copiedIp === selectedSession.ip_address ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        <span>কপি</span>
                       </button>
                     </div>
                   </div>
-
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="text-[10px] font-bold text-slate-400">লোকেশন</div>
-                    <div className="mt-1 font-bold text-[#0D1B16]">
-                      {selectedSession.location_label}
-                    </div>
-                    {(selectedSession.timezone || (selectedSession.latitude && selectedSession.longitude)) && (
-                      <div className="mt-0.5 text-[10px] text-slate-500">
-                        {selectedSession.timezone ? `TZ: ${selectedSession.timezone}` : ""}
-                        {selectedSession.latitude && selectedSession.longitude
-                          ? ` • ${selectedSession.latitude}, ${selectedSession.longitude}`
-                          : ""}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                      <Laptop className="h-3 w-3" /> ডিভাইস ও অপারেটিং সিস্টেম
-                    </div>
-                    <div className="mt-1 font-bold text-[#0D1B16]">
-                      {selectedSession.device_label} ({selectedSession.os})
-                    </div>
-                    {selectedSession.screen && (
-                      <div className="mt-0.5 text-[10px] text-slate-500">
-                        স্ক্রিন: {selectedSession.screen}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                      <Globe className="h-3 w-3" /> ব্রাউজার ও ট্রাফিক উৎস
-                    </div>
-                    <div className="mt-1 font-bold text-[#0D1B16]">
-                      {selectedSession.browser}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-slate-500">
-                      উৎস: {selectedSession.referrer_source}
+                  <div className="rounded-xl border border-slate-200 p-2.5">
+                    <div className="text-[10px] text-slate-400">OS / স্ক্রিন</div>
+                    <div className="mt-0.5 font-bold text-[#0D1B16]">
+                      {selectedSession.os}
+                      {selectedSession.screen ? ` • ${selectedSession.screen}` : ""}
                     </div>
                   </div>
-
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                      <Clock className="h-3 w-3" /> প্রথম ভিজিট
-                    </div>
-                    <div className="mt-1 font-semibold text-[#0D1B16]">
-                      {formatBengaliDate(selectedSession.first_seen_at, {
-                        includeWeekday: true,
-                        includeTime: true,
-                      })}
+                  <div className="rounded-xl border border-slate-200 p-2.5">
+                    <div className="text-[10px] text-slate-400">উৎস (Referrer)</div>
+                    <div className="mt-0.5 font-bold text-[#0D1B16]">
+                      {selectedSession.referrer_source}
                     </div>
                   </div>
-
-                  <div className="rounded-xl border border-slate-200 p-3">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-slate-400">
-                      <Clock className="h-3 w-3" /> সর্বশেষ ভিজিট
+                  <div className="rounded-xl border border-slate-200 p-2.5">
+                    <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                      <Clock className="h-3 w-3" /> শেষ ভিজিট
                     </div>
-                    <div className="mt-1 font-semibold text-[#0D1B16]">
-                      {formatBengaliDate(selectedSession.last_seen_at, {
-                        includeWeekday: true,
-                        includeTime: true,
-                      })}
+                    <div className="mt-0.5 font-semibold text-[#0D1B16]">
+                      {formatBengaliDate(selectedSession.last_seen_at, { includeTime: true })}
                     </div>
                   </div>
                 </div>
 
-                {selectedSession.referrer_url && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <div className="text-[10px] font-bold text-slate-400">
-                      পূর্ণ রেফারার URL
-                    </div>
-                    <div className="mt-1 break-all font-mono text-[11px] text-slate-700">
-                      {selectedSession.referrer_url}
-                    </div>
+                {(selectedSession.timezone || (selectedSession.latitude && selectedSession.longitude)) && (
+                  <div className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                    {selectedSession.timezone ? `TZ: ${selectedSession.timezone}` : ""}
+                    {selectedSession.latitude && selectedSession.longitude
+                      ? ` • ${selectedSession.latitude}, ${selectedSession.longitude}`
+                      : ""}
                   </div>
                 )}
 
-                {/* Visited Pages Timeline */}
                 <div>
-                  <h4 className="mb-2.5 text-xs font-extrabold text-[#0D1B16] sm:text-sm">
+                  <h4 className="mb-2 text-xs font-extrabold text-[#0D1B16]">
                     দেখা পেজসমূহ ({toBengaliDigits(selectedSession.pages_visited.length)})
                   </h4>
-                  <div className="space-y-2">
+                  <div className="space-y-1.5">
                     {[...selectedSession.pages_visited]
                       .sort((a, b) => b.last_at.localeCompare(a.last_at))
                       .map((p) => (
                         <div
                           key={p.path}
-                          className="flex items-start justify-between gap-3 rounded-xl border border-[#DBE7E1] bg-[#FAFDFB] p-3 text-xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-[#DBE7E1] bg-[#FAFDFB] px-3 py-2 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 font-bold text-[#0D1B16]">
+                            <div className="flex items-center gap-1 font-bold text-[#0D1B16]">
                               <span className="truncate">{p.title}</span>
-                              <a
-                                href={p.path}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="shrink-0 text-[#006A4E]"
-                                aria-label="পেজ খুলুন"
-                              >
+                              <a href={p.path} target="_blank" rel="noreferrer" className="text-[#006A4E]">
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                             </div>
-                            <div className="truncate font-mono text-[10px] text-slate-500">
-                              {p.path}
-                            </div>
-                            <div className="mt-0.5 text-[10px] text-slate-400">
-                              সর্বশেষ: {formatBengaliDate(p.last_at, { includeTime: true })}
-                            </div>
+                            <div className="truncate font-mono text-[10px] text-slate-400">{p.path}</div>
                           </div>
-                          <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38]">
-                              {toBengaliDigits(p.hits)} হিট
+                          <div className="flex shrink-0 items-center gap-1 text-[10px]">
+                            <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 font-bold text-[#004D38]">
+                              {toBengaliDigits(p.hits)}
                             </span>
                             {p.refreshes > 0 && (
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                ↻ {toBengaliDigits(p.refreshes)} রিফ্রেশ
+                              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 font-bold text-amber-800">
+                                ↻{toBengaliDigits(p.refreshes)}
                               </span>
                             )}
                           </div>
@@ -1014,15 +891,9 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   </div>
                 </div>
 
-                {/* Raw User-Agent */}
                 {selectedSession.user_agent && (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <div className="text-[10px] font-bold text-slate-400">
-                      Raw User-Agent
-                    </div>
-                    <div className="mt-1 break-all font-mono text-[10px] text-slate-600">
-                      {selectedSession.user_agent}
-                    </div>
+                  <div className="rounded-xl bg-slate-50 p-2.5 font-mono text-[10px] break-all text-slate-500">
+                    {selectedSession.user_agent}
                   </div>
                 )}
               </div>
@@ -1042,19 +913,20 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
             onClick={() => setSelectedPage(null)}
           >
             <div
-              className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xl sm:rounded-3xl"
+              className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xl sm:rounded-3xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-[#F4F8F6] px-4 py-4 sm:px-6">
-                <div className="min-w-0 space-y-1">
-                  <h3 className="break-words text-base font-extrabold text-[#0D1B16] sm:text-lg">
-                    {selectedPage.title}
-                  </h3>
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 bg-[#F4F8F6] px-4 py-3.5 sm:px-5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#0D1B16]">
+                    <FileText className="h-4 w-4 shrink-0 text-[#006A4E]" />
+                    <span className="truncate">{selectedPage.title}</span>
+                  </div>
                   <a
                     href={selectedPage.page_path}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 break-all font-mono text-xs font-semibold text-[#006A4E] hover:underline"
+                    className="mt-0.5 inline-flex items-center gap-1 break-all font-mono text-[11px] font-semibold text-[#006A4E] hover:underline"
                   >
                     <span>{selectedPage.page_path}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" />
@@ -1064,73 +936,64 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
                   type="button"
                   onClick={() => setSelectedPage(null)}
                   aria-label="বন্ধ করুন"
-                  className="shrink-0 rounded-full bg-white p-2 text-slate-600 shadow-xs hover:bg-slate-100"
+                  className="shrink-0 rounded-full bg-white p-1.5 text-slate-600"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-3 text-center">
-                    <div className="text-lg font-extrabold text-[#004D38]">
+              <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-[#F4F8F6] p-2.5">
+                    <div className="text-base font-extrabold text-[#004D38]">
                       {toBengaliDigits(selectedPage.total_views)}
                     </div>
-                    <div className="text-[10px] font-bold text-slate-600">মোট ভিউ</div>
+                    <div className="text-[10px] font-bold text-slate-500">মোট</div>
                   </div>
-                  <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-center">
-                    <div className="text-lg font-extrabold text-blue-800">
+                  <div className="rounded-xl bg-blue-50 p-2.5">
+                    <div className="text-base font-extrabold text-blue-800">
                       {toBengaliDigits(selectedPage.unique_views)}
                     </div>
                     <div className="text-[10px] font-bold text-blue-700">ইউনিক</div>
                   </div>
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
-                    <div className="text-lg font-extrabold text-amber-800">
+                  <div className="rounded-xl bg-amber-50 p-2.5">
+                    <div className="text-base font-extrabold text-amber-800">
                       {toBengaliDigits(selectedPage.refresh_hits)}
                     </div>
-                    <div className="text-[10px] font-bold text-amber-700">রিফ্রেশ হিট</div>
+                    <div className="text-[10px] font-bold text-amber-700">রিফ্রেশ</div>
                   </div>
                 </div>
 
-                <div>
-                  <h4 className="mb-2 text-xs font-extrabold text-[#0D1B16] sm:text-sm">
-                    যারা এই পেজটি ভিজিট করেছেন ({toBengaliDigits(pageVisitors.length)})
-                  </h4>
+                <div className="space-y-1.5">
                   {pageVisitors.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-slate-400">
-                      সাম্প্রতিক সেশনগুলোতে এই পেজের বিস্তারিত রেকর্ড এখনো জমা হয়নি।
-                    </p>
+                    <p className="py-4 text-center text-xs text-slate-400">বিস্তারিত সেশন ডেটা নেই।</p>
                   ) : (
-                    <div className="space-y-2">
-                      {pageVisitors.map((v) => {
-                        const hitInfo = v.pages_visited.find(
-                          (p) => p.path === selectedPage.page_path
-                        );
-                        return (
-                          <button
-                            key={v.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPage(null);
-                              setSelectedSession(v);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#DBE7E1] bg-white p-3 text-left text-xs transition hover:border-[#006A4E] hover:bg-[#F4F8F6]"
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate font-bold text-[#0D1B16]">
-                                {v.device_label} • {v.browser}
-                              </div>
-                              <div className="truncate text-[11px] text-slate-500">
-                                {v.location_label} • IP: {v.ip_address}
-                              </div>
+                    pageVisitors.map((v) => {
+                      const hit = v.pages_visited.find((p) => p.path === selectedPage.page_path);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPage(null);
+                            setSelectedSession(v);
+                          }}
+                          className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#DBE7E1] px-3 py-2 text-left text-xs hover:bg-[#F4F8F6]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-bold text-[#0D1B16]">
+                              {v.device_label} • {v.browser}
                             </div>
-                            <span className="shrink-0 rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#004D38]">
-                              {toBengaliDigits(hitInfo?.hits ?? 1)} হিট →
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                            <div className="truncate text-[10px] text-slate-500">
+                              {v.location_label} • {v.ip_address}
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[#006A4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#004D38]">
+                            {toBengaliDigits(hit?.hits ?? 1)} →
+                          </span>
+                        </button>
+                      );
+                    })
                   )}
                 </div>
               </div>
