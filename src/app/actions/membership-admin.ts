@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   canManageMembership,
@@ -117,6 +117,8 @@ export async function updateMembershipApplicationAction(input: {
       created_at: nowIso,
     });
 
+    updateTag("public-verify");
+    revalidatePath("/verify");
     revalidatePath("/admin/membership");
     revalidatePath("/admin");
 
@@ -196,6 +198,8 @@ export async function revealApplicantIdentityAction(docId: string): Promise<{
       created_at: nowIso,
     });
 
+    updateTag("public-verify");
+    revalidatePath("/verify");
     revalidatePath("/admin/membership");
 
     return {
@@ -296,7 +300,9 @@ export async function deleteMembershipApplicationAction(
         created_at: nowIso,
       });
 
-      revalidatePath("/admin/membership");
+      updateTag("public-verify");
+    revalidatePath("/verify");
+    revalidatePath("/admin/membership");
       revalidatePath("/admin", "layout");
       revalidatePath("/admin");
 
@@ -375,6 +381,8 @@ export async function deleteMembershipApplicationAction(
       });
     });
 
+    updateTag("public-verify");
+    revalidatePath("/verify");
     revalidatePath("/admin/membership");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
@@ -463,6 +471,8 @@ export async function restoreMembershipApplicationAction(
       });
     });
 
+    updateTag("public-verify");
+    revalidatePath("/verify");
     revalidatePath("/admin/membership");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");

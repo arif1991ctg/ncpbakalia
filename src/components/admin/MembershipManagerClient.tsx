@@ -130,7 +130,7 @@ export function MembershipManagerClient({
         dateLabel: approved
           ? `অনুমোদিত: ${formatBengaliDate(app.reviewed_at || app.updated_at || app.created_at)}`
           : `আবেদন: ${formatBengaliDate(app.created_at)}`,
-        qrUrl: `${origin}/join/track?id=${encodeURIComponent(app.application_id)}`,
+        qrUrl: `${origin}/verify/${encodeURIComponent(app.application_id)}`,
         qrLabel: "স্ক্যান করে যাচাই",
       },
     });

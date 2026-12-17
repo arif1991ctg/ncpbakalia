@@ -32,7 +32,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
       setRendering(true);
       const verifyOrigin =
         typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
-      const verifyUrl = `${verifyOrigin}/join/track?id=${encodeURIComponent(member.application_id)}`;
+      const verifyUrl = `${verifyOrigin}/verify/${encodeURIComponent(member.application_id)}`;
 
       await renderNcpCardToCanvas(canvas, {
         style,

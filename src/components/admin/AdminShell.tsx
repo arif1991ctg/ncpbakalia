@@ -27,6 +27,7 @@ import {
   Activity,
   Wrench,
   FileImage,
+  QrCode,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -178,6 +179,13 @@ export function AdminShell({
           shortLabel: "সদস্য",
           icon: Users,
           allowed: canMembers,
+        },
+        {
+          href: "/verify",
+          label: "QR কার্ড যাচাই",
+          shortLabel: "QR যাচাই",
+          icon: QrCode,
+          allowed: true,
         },
         {
           href: "/admin/hero",

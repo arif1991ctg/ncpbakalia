@@ -329,8 +329,10 @@ export function MembersManagerClient({
                                 email: member.email,
                                 badgeLabel: "কমিটি নেতৃত্ব",
                                 dateLabel: "বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর",
-                                qrUrl: `${origin}/leaders`,
-                                qrLabel: "নেতৃবৃন্দ যাচাই",
+                                qrUrl: `${origin}/verify/${encodeURIComponent(
+                                  `NCP-BKL-L-${String(member.display_order || index + 1).padStart(2, "0")}`
+                                )}?ref=${encodeURIComponent(member.id)}`,
+                                qrLabel: "QR যাচাইযোগ্য",
                               },
                             });
                           }}

@@ -18,6 +18,7 @@ const ALL_PUBLIC_TAGS = [
   "public-programs",
   "public-gallery",
   "public-stats",
+  "public-verify",
 ] as const;
 
 function invalidateAllPublic() {
@@ -33,6 +34,7 @@ function invalidateAllPublic() {
   revalidatePath("/notices");
   revalidatePath("/gallery");
   revalidatePath("/contact");
+  revalidatePath("/verify");
 }
 
 function revalidateAllAdmin() {

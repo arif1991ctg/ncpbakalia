@@ -9,6 +9,7 @@ import {
   Clock,
   FileSearch,
   Loader2,
+  QrCode,
   Search,
   ShieldCheck,
   UserPlus,
@@ -97,6 +98,13 @@ export function MembershipTrackClient() {
             <Search className="h-4 w-4" />
             <span>আবেদন ট্র্যাক করুন</span>
           </span>
+          <Link
+            href="/verify"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-2 text-xs font-bold text-[#004D38] transition hover:border-[#006A4E] sm:text-sm"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>QR কার্ড যাচাই</span>
+          </Link>
         </div>
       </div>
 
