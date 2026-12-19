@@ -17,7 +17,7 @@ import {
 } from "@/components/brand/SocialIcons";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
@@ -187,8 +187,32 @@ async function ContactInfoPanel() {
 }
 
 export default function ContactPage() {
+  const pageUrl = absoluteUrl("/contact");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "যোগাযোগ", item: pageUrl },
+        ],
+      },
+      {
+        "@type": "ContactPage",
+        name: "যোগাযোগ — এনসিপি বাকলিয়া থানা কমিটি",
+        url: pageUrl,
+        inLanguage: "bn-BD",
+      },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
       <PageViewTracker pagePath="/contact" pageTitle="যোগাযোগ" />
       <PageBanner
         badge="জনসংযোগ ও সহায়তা"

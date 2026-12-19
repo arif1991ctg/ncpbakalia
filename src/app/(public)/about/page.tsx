@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Compass, Eye, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
 import { getSiteSettings } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import {
   EmptyStateCard,
@@ -166,8 +166,32 @@ async function AboutContent() {
 }
 
 export default function AboutPage() {
+  const pageUrl = absoluteUrl("/about");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "আমাদের সম্পর্কে", item: pageUrl },
+        ],
+      },
+      {
+        "@type": "AboutPage",
+        name: "আমাদের সম্পর্কে — এনসিপি বাকলিয়া থানা কমিটি",
+        url: pageUrl,
+        inLanguage: "bn-BD",
+      },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
       <PageViewTracker pagePath="/about" pageTitle="আমাদের সম্পর্কে" />
       <PageBanner
         badge="সংগঠন পরিচিতি"

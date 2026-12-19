@@ -1,6 +1,5 @@
 import React from "react";
 import Link from "next/link";
-import { Clock, MapPin } from "lucide-react";
 import {
   getGalleryImages,
   getPublicCitizenIssues,
@@ -9,9 +8,12 @@ import {
   getPublishedPrograms,
 } from "@/lib/data/public-queries";
 import {
+  formatBengaliDate,
+  getCategoryStyle,
   getDayMonthPartsBn,
   getProgramStatusMeta,
 } from "@/lib/utils/bengali";
+import { ArrowRight, Calendar, Clock, MapPin, Newspaper } from "lucide-react";
 import { SectionHeading } from "@/components/ui/StateBlocks";
 import { FeaturedNewsCard, NewsCard } from "@/components/news/NewsCard";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -32,9 +34,14 @@ export async function HomeNoticeSpotlightSection() {
 
   const prioritized = [...res.data]
     .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
-    .slice(0, 3);
+    .slice(0, 4);
 
-  return <HomeNoticeSpotlight notices={prioritized} />;
+  return (
+    <HomeNoticeSpotlight
+      notices={prioritized}
+      totalCount={res.data.length}
+    />
+  );
 }
 
 export async function HomeCitizenIssuesSection() {
@@ -43,20 +50,26 @@ export async function HomeCitizenIssuesSection() {
     return null;
   }
 
-  return <HomeIssuesClient issues={res.data.slice(0, 6)} />;
+  return (
+    <HomeIssuesClient
+      issues={res.data.slice(0, 6)}
+      totalCount={res.data.length}
+    />
+  );
 }
 
 export async function HomeNewsSection() {
-  const res = await getPublishedNews({ limit: 4 });
+  const res = await getPublishedNews({ limit: 5 });
   if (!res.isConfigured || res.error || res.data.length === 0) {
     return null;
   }
 
-  const featured = res.data.find((item) => item.is_featured) ?? res.data[0];
-  const others = res.data.filter((item) => item.id !== featured.id).slice(0, 3);
+  const items = res.data;
+  const featured = items.find((item) => item.is_featured) ?? items[0]!;
+  const others = items.filter((item) => item.id !== featured.id);
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
       <SectionHeading
         badge="সংবাদ ও কার্যক্রম"
         title="সর্বশেষ সংবাদ"
@@ -64,13 +77,96 @@ export async function HomeNewsSection() {
         actionLabel="সকল সংবাদ"
       />
 
-      <div className="mt-5 space-y-5 sm:mt-6 sm:space-y-6">
-        <FeaturedNewsCard article={featured} />
-        {others.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
-            {others.map((article) => (
+      <div className="mt-5">
+        {items.length === 1 && <FeaturedNewsCard article={featured} />}
+
+        {items.length === 2 && (
+          <div className="grid gap-4 md:grid-cols-2 sm:gap-5">
+            {items.map((article) => (
               <NewsCard key={article.id} article={article} />
             ))}
+          </div>
+        )}
+
+        {items.length === 3 && (
+          <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
+            <div className="lg:col-span-7">
+              <NewsCard article={featured} />
+            </div>
+            <div className="flex flex-col gap-3.5 lg:col-span-5">
+              {others.slice(0, 2).map((article) => {
+                const catStyle = getCategoryStyle(article.category);
+                const href = `/news/${encodeURIComponent(article.slug)}`;
+                return (
+                  <article
+                    key={article.id}
+                    className="group flex flex-1 flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#05513A]/45 hover:shadow-md sm:flex-row"
+                  >
+                    <Link
+                      href={href}
+                      prefetch={false}
+                      className="relative block aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#004D38]/10 sm:aspect-auto sm:w-40"
+                    >
+                      {article.thumbnail_url ? (
+                        <SmartImage
+                          src={article.thumbnail_url}
+                          alt={article.title}
+                          fill
+                          sizes="(max-width: 640px) 100vw, 160px"
+                          className="object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full min-h-[120px] w-full items-center justify-center bg-[#05513A] text-white/80">
+                          <Newspaper className="h-8 w-8" />
+                        </div>
+                      )}
+                    </Link>
+                    <div className="flex flex-1 flex-col justify-between gap-2 p-4">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 font-semibold ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}
+                          >
+                            {article.category}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-slate-500">
+                            <Calendar className="h-3 w-3 text-[#05513A]" />
+                            {formatBengaliDate(article.published_at || article.created_at)}
+                          </span>
+                        </div>
+                        <h3 className="line-clamp-2 text-sm font-extrabold leading-snug text-[#0D1B16] group-hover:text-[#05513A] sm:text-base">
+                          <Link href={href} prefetch={false}>
+                            {article.title}
+                          </Link>
+                        </h3>
+                        <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                          {article.excerpt}
+                        </p>
+                      </div>
+                      <Link
+                        href={href}
+                        prefetch={false}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#05513A]"
+                      >
+                        <span>বিস্তারিত পড়ুন</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {items.length >= 4 && (
+          <div className="space-y-5">
+            <FeaturedNewsCard article={featured} />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
+              {others.slice(0, 3).map((article) => (
+                <NewsCard key={article.id} article={article} />
+              ))}
+            </div>
           </div>
         )}
       </div>

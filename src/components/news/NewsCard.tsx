@@ -85,17 +85,41 @@ export function FeaturedNewsCard({ article }: { article: NewsArticle }) {
 
   return (
     <article className="group grid overflow-hidden rounded-3xl border border-[#DBE7E1] bg-white shadow-sm transition hover:border-[#006A4E]/40 hover:shadow-xl lg:grid-cols-12">
+      {/* Mobile-first headline block: shown above image on mobile, hidden on desktop */}
+      <div className="space-y-2 px-5 pt-5 pb-3 lg:hidden">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#C82834] px-2.5 py-0.5 text-[11px] font-bold text-white">
+            <Star className="h-3 w-3 fill-current" />
+            প্রধান সংবাদ
+          </span>
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}
+          >
+            {article.category}
+          </span>
+        </div>
+        <h3 className="text-lg font-extrabold leading-snug text-[#0D1B16] transition group-hover:text-[#006A4E] sm:text-xl">
+          <Link href={href} prefetch={false}>
+            {article.title}
+          </Link>
+        </h3>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+          <Calendar className="h-3 w-3 text-[#006A4E]" />
+          {formatBengaliDate(article.published_at || article.created_at)}
+        </span>
+      </div>
+
       <Link
         href={href}
-        className="relative block aspect-[16/10] w-full overflow-hidden bg-[#004D38]/10 lg:col-span-7 lg:aspect-auto lg:min-h-[340px]"
+        prefetch={false}
+        className="relative block aspect-[16/10] w-full overflow-hidden bg-[#004D38]/10 lg:col-span-6 lg:aspect-auto lg:min-h-[290px]"
       >
         {article.thumbnail_url ? (
           <SmartImage
             src={article.thumbnail_url}
             alt={article.title}
             fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 58vw"
+            sizes="(max-width: 1024px) 100vw, 50vw"
             className="object-cover transition duration-500 group-hover:scale-105"
           />
         ) : (
@@ -106,15 +130,15 @@ export function FeaturedNewsCard({ article }: { article: NewsArticle }) {
             </span>
           </div>
         )}
-        <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-[#E63946] px-3 py-1 text-xs font-bold text-white shadow-md">
+        <span className="absolute left-4 top-4 hidden items-center gap-1.5 rounded-full bg-[#C82834] px-3 py-1 text-xs font-bold text-white shadow-md lg:inline-flex">
           <Star className="h-3.5 w-3.5 fill-current" />
           প্রধান সংবাদ
         </span>
       </Link>
 
-      <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
+      <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-6 lg:p-7">
         <div>
-          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+          <div className="mb-3 hidden flex-wrap items-center gap-2.5 lg:flex">
             <span
               className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}
             >
@@ -126,16 +150,18 @@ export function FeaturedNewsCard({ article }: { article: NewsArticle }) {
             </span>
           </div>
 
-          <h3 className="text-xl font-bold leading-snug text-[#0D1B16] transition group-hover:text-[#006A4E] sm:text-2xl">
-            <Link href={href}>{article.title}</Link>
+          <h3 className="hidden text-xl font-bold leading-snug text-[#0D1B16] transition group-hover:text-[#006A4E] sm:text-2xl lg:block">
+            <Link href={href} prefetch={false}>
+              {article.title}
+            </Link>
           </h3>
 
-          <p className="mt-3 line-clamp-4 text-sm leading-relaxed text-slate-600 sm:text-base">
+          <p className="line-clamp-3 text-sm leading-relaxed text-slate-600 lg:mt-3 lg:line-clamp-4 sm:text-base">
             {article.excerpt}
           </p>
         </div>
 
-        <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+        <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
           <div className="text-xs text-slate-500">
             <span>লিখেছেন: </span>
             <span className="font-semibold text-slate-700">
@@ -144,7 +170,8 @@ export function FeaturedNewsCard({ article }: { article: NewsArticle }) {
           </div>
           <Link
             href={href}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#004D38] sm:text-sm"
+            prefetch={false}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#05513A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#033F2D] sm:text-sm"
           >
             <span>সম্পূর্ণ পড়ুন</span>
             <ArrowRight className="h-4 w-4" />

@@ -4,7 +4,7 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { EmergencyDirectoryClient } from "@/components/emergency/EmergencyDirectoryClient";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
@@ -19,8 +19,34 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function EmergencyServicesPage() {
+  const pageUrl = absoluteUrl("/emergency");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "জরুরি সেবা", item: pageUrl },
+        ],
+      },
+      {
+        "@type": "WebPage",
+        name: "জরুরি সেবা ও হেল্পলাইন — বাকলিয়া ও চট্টগ্রাম",
+        url: pageUrl,
+        description:
+          "বাকলিয়া থানা ও চট্টগ্রামবাসীর জন্য জরুরি সেবা নম্বর: ৯৯৯, বাকলিয়া থানা (01320-052626), স্বাস্থ্য বাতায়ন (১৬২৬৩), ফায়ার সার্ভিস (১০২), বিদ্যুৎ (১৬৯৯৯), গ্যাস (১৬৫১২), ওয়াসা (১৬১১৮) ও সিটি কর্পোরেশন (১৬১০৪)।",
+        inLanguage: "bn-BD",
+      },
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
       <PageViewTracker pagePath="/emergency" pageTitle="জরুরি সেবা ও হেল্পলাইন" />
       <PageBanner
         badge="EMERGENCY HELPLINE • ২৪/৭ জরুরি সেবা"

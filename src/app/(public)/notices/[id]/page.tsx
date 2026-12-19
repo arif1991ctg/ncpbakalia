@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, FileText, Paperclip } from "lucide-react";
 import { getNoticeById } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { formatBengaliDate, getPriorityMeta } from "@/lib/utils/bengali";
 import { isPdfAttachment } from "@/lib/utils/attachments";
 import { ShareButtons } from "@/components/news/ShareButtons";
@@ -84,8 +84,39 @@ async function NoticeDetailContent({
       ? `${attachmentUrl.split("#")[0]}#toolbar=0&navpanes=0`
       : null;
 
+  const pageUrl = absoluteUrl(`/notices/${encodeURIComponent(notice.id)}`);
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "নোটিশ বোর্ড", item: absoluteUrl("/notices") },
+          { "@type": "ListItem", position: 3, name: notice.title, item: pageUrl },
+        ],
+      },
+      {
+        "@type": "Article",
+        headline: notice.title,
+        url: pageUrl,
+        datePublished: notice.published_at || notice.created_at,
+        dateModified: notice.updated_at || notice.published_at || notice.created_at,
+        inLanguage: "bn-BD",
+        publisher: {
+          "@type": "Organization",
+          name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+        },
+      },
+    ],
+  };
+
   return (
     <article className="mx-auto max-w-4xl space-y-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
       <PageViewTracker
         pagePath={`/notices/${encodeURIComponent(notice.id)}`}
         pageTitle={notice.title}
