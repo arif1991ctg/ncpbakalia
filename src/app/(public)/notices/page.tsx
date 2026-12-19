@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import { getPublishedNotices } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
@@ -8,7 +8,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import { NoticesDirectoryClient } from "@/components/notices/NoticesDirectoryClient";
 import {
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -55,10 +54,8 @@ export default function NoticesPage() {
         subtitle="বাকলিয়া থানা কমিটির জরুরি ঘোষণা, সাংগঠনিক নির্দেশনা, সভার বিজ্ঞপ্তি ও প্রেস রিলিজ"
         breadcrumbLabel="নোটিশ বোর্ড"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={4} />}>
-          <NoticesContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-11 lg:px-8">
+        <NoticesContent />
       </div>
     </>
   );

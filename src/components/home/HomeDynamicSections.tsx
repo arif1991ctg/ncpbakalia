@@ -34,7 +34,7 @@ export async function HomeNoticeSpotlightSection() {
 
   const prioritized = [...res.data]
     .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
-    .slice(0, 4);
+    .slice(0, 10);
 
   return (
     <HomeNoticeSpotlight

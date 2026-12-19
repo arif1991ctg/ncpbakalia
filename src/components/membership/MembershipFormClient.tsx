@@ -11,9 +11,7 @@ import {
   ClipboardCheck,
   Copy,
   Download,
-  HeartHandshake,
   Loader2,
-  Lock,
   MapPin,
   MessageCircle,
   Printer,
@@ -92,6 +90,17 @@ interface SubmissionReceipt {
   message: string;
 }
 
+const INPUT_BASE =
+  "w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#0D1B16] transition placeholder:text-slate-400 focus:outline-hidden";
+
+function inputClass(hasError: boolean): string {
+  return `${INPUT_BASE} ${
+    hasError
+      ? "border-[#C82834] bg-red-50/30"
+      : "border-[#D7E4DE] focus:border-[#05513A] focus:ring-2 focus:ring-[#05513A]/10"
+  }`;
+}
+
 export function MembershipFormClient() {
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [fieldErrors, setFieldErrors] = useState<
@@ -132,7 +141,7 @@ export function MembershipFormClient() {
 
     try {
       if (file.size > 10 * 1024 * 1024) {
-        throw new Error("ছবির সাইজ সর্বোচ্চ ১০ মেগাবাইট হতে পারবে।");
+        throw new Error("ছবির সাইজ সর্বোচ্চ ১০ MB।");
       }
 
       const { blob, filename } = await prepareImageBlob(file, true);
@@ -150,7 +159,7 @@ export function MembershipFormClient() {
       } | null;
 
       if (!res.ok || !json?.success || !json.url) {
-        throw new Error(json?.message || "ছবি আপলোড করতে সমস্যা হয়েছে।");
+        throw new Error(json?.message || "ছবি আপলোড করা যায়নি।");
       }
 
       updateField("photo_url", json.url);
@@ -169,7 +178,7 @@ export function MembershipFormClient() {
     setGlobalError(null);
 
     if (photoUploading) {
-      setGlobalError("ছবি আপলোড সম্পন্ন হওয়া পর্যন্ত অনুগ্রহ করে অপেক্ষা করুন।");
+      setGlobalError("ছবি আপলোড শেষ হওয়া পর্যন্ত অপেক্ষা করুন।");
       return;
     }
 
@@ -201,8 +210,7 @@ export function MembershipFormClient() {
       if (!res.ok || !json?.success || !json.applicationId) {
         if (json?.fieldErrors) setFieldErrors(json.fieldErrors);
         setGlobalError(
-          json?.message ||
-            "আবেদন জমা দিতে সমস্যা হয়েছে। অনুগ্রহ করে তথ্যগুলো যাচাই করে আবার চেষ্টা করুন।"
+          json?.message || "তথ্য যাচাই করে আবার চেষ্টা করুন।"
         );
         return;
       }
@@ -218,9 +226,7 @@ export function MembershipFormClient() {
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      setGlobalError(
-        "নেটওয়ার্ক সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
-      );
+      setGlobalError("নেটওয়ার্ক সমস্যা। আবার চেষ্টা করুন।");
     } finally {
       setSubmitting(false);
     }
@@ -238,18 +244,16 @@ export function MembershipFormClient() {
   const handleDownloadReceipt = () => {
     if (!receipt) return;
     const text = [
-      "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
-      "সদস্যপদ আবেদন প্রাপ্তি রসিদ (Membership Application Receipt)",
-      "==========================================================",
-      `আবেদন আইডি (Application ID): ${receipt.applicationId}`,
-      `আবেদনকারীর নাম: ${receipt.fullName}`,
+      "এনসিপি — বাকলিয়া থানা কমিটি",
+      "সদস্যপদ আবেদন রসিদ",
+      "========================",
+      `আবেদন আইডি: ${receipt.applicationId}`,
+      `নাম: ${receipt.fullName}`,
       `ওয়ার্ড: ${getWardLabelBn(receipt.ward)}`,
-      `জমার তারিখ: ${formatBengaliDate(receipt.submittedAt)}`,
-      "বর্তমান অবস্থা: অপেক্ষমাণ (Pending)",
+      `তারিখ: ${formatBengaliDate(receipt.submittedAt)}`,
+      "অবস্থা: অপেক্ষমাণ (Pending)",
       "",
-      receipt.message,
-      "",
-      "আবেদন ট্র্যাক করতে ভিজিট করুন: /join/track",
+      "ট্র্যাক করুন: /join/track",
     ].join("\n");
 
     const blob = new Blob(["\uFEFF" + text], {
@@ -269,59 +273,53 @@ export function MembershipFormClient() {
     return (
       <div
         data-testid="membership-success-card"
-        className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-xl"
+        className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-lg"
       >
-        <div className="h-2 w-full bg-gradient-to-r from-[#006A4E] via-[#10B981] to-[#E63946]" />
-        <div className="space-y-6 p-6 text-center sm:p-10">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-[#006A4E] shadow-xs">
-            <CheckCircle2 className="h-9 w-9" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#05513A] via-emerald-400 to-[#C82834]" />
+        <div className="space-y-5 p-6 text-center sm:p-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-[#05513A]">
+            <CheckCircle2 className="h-8 w-8" />
           </div>
 
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-extrabold text-[#006A4E]">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-[#044532]">
               <ClipboardCheck className="h-3.5 w-3.5" />
-              <span>আবেদন গৃহীত হয়েছে</span>
+              <span>আবেদন সম্পন্ন</span>
             </span>
-            <h2 className="text-xl font-extrabold text-[#0D1B16] sm:text-2xl">
+            <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
               {receipt.message}
             </h2>
-            <p className="text-xs text-slate-600 sm:text-sm">
-              ভবিষ্যতে আপনার আবেদনের অবস্থা যাচাই করার জন্য নিচের ইউনিক আবেদন
-              আইডিটি সংরক্ষণ করুন।
-            </p>
           </div>
 
-          <div className="rounded-2xl border-2 border-dashed border-[#006A4E]/35 bg-[#F4F9F6] p-5">
-            <div className="text-xs font-bold tracking-wider text-slate-600 uppercase">
-              আপনার আবেদন আইডি (Application ID)
+          <div className="rounded-2xl border border-dashed border-[#05513A]/35 bg-[#F4F9F6] p-4">
+            <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              আবেদন আইডি
             </div>
             <div
               data-testid="submitted-application-id"
-              className="mt-1.5 select-all font-mono text-2xl font-black tracking-wider text-[#004D38] sm:text-3xl"
+              className="mt-1 select-all font-mono text-2xl font-black tracking-wider text-[#033F2D]"
             >
               {receipt.applicationId}
             </div>
-            <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-600">
-              <span>আবেদনকারী: {receipt.fullName}</span>
-              <span>•</span>
-              <span>{getWardLabelBn(receipt.ward)}</span>
+            <div className="mt-1.5 text-xs font-semibold text-slate-600">
+              {receipt.fullName} • {getWardLabelBn(receipt.ward)}
             </div>
 
-            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 type="button"
                 onClick={handleCopyId}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004D38]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#05513A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#033F2D]"
               >
                 {copiedId ? (
                   <>
                     <Check className="h-3.5 w-3.5" />
-                    <span>কপি হয়েছে!</span>
+                    <span>কপি হয়েছে</span>
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    <span>আইডি কপি করুন</span>
+                    <span>আইডি কপি</span>
                   </>
                 )}
               </button>
@@ -329,10 +327,10 @@ export function MembershipFormClient() {
               <button
                 type="button"
                 onClick={handleDownloadReceipt}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/25 bg-white px-4 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D7E4DE] bg-white px-4 py-2 text-xs font-bold text-[#044532] transition hover:bg-emerald-50"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>রসিদ সংরক্ষণ</span>
+                <span>রসিদ ডাউনলোড</span>
               </button>
 
               <button
@@ -341,24 +339,24 @@ export function MembershipFormClient() {
                 className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
               >
                 <Printer className="h-3.5 w-3.5" />
-                <span>প্রিন্ট করুন</span>
+                <span>প্রিন্ট</span>
               </button>
             </div>
           </div>
 
-          <div className="flex flex-col justify-center gap-3 pt-2 sm:flex-row">
+          <div className="flex flex-col justify-center gap-2.5 sm:flex-row">
             <Link
               href={`/join/track?id=${encodeURIComponent(receipt.applicationId)}`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#E63946] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-[#C81E2B]"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C82834] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#B21F2A] sm:text-sm"
             >
               <Search className="h-4 w-4" />
-              <span>আবেদনের অবস্থা ট্র্যাক করুন</span>
+              <span>আবেদন ট্র্যাক করুন</span>
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center justify-center rounded-xl border border-[#DBE7E1] bg-white px-5 py-3 text-sm font-bold text-[#004D38] transition hover:bg-[#F4F8F6]"
+              className="inline-flex items-center justify-center rounded-xl border border-[#D7E4DE] bg-white px-5 py-2.5 text-xs font-bold text-[#044532] transition hover:bg-[#F5F9F7] sm:text-sm"
             >
-              হোমপেজে ফিরে যান
+              হোমপেজ
             </Link>
           </div>
         </div>
@@ -367,34 +365,30 @@ export function MembershipFormClient() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Mode Switcher Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#DBE7E1] bg-white p-3 shadow-2xs sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-3.5 py-2 text-xs font-bold text-white sm:text-sm">
-            <User className="h-4 w-4" />
-            <span>নতুন সদস্য আবেদন</span>
-          </span>
-          <Link
-            href="/join/track"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] px-3.5 py-2 text-xs font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50 sm:text-sm"
-          >
-            <Search className="h-4 w-4" />
-            <span>আবেদন ট্র্যাক করুন</span>
-          </Link>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 sm:text-xs">
-          <Lock className="h-3.5 w-3.5 text-[#006A4E]" />
-          <span>তথ্য সুরক্ষিত ও এনক্রিপ্টেড</span>
-        </div>
+    <div className="space-y-4">
+      {/* Compact Segmented Mode Switcher */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#D7E4DE] bg-white p-1.5 shadow-2xs sm:inline-grid sm:w-auto sm:grid-cols-2">
+        <span className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#05513A] px-4 py-2 text-xs font-extrabold text-white sm:text-sm">
+          <User className="h-3.5 w-3.5" />
+          <span>নতুন আবেদন</span>
+        </span>
+        <Link
+          href="/join/track"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-slate-600 transition hover:bg-[#F4F8F6] hover:text-[#044532] sm:text-sm"
+        >
+          <Search className="h-3.5 w-3.5" />
+          <span>আবেদন ট্র্যাক</span>
+        </Link>
       </div>
 
+      {/* Main Clean Single-Surface Application Form */}
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="space-y-5 rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-sm sm:space-y-6 sm:p-8"
+        className="overflow-hidden rounded-2xl border border-[#D7E4DE] bg-white shadow-sm sm:rounded-3xl"
       >
+        <div className="h-1 w-full bg-gradient-to-r from-[#05513A] via-emerald-500 to-[#C82834]" />
+
         {/* Honeypot anti-bot field */}
         <div className="sr-only" aria-hidden="true">
           <label htmlFor="website_url">Website</label>
@@ -409,70 +403,84 @@ export function MembershipFormClient() {
           />
         </div>
 
-        {globalError && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-2xl border border-[#E63946]/35 bg-red-50 p-3.5 text-xs font-semibold text-red-900 sm:p-4 sm:text-sm"
-          >
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#E63946]" />
-            <span>{globalError}</span>
-          </div>
-        )}
-
-        {/* Section 1: Personal Info + Mandatory Photo Upload */}
-        <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
-          <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
+        {/* Compact 3-Step Visual Context Strip */}
+        <div className="grid grid-cols-3 divide-x divide-[#E7F0EC] border-b border-[#E7F0EC] bg-[#F7FAF8] text-center text-[11px] font-bold text-[#044532] sm:text-xs">
+          <div className="flex items-center justify-center gap-1.5 py-2.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#05513A] text-[10px] text-white">
               ১
             </span>
-            <div>
-              <h2 className="text-base font-extrabold text-[#0D1B16] sm:text-lg">
-                ব্যক্তিগত তথ্য ও ছবি (Personal Info)
-              </h2>
-              <p className="text-xs text-slate-500">
-                আবেদনকারীর স্পষ্ট ছবি ও মৌলিক পরিচিতি
-              </p>
-            </div>
+            <span>ব্যক্তিগত ও ছবি</span>
           </div>
+          <div className="flex items-center justify-center gap-1.5 py-2.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#05513A] text-[10px] text-white">
+              ২
+            </span>
+            <span>যোগাযোগ ও ওয়ার্ড</span>
+          </div>
+          <div className="flex items-center justify-center gap-1.5 py-2.5">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#05513A] text-[10px] text-white">
+              ৩
+            </span>
+            <span>পেশা ও জমা</span>
+          </div>
+        </div>
 
-          {/* Mandatory Photo Upload Card */}
-          <div
-            className={`rounded-2xl border p-4 transition ${
-              fieldErrors.photo_url || photoError
-                ? "border-[#E63946] bg-red-50/40"
-                : form.photo_url
-                ? "border-emerald-300 bg-emerald-50/40"
-                : "border-dashed border-[#006A4E]/40 bg-white"
-            }`}
-          >
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
-              <div className="relative flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#DBE7E1] bg-[#F4F8F6] shadow-2xs">
+        <div className="divide-y divide-[#E7F0EC]">
+          {globalError && (
+            <div className="px-4 pt-4 sm:px-7">
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[#C82834]/30 bg-red-50 p-3 text-xs font-semibold text-red-900"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#C82834]" />
+                <span>{globalError}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Step 1: Photo & Personal Info */}
+          <section className="space-y-4 p-4 sm:p-7">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#033F2D] sm:text-base">
+              <User className="h-4 w-4 text-[#05513A]" />
+              <h2>ব্যক্তিগত তথ্য ও ছবি</h2>
+            </div>
+
+            {/* Compact Photo Picker */}
+            <div
+              className={`flex items-center gap-3.5 rounded-2xl border p-3 transition sm:gap-4 sm:p-3.5 ${
+                fieldErrors.photo_url || photoError
+                  ? "border-[#C82834] bg-red-50/30"
+                  : form.photo_url
+                    ? "border-emerald-300 bg-emerald-50/40"
+                    : "border-dashed border-[#05513A]/35 bg-[#F8FBFA]"
+              }`}
+            >
+              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D7E4DE] bg-white sm:h-22 sm:w-22">
                 {form.photo_url ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={form.photo_url}
                     alt="আবেদনকারীর ছবি"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover object-top"
                   />
                 ) : (
-                  <Camera className="h-8 w-8 text-[#006A4E]/45" />
+                  <Camera className="h-7 w-7 text-[#05513A]/40" />
                 )}
                 {photoUploading && (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
-                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <Loader2 className="h-5 w-5 animate-spin" />
                   </div>
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
-                <div>
-                  <div className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
-                    আবেদনকারীর ছবি আপলোড (পাসপোর্ট / পরিষ্কার মুখমণ্ডল){" "}
-                    <span className="text-[#E63946]">*</span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    JPG, PNG বা WebP ফরম্যাটে পরিষ্কার ছবি আপলোড করুন (বাধ্যতামূলক)।
-                  </p>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-extrabold text-[#0D1B16] sm:text-sm">
+                    ছবি আপলোড <span className="text-[#C82834]">*</span>
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    JPG / PNG / WebP
+                  </span>
                 </div>
 
                 <input
@@ -484,13 +492,13 @@ export function MembershipFormClient() {
                   className="hidden"
                 />
 
-                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={photoUploading}
                     onClick={() => fileInputRef.current?.click()}
                     data-testid="upload-photo-btn"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-[#004D38] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#05513A] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#033F2D] disabled:opacity-60"
                   >
                     {photoUploading ? (
                       <>
@@ -501,609 +509,516 @@ export function MembershipFormClient() {
                       <>
                         <Upload className="h-3.5 w-3.5" />
                         <span>
-                          {form.photo_url ? "ছবি পরিবর্তন করুন" : "ছবি নির্বাচন করুন"}
+                          {form.photo_url ? "পরিবর্তন করুন" : "ছবি নির্বাচন করুন"}
                         </span>
                       </>
                     )}
                   </button>
-
                   {form.photo_url && !photoUploading && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>ছবি সংযুক্ত হয়েছে</span>
+                      <span>সংযুক্ত</span>
                     </span>
                   )}
                 </div>
 
                 {(photoError || fieldErrors.photo_url) && (
-                  <p className="text-xs font-semibold text-[#E63946]">
+                  <p className="text-[11px] font-semibold text-[#C82834]">
                     {photoError || fieldErrors.photo_url}
                   </p>
                 )}
               </div>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="full_name"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                পূর্ণ নাম (Full Name) <span className="text-[#E63946]">*</span>
-              </label>
-              <input
-                id="full_name"
-                type="text"
-                required
-                value={form.full_name}
-                onChange={(e) => updateField("full_name", e.target.value)}
-                placeholder="এনআইডি/সনদ অনুযায়ী আপনার পূর্ণ নাম লিখুন"
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm transition focus:bg-white focus:outline-hidden ${
-                  fieldErrors.full_name
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.full_name && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.full_name}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="father_name"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                পিতার নাম (ঐচ্ছিক)
-              </label>
-              <input
-                id="father_name"
-                type="text"
-                value={form.father_name}
-                onChange={(e) => updateField("father_name", e.target.value)}
-                placeholder="পিতার নাম লিখুন"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="mother_name"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                মাতার নাম (ঐচ্ছিক)
-              </label>
-              <input
-                id="mother_name"
-                type="text"
-                value={form.mother_name}
-                onChange={(e) => updateField("mother_name", e.target.value)}
-                placeholder="মাতার নাম লিখুন"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="date_of_birth"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                জন্মতারিখ (Date of Birth){" "}
-                <span className="text-[#E63946]">*</span>
-              </label>
-              <input
-                id="date_of_birth"
-                type="date"
-                required
-                value={form.date_of_birth}
-                onChange={(e) => updateField("date_of_birth", e.target.value)}
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                  fieldErrors.date_of_birth || isUnder18
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.date_of_birth && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.date_of_birth}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                গণনাকৃত বয়স (Age)
-              </label>
-              <div
-                data-testid="calculated-age-box"
-                className={`flex min-h-[42px] items-center rounded-xl border px-3.5 py-2 text-sm font-bold ${
-                  computedAge === null
-                    ? "border-[#DBE7E1] bg-slate-50 text-slate-500"
-                    : isUnder18
-                    ? "border-[#E63946]/40 bg-red-50 text-[#C81E2B]"
-                    : "border-emerald-200 bg-emerald-50 text-[#004D38]"
-                }`}
-              >
-                {computedAge === null
-                  ? "জন্মতারিখ দিলে বয়স হিসাব হবে"
-                  : `${toBengaliDigits(computedAge)} বছর ${
-                      isUnder18 ? "(১৮ বছরের কম)" : "✓"
-                    }`}
-              </div>
-            </div>
-          </div>
-
-          {isUnder18 && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-[#E63946]/35 bg-red-50 p-3.5 text-xs font-semibold text-red-900"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
-              <span>
-                পূর্ণাঙ্গ সদস্যপদের জন্য আবেদনকারীর বয়স কমপক্ষে ১৮ বছর হতে হবে।
-                ১৮ বছরের কম বয়সী আবেদনকারীর আবেদন এই ফর্মে গ্রহণযোগ্য নয়।
-              </span>
-            </div>
-          )}
-
-          {/* Clean Optional NID/BRC Field Without Bloated Text */}
-          <div className="grid gap-3 border-t border-[#E6EFEA] pt-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="identity_type"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                NID / জন্ম নিবন্ধন (ঐচ্ছিক)
-              </label>
-              <select
-                id="identity_type"
-                value={form.identity_type}
-                onChange={(e) =>
-                  updateField(
-                    "identity_type",
-                    e.target.value as MembershipIdentityType
-                  )
-                }
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0D1B16] focus:border-[#006A4E] focus:outline-hidden"
-              >
-                <option value="none">নির্বাচন করুন (ঐচ্ছিক)</option>
-                <option value="nid">জাতীয় পরিচয়পত্র (NID)</option>
-                <option value="brc">জন্ম নিবন্ধন (BRC)</option>
-              </select>
-            </div>
-
-            {form.identity_type !== "none" && (
-              <div>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="sm:col-span-2">
                 <label
-                  htmlFor="identity_number"
-                  className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
+                  htmlFor="full_name"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
                 >
-                  {form.identity_type === "nid"
-                    ? "NID নম্বর (ঐচ্ছিক)"
-                    : "জন্ম নিবন্ধন নম্বর (ঐচ্ছিক)"}
+                  পূর্ণ নাম <span className="text-[#C82834]">*</span>
                 </label>
                 <input
-                  id="identity_number"
+                  id="full_name"
                   type="text"
-                  inputMode="numeric"
-                  value={form.identity_number}
-                  onChange={(e) => updateField("identity_number", e.target.value)}
-                  placeholder="নম্বর লিখুন (ঐচ্ছিক)"
-                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                    fieldErrors.identity_number
-                      ? "border-[#E63946] bg-red-50/40"
-                      : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                  }`}
+                  required
+                  value={form.full_name}
+                  onChange={(e) => updateField("full_name", e.target.value)}
+                  placeholder="আপনার পূর্ণ নাম"
+                  className={inputClass(Boolean(fieldErrors.full_name))}
                 />
-                {fieldErrors.identity_number && (
-                  <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                    {fieldErrors.identity_number}
+                {fieldErrors.full_name && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.full_name}
                   </p>
                 )}
               </div>
-            )}
-          </div>
-        </section>
 
-        {/* Section 2: Contact, WhatsApp & Ward Selection */}
-        <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
-          <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
-              ২
-            </span>
-            <div>
-              <h2 className="flex items-center gap-1.5 text-base font-extrabold text-[#0D1B16] sm:text-lg">
-                <MapPin className="h-4 w-4 text-[#006A4E]" />
-                <span>যোগাযোগ, হোয়াটসঅ্যাপ ও ওয়ার্ড তথ্য</span>
-              </h2>
-              <p className="text-xs text-slate-500">
-                সঠিক মোবাইল/হোয়াটসঅ্যাপ ও বাকলিয়া থানার ওয়ার্ড নির্বাচন করুন
-              </p>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="mobile"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                মোবাইল নম্বর (বাংলাদেশ){" "}
-                <span className="text-[#E63946]">*</span>
-              </label>
-              <input
-                id="mobile"
-                type="tel"
-                inputMode="tel"
-                required
-                value={form.mobile}
-                onChange={(e) => updateField("mobile", e.target.value)}
-                placeholder="01XXXXXXXXX"
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                  fieldErrors.mobile
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.mobile && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.mobile}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                ইমেইল ঠিকানা (ঐচ্ছিক)
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={form.email}
-                onChange={(e) => updateField("email", e.target.value)}
-                placeholder="example@email.com"
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                  fieldErrors.email
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.email && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            {/* WhatsApp Number Option */}
-            <div className="space-y-2.5 rounded-xl border border-[#DBE7E1] bg-white p-3.5 sm:col-span-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-[#004D38] sm:text-sm">
-                <MessageCircle className="h-4 w-4 text-emerald-600" />
-                <span>হোয়াটসঅ্যাপ নম্বর অপশন (WhatsApp)</span>
+              <div>
+                <label
+                  htmlFor="father_name"
+                  className="mb-1 flex items-center justify-between text-xs font-bold text-[#0D1B16]"
+                >
+                  <span>পিতার নাম</span>
+                  <span className="font-normal text-slate-400">ঐচ্ছিক</span>
+                </label>
+                <input
+                  id="father_name"
+                  type="text"
+                  value={form.father_name}
+                  onChange={(e) => updateField("father_name", e.target.value)}
+                  placeholder="পিতার নাম"
+                  className={inputClass(false)}
+                />
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-3">
-                {[
-                  {
-                    value: "same" as const,
-                    label: "উপরের মোবাইল নম্বরটিই হোয়াটসঅ্যাপ",
-                  },
-                  {
-                    value: "other" as const,
-                    label: "ভিন্ন হোয়াটসঅ্যাপ নম্বর আছে",
-                  },
-                  {
-                    value: "none" as const,
-                    label: "হোয়াটসঅ্যাপ নেই",
-                  },
-                ].map((opt) => {
-                  const selected = form.whatsapp_mode === opt.value;
-                  return (
-                    <label
-                      key={opt.value}
-                      className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                        selected
-                          ? "border-[#006A4E] bg-[#006A4E]/8 text-[#004D38]"
-                          : "border-[#DBE7E1] bg-[#F8FBFA] text-slate-700 hover:border-[#006A4E]/40"
+              <div>
+                <label
+                  htmlFor="mother_name"
+                  className="mb-1 flex items-center justify-between text-xs font-bold text-[#0D1B16]"
+                >
+                  <span>মাতার নাম</span>
+                  <span className="font-normal text-slate-400">ঐচ্ছিক</span>
+                </label>
+                <input
+                  id="mother_name"
+                  type="text"
+                  value={form.mother_name}
+                  onChange={(e) => updateField("mother_name", e.target.value)}
+                  placeholder="মাতার নাম"
+                  className={inputClass(false)}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="date_of_birth"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                >
+                  জন্মতারিখ <span className="text-[#C82834]">*</span>
+                </label>
+                <input
+                  id="date_of_birth"
+                  type="date"
+                  required
+                  value={form.date_of_birth}
+                  onChange={(e) => updateField("date_of_birth", e.target.value)}
+                  className={inputClass(
+                    Boolean(fieldErrors.date_of_birth || isUnder18)
+                  )}
+                />
+                {fieldErrors.date_of_birth && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.date_of_birth}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
+                  বয়স
+                </label>
+                <div
+                  data-testid="calculated-age-box"
+                  className={`flex min-h-[42px] items-center rounded-xl border px-3.5 text-sm font-bold ${
+                    computedAge === null
+                      ? "border-[#E1ECE7] bg-slate-50 text-slate-400"
+                      : isUnder18
+                        ? "border-[#C82834]/35 bg-red-50 text-[#B21F2A]"
+                        : "border-emerald-200 bg-emerald-50 text-[#033F2D]"
+                  }`}
+                >
+                  {computedAge === null
+                    ? "স্বয়ংক্রিয় হিসাব"
+                    : `${toBengaliDigits(computedAge)} বছর ${
+                        isUnder18 ? "(১৮ বছরের কম)" : "✓"
                       }`}
-                    >
-                      <input
-                        type="radio"
-                        name="whatsapp_mode"
-                        value={opt.value}
-                        checked={selected}
-                        onChange={() => updateField("whatsapp_mode", opt.value)}
-                        className="h-4 w-4 accent-[#006A4E]"
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  );
-                })}
+                </div>
               </div>
 
-              {form.whatsapp_mode === "other" && (
-                <div className="pt-1 sm:max-w-sm">
+              {isUnder18 && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-xl border border-[#C82834]/30 bg-red-50 p-3 text-xs font-semibold text-red-900 sm:col-span-2"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 text-[#C82834]" />
+                  <span>সদস্যপদের জন্য বয়স কমপক্ষে ১৮ বছর হতে হবে।</span>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="identity_type"
+                  className="mb-1 flex items-center justify-between text-xs font-bold text-[#0D1B16]"
+                >
+                  <span>NID / জন্ম নিবন্ধন</span>
+                  <span className="font-normal text-slate-400">ঐচ্ছিক</span>
+                </label>
+                <select
+                  id="identity_type"
+                  value={form.identity_type}
+                  onChange={(e) =>
+                    updateField(
+                      "identity_type",
+                      e.target.value as MembershipIdentityType
+                    )
+                  }
+                  className={inputClass(false)}
+                >
+                  <option value="none">প্রযোজ্য নয় / বাদ দিন</option>
+                  <option value="nid">জাতীয় পরিচয়পত্র (NID)</option>
+                  <option value="brc">জন্ম নিবন্ধন (BRC)</option>
+                </select>
+              </div>
+
+              {form.identity_type !== "none" && (
+                <div>
                   <label
-                    htmlFor="whatsapp_number"
+                    htmlFor="identity_number"
                     className="mb-1 block text-xs font-bold text-[#0D1B16]"
                   >
-                    ভিন্ন হোয়াটসঅ্যাপ নম্বর{" "}
-                    <span className="text-[#E63946]">*</span>
+                    {form.identity_type === "nid" ? "NID নম্বর" : "BRC নম্বর"}
                   </label>
                   <input
-                    id="whatsapp_number"
-                    type="tel"
-                    inputMode="tel"
-                    value={form.whatsapp_number}
+                    id="identity_number"
+                    type="text"
+                    inputMode="numeric"
+                    value={form.identity_number}
                     onChange={(e) =>
-                      updateField("whatsapp_number", e.target.value)
+                      updateField("identity_number", e.target.value)
                     }
-                    placeholder="01XXXXXXXXX"
-                    className={`w-full rounded-xl border px-3.5 py-2 text-sm focus:outline-hidden ${
-                      fieldErrors.whatsapp_number
-                        ? "border-[#E63946] bg-red-50/40"
-                        : "border-[#DBE7E1] bg-[#F8FBFA] focus:border-[#006A4E]"
-                    }`}
+                    placeholder="নম্বর লিখুন"
+                    className={inputClass(Boolean(fieldErrors.identity_number))}
                   />
-                  {fieldErrors.whatsapp_number && (
-                    <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                      {fieldErrors.whatsapp_number}
+                  {fieldErrors.identity_number && (
+                    <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                      {fieldErrors.identity_number}
                     </p>
                   )}
                 </div>
               )}
             </div>
+          </section>
 
-            <div>
+          {/* Step 2: Contact & Ward */}
+          <section className="space-y-4 p-4 sm:p-7">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#033F2D] sm:text-base">
+              <MapPin className="h-4 w-4 text-[#05513A]" />
+              <h2>যোগাযোগ ও ওয়ার্ড</h2>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="mobile"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                >
+                  মোবাইল নম্বর <span className="text-[#C82834]">*</span>
+                </label>
+                <input
+                  id="mobile"
+                  type="tel"
+                  inputMode="tel"
+                  required
+                  value={form.mobile}
+                  onChange={(e) => updateField("mobile", e.target.value)}
+                  placeholder="01XXXXXXXXX"
+                  className={inputClass(Boolean(fieldErrors.mobile))}
+                />
+                {fieldErrors.mobile && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.mobile}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="email"
+                  className="mb-1 flex items-center justify-between text-xs font-bold text-[#0D1B16]"
+                >
+                  <span>ইমেইল</span>
+                  <span className="font-normal text-slate-400">ঐচ্ছিক</span>
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => updateField("email", e.target.value)}
+                  placeholder="example@email.com"
+                  className={inputClass(Boolean(fieldErrors.email))}
+                />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.email}
+                  </p>
+                )}
+              </div>
+
+              {/* Compact WhatsApp Segmented Options */}
+              <div className="space-y-2 sm:col-span-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0D1B16]">
+                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>হোয়াটসঅ্যাপ</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: "same" as const, label: "একই নম্বর" },
+                    { value: "other" as const, label: "ভিন্ন নম্বর" },
+                    { value: "none" as const, label: "নেই" },
+                  ].map((opt) => {
+                    const selected = form.whatsapp_mode === opt.value;
+                    return (
+                      <label
+                        key={opt.value}
+                        className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition ${
+                          selected
+                            ? "border-[#05513A] bg-[#05513A]/10 text-[#033F2D]"
+                            : "border-[#D7E4DE] bg-[#F8FBFA] text-slate-600 hover:border-[#05513A]/40"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="whatsapp_mode"
+                          value={opt.value}
+                          checked={selected}
+                          onChange={() =>
+                            updateField("whatsapp_mode", opt.value)
+                          }
+                          className="h-3.5 w-3.5 accent-[#05513A]"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {form.whatsapp_mode === "other" && (
+                  <div className="pt-1 sm:max-w-xs">
+                    <input
+                      id="whatsapp_number"
+                      type="tel"
+                      inputMode="tel"
+                      value={form.whatsapp_number}
+                      onChange={(e) =>
+                        updateField("whatsapp_number", e.target.value)
+                      }
+                      placeholder="হোয়াটসঅ্যাপ নম্বর (01XXXXXXXXX)"
+                      className={inputClass(
+                        Boolean(fieldErrors.whatsapp_number)
+                      )}
+                    />
+                    {fieldErrors.whatsapp_number && (
+                      <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                        {fieldErrors.whatsapp_number}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ward"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                >
+                  ওয়ার্ড <span className="text-[#C82834]">*</span>
+                </label>
+                <select
+                  id="ward"
+                  required
+                  value={form.ward}
+                  onChange={(e) =>
+                    updateField("ward", e.target.value as MembershipWard | "")
+                  }
+                  className={inputClass(Boolean(fieldErrors.ward))}
+                >
+                  <option value="">ওয়ার্ড নির্বাচন করুন</option>
+                  {MEMBERSHIP_WARD_OPTIONS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.ward && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.ward}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="area_name"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                >
+                  এলাকা <span className="text-[#C82834]">*</span>
+                </label>
+                <input
+                  id="area_name"
+                  type="text"
+                  required
+                  value={form.area_name}
+                  onChange={(e) => updateField("area_name", e.target.value)}
+                  placeholder="যেমন: কালামিয়ার বাজার"
+                  className={inputClass(Boolean(fieldErrors.area_name))}
+                />
+                {fieldErrors.area_name && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.area_name}
+                  </p>
+                )}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="present_address"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
+                >
+                  বর্তমান ঠিকানা <span className="text-[#C82834]">*</span>
+                </label>
+                <textarea
+                  id="present_address"
+                  rows={2}
+                  required
+                  value={form.present_address}
+                  onChange={(e) =>
+                    updateField("present_address", e.target.value)
+                  }
+                  placeholder="বাসা/রোড, বাকলিয়া, চট্টগ্রাম"
+                  className={inputClass(Boolean(fieldErrors.present_address))}
+                />
+                {fieldErrors.present_address && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.present_address}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Step 3: Profession & Interest */}
+          <section className="space-y-4 p-4 sm:p-7">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#033F2D] sm:text-base">
+              <Briefcase className="h-4 w-4 text-[#05513A]" />
+              <h2>পেশা ও আগ্রহ</h2>
+            </div>
+
+            <div className="sm:max-w-sm">
               <label
-                htmlFor="ward"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
+                htmlFor="profession"
+                className="mb-1 block text-xs font-bold text-[#0D1B16]"
               >
-                ওয়ার্ড নির্বাচন (Ward Selection){" "}
-                <span className="text-[#E63946]">*</span>
+                পেশা <span className="text-[#C82834]">*</span>
               </label>
               <select
-                id="ward"
+                id="profession"
                 required
-                value={form.ward}
+                value={form.profession}
                 onChange={(e) =>
-                  updateField("ward", e.target.value as MembershipWard | "")
+                  updateField(
+                    "profession",
+                    e.target.value as MembershipProfession | ""
+                  )
                 }
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-hidden ${
-                  fieldErrors.ward
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
+                className={inputClass(Boolean(fieldErrors.profession))}
               >
-                <option value="">-- ওয়ার্ড নির্বাচন করুন --</option>
-                {MEMBERSHIP_WARD_OPTIONS.map((w) => (
-                  <option key={w.value} value={w.value}>
-                    {w.label}
+                <option value="">পেশা নির্বাচন করুন</option>
+                {MEMBERSHIP_PROFESSION_OPTIONS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
                   </option>
                 ))}
               </select>
-              {fieldErrors.ward && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.ward}
+              {fieldErrors.profession && (
+                <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                  {fieldErrors.profession}
                 </p>
               )}
             </div>
 
-            <div>
-              <label
-                htmlFor="area_name"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                এলাকার নাম (Area Name){" "}
-                <span className="text-[#E63946]">*</span>
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-[#0D1B16]">
+                আগ্রহের ক্ষেত্র <span className="text-[#C82834]">*</span>
               </label>
-              <input
-                id="area_name"
-                type="text"
-                required
-                value={form.area_name}
-                onChange={(e) => updateField("area_name", e.target.value)}
-                placeholder="যেমন: কালামিয়ার বাজার / মিয়াখান নগর"
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                  fieldErrors.area_name
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.area_name && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.area_name}
-                </p>
-              )}
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="present_address"
-                className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-              >
-                বর্তমান ঠিকানা (Present Address){" "}
-                <span className="text-[#E63946]">*</span>
-              </label>
-              <textarea
-                id="present_address"
-                rows={2}
-                required
-                value={form.present_address}
-                onChange={(e) => updateField("present_address", e.target.value)}
-                placeholder="বাসা/হোল্ডিং নম্বর, রোড, মহল্লা, বাকলিয়া, চট্টগ্রাম"
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-hidden ${
-                  fieldErrors.present_address
-                    ? "border-[#E63946] bg-red-50/40"
-                    : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-                }`}
-              />
-              {fieldErrors.present_address && (
-                <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                  {fieldErrors.present_address}
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Section 3: Profession & Organizational Interest */}
-        <section className="space-y-4 rounded-2xl border border-[#E6EFEA] bg-[#FAFCFB] p-4 sm:p-6">
-          <div className="flex items-center gap-2.5 border-b border-[#E6EFEA] pb-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#006A4E] text-xs font-extrabold text-white">
-              ৩
-            </span>
-            <div>
-              <h2 className="flex items-center gap-1.5 text-base font-extrabold text-[#0D1B16] sm:text-lg">
-                <Briefcase className="h-4 w-4 text-[#006A4E]" />
-                <span>পেশাগত ও সাংগঠনিক তথ্য</span>
-              </h2>
-              <p className="text-xs text-slate-500">
-                আপনার পেশা এবং সাংগঠনিক আগ্রহের ক্ষেত্র নির্বাচন করুন
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <label
-              htmlFor="profession"
-              className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm"
-            >
-              পেশা (Profession) <span className="text-[#E63946]">*</span>
-            </label>
-            <select
-              id="profession"
-              required
-              value={form.profession}
-              onChange={(e) =>
-                updateField(
-                  "profession",
-                  e.target.value as MembershipProfession | ""
-                )
-              }
-              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-semibold focus:outline-hidden sm:max-w-md ${
-                fieldErrors.profession
-                  ? "border-[#E63946] bg-red-50/40"
-                  : "border-[#DBE7E1] bg-white focus:border-[#006A4E]"
-              }`}
-            >
-              <option value="">-- পেশা নির্বাচন করুন --</option>
-              {MEMBERSHIP_PROFESSION_OPTIONS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.profession && (
-              <p className="mt-1 text-xs font-semibold text-[#E63946]">
-                {fieldErrors.profession}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-[#0D1B16] sm:text-sm">
-              সাংগঠনিক আগ্রহের ক্ষেত্র (Interested In){" "}
-              <span className="text-[#E63946]">*</span>
-            </label>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {MEMBERSHIP_INTEREST_OPTIONS.map((opt) => {
-                const selected = form.interested_in === opt.value;
-                return (
-                  <label
-                    key={opt.value}
-                    className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-3.5 transition ${
-                      selected
-                        ? "border-[#006A4E] bg-[#006A4E]/8 ring-1 ring-[#006A4E]"
-                        : "border-[#DBE7E1] bg-white hover:border-[#006A4E]/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {MEMBERSHIP_INTEREST_OPTIONS.map((opt) => {
+                  const selected = form.interested_in === opt.value;
+                  return (
+                    <label
+                      key={opt.value}
+                      className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition sm:text-sm ${
+                        selected
+                          ? "border-[#05513A] bg-[#05513A]/10 text-[#033F2D] ring-1 ring-[#05513A]/40"
+                          : "border-[#D7E4DE] bg-[#F8FBFA] text-slate-700 hover:border-[#05513A]/40"
+                      }`}
+                    >
                       <input
                         type="radio"
                         name="interested_in"
                         value={opt.value}
                         checked={selected}
                         onChange={() => updateField("interested_in", opt.value)}
-                        className="h-4 w-4 accent-[#006A4E]"
+                        className="h-4 w-4 accent-[#05513A]"
                       />
-                      <span className="text-xs font-bold text-[#0D1B16] sm:text-sm">
-                        {opt.label}
-                      </span>
-                    </div>
-                    <p className="pl-6 text-[11px] leading-relaxed text-slate-600">
-                      {opt.description}
-                    </p>
-                  </label>
-                );
-              })}
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              {fieldErrors.interested_in && (
+                <p className="text-xs font-semibold text-[#C82834]">
+                  {fieldErrors.interested_in}
+                </p>
+              )}
             </div>
-            {fieldErrors.interested_in && (
-              <p className="text-xs font-semibold text-[#E63946]">
-                {fieldErrors.interested_in}
-              </p>
-            )}
-          </div>
-        </section>
+          </section>
 
-        {/* Section 4: Consent & Submit */}
-        <section className="space-y-4 rounded-2xl border border-[#006A4E]/20 bg-[#F4F9F6] p-4 sm:p-6">
-          <div className="flex items-start gap-3">
-            <input
-              id="consent_accepted"
-              type="checkbox"
-              checked={form.consent_accepted}
-              onChange={(e) => updateField("consent_accepted", e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0 accent-[#006A4E]"
-            />
-            <label
-              htmlFor="consent_accepted"
-              className="text-xs leading-relaxed text-slate-700 sm:text-sm"
-            >
-              আমি ঘোষণা করছি যে প্রদত্ত সকল তথ্য সত্য ও সঠিক এবং সদস্যপদ যাচাই ও
-              সাংগঠনিক প্রক্রিয়াকরণের জন্য{" "}
-              <span className="font-bold text-[#004D38]">
-                জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি
-              </span>{" "}
-              কর্তৃক আমার তথ্য সংগ্রহ ও সংরক্ষণে সম্মতি প্রদান করছি।{" "}
-              <Link
-                href="/privacy"
-                target="_blank"
-                className="font-bold text-[#006A4E] underline underline-offset-2 hover:text-[#E63946]"
-              >
-                গোপনীয়তা নীতি
-              </Link>
-              । <span className="text-[#E63946]">*</span>
-            </label>
-          </div>
-          {fieldErrors.consent_accepted && (
-            <p className="text-xs font-semibold text-[#E63946]">
-              {fieldErrors.consent_accepted}
-            </p>
-          )}
-
-          <div className="flex flex-col items-stretch justify-between gap-3 border-t border-[#DBE7E1] pt-4 sm:flex-row sm:items-center">
-            <div className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <HeartHandshake className="h-4 w-4 shrink-0 text-[#006A4E]" />
-              <span>যাচাই-বাছাই শেষে সদস্যপদ অনুমোদন করা হবে।</span>
+          {/* Compact Consent & Submit Footer */}
+          <section className="space-y-4 bg-[#F5F9F7] p-4 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:space-y-0 sm:px-7 sm:py-5">
+            <div className="space-y-1">
+              <div className="flex items-start gap-2.5">
+                <input
+                  id="consent_accepted"
+                  type="checkbox"
+                  checked={form.consent_accepted}
+                  onChange={(e) =>
+                    updateField("consent_accepted", e.target.checked)
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#05513A]"
+                />
+                <label
+                  htmlFor="consent_accepted"
+                  className="text-xs leading-relaxed text-slate-700 sm:text-sm"
+                >
+                  প্রদত্ত সকল তথ্য সঠিক এবং যাচাইয়ের জন্য সংরক্ষণে সম্মত আছি।{" "}
+                  <Link
+                    href="/privacy"
+                    target="_blank"
+                    className="font-bold text-[#05513A] underline underline-offset-2 hover:text-[#C82834]"
+                  >
+                    গোপনীয়তা নীতি
+                  </Link>{" "}
+                  <span className="text-[#C82834]">*</span>
+                </label>
+              </div>
+              {fieldErrors.consent_accepted && (
+                <p className="pl-6 text-xs font-semibold text-[#C82834]">
+                  {fieldErrors.consent_accepted}
+                </p>
+              )}
             </div>
 
             <button
               type="submit"
               disabled={submitting || photoUploading || isUnder18}
               data-testid="membership-submit-btn"
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#006A4E] to-[#004D38] px-7 py-3 text-sm font-extrabold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[46px] w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#05513A] px-7 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#033F2D] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>আবেদন জমা হচ্ছে...</span>
+                  <span>জমা হচ্ছে...</span>
                 </>
               ) : (
                 <>
@@ -1112,8 +1027,8 @@ export function MembershipFormClient() {
                 </>
               )}
             </button>
-          </div>
-        </section>
+          </section>
+        </div>
       </form>
     </div>
   );
