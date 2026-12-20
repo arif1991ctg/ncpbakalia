@@ -60,11 +60,33 @@ export function PageViewTracker({
     const run = () => {
       markClientTracked(pagePath, Date.now());
 
-      const payload = {
+      let utmSource: string | undefined;
+      let utmCampaign: string | undefined;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const rawSource = (params.get("utm_source") || params.get("ref") || "").trim();
+        const rawCampaign = (params.get("utm_campaign") || "").trim();
+        if (rawSource) utmSource = rawSource.slice(0, 40);
+        if (rawCampaign) utmCampaign = rawCampaign.slice(0, 40);
+      } catch {
+        // Ignore malformed URL query strings
+      }
+
+      const payload: {
+        pagePath: string;
+        pageTitle?: string;
+        newsId?: string;
+        referrer: string;
+        utmSource?: string;
+        utmCampaign?: string;
+        screen: string;
+      } = {
         pagePath,
         pageTitle,
         newsId,
         referrer: typeof document !== "undefined" ? document.referrer : "",
+        ...(utmSource ? { utmSource } : {}),
+        ...(utmCampaign ? { utmCampaign } : {}),
         screen:
           typeof window !== "undefined" && window.screen
             ? `${window.screen.width}x${window.screen.height}`

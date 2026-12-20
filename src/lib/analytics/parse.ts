@@ -324,49 +324,151 @@ export function parseGeoFromHeaders(headers: Headers, ip: string): VisitorGeo {
   };
 }
 
-export function parseReferrerSource(
-  rawReferrer: string | null | undefined,
-  siteHost?: string | null
-): { source: string; url: string | null } {
+const UTM_SAFE_PATTERN = /^[a-zA-Z0-9._\-\s]{2,40}$/;
+
+const IN_APP_BROWSER_SOURCES: Record<string, string> = {
+  "Facebook App": "Facebook (App)",
+  "Messenger App": "Messenger (App)",
+  "WhatsApp App": "WhatsApp (App)",
+  "Instagram App": "Instagram (App)",
+};
+
+function sanitizeTrackingTag(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/\s+/g, " ");
+  if (!UTM_SAFE_PATTERN.test(trimmed)) return null;
+  // Avoid accidentally recording numeric phone numbers/IDs from query strings
+  if (/^\d{8,}$/.test(trimmed.replace(/[\s\-_.]/g, ""))) return null;
+  return trimmed.slice(0, 40);
+}
+
+function safeReferrerUrl(rawReferrer: string | null | undefined): string | null {
   const clean = rawReferrer?.trim();
-  if (!clean) return { source: "Direct (সরাসরি)", url: null };
+  if (!clean) return null;
   try {
     const parsed = new URL(clean);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    if (siteHost && host === siteHost.toLowerCase().replace(/^www\./, "")) {
-      return { source: "Internal (সাইটের ভেতর)", url: clean.slice(0, 300) };
-    }
-    if (host.includes("facebook.com") || host.includes("fb.com") || host === "l.facebook.com" || host === "m.facebook.com") {
-      return { source: "Facebook", url: clean.slice(0, 300) };
-    }
-    if (host.includes("messenger.com")) {
-      return { source: "Messenger", url: clean.slice(0, 300) };
-    }
-    if (host.includes("whatsapp.com") || host.includes("wa.me")) {
-      return { source: "WhatsApp", url: clean.slice(0, 300) };
-    }
-    if (host.includes("google.")) {
-      return { source: "Google Search", url: clean.slice(0, 300) };
-    }
-    if (host.includes("youtube.com") || host === "youtu.be") {
-      return { source: "YouTube", url: clean.slice(0, 300) };
-    }
-    if (host.includes("instagram.com")) {
-      return { source: "Instagram", url: clean.slice(0, 300) };
-    }
-    if (host.includes("t.me") || host.includes("telegram.org")) {
-      return { source: "Telegram", url: clean.slice(0, 300) };
-    }
-    if (host.includes("twitter.com") || host === "x.com" || host === "t.co") {
-      return { source: "X / Twitter", url: clean.slice(0, 300) };
-    }
-    if (host.includes("bing.com")) {
-      return { source: "Bing Search", url: clean.slice(0, 300) };
-    }
-    return { source: host.slice(0, 60), url: clean.slice(0, 300) };
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return clean.slice(0, 300);
   } catch {
-    return { source: "অন্যান্য", url: null };
+    return null;
   }
+}
+
+function mapUtmSourceLabel(
+  rawSource: string | null,
+  rawCampaign: string | null
+): string | null {
+  const campaignSuffix = rawCampaign ? ` (${rawCampaign})` : "";
+  if (!rawSource) {
+    return rawCampaign ? `Campaign: ${rawCampaign}` : null;
+  }
+
+  const clean = rawSource.toLowerCase();
+  if (clean === "messenger" || clean === "msg" || clean === "fb_messenger") {
+    return `Messenger${campaignSuffix}`;
+  }
+  if (clean === "fb" || clean === "facebook") {
+    return `Facebook${campaignSuffix}`;
+  }
+  if (clean.startsWith("fb_") || clean.startsWith("fb-") || clean.startsWith("facebook_")) {
+    return `Facebook (${rawSource})`;
+  }
+  if (clean === "wa" || clean === "whatsapp") {
+    return `WhatsApp${campaignSuffix}`;
+  }
+  if (clean.startsWith("wa_") || clean.startsWith("wa-") || clean.startsWith("whatsapp_")) {
+    return `WhatsApp (${rawSource})`;
+  }
+  if (clean === "ig" || clean === "instagram") {
+    return `Instagram${campaignSuffix}`;
+  }
+  if (clean.startsWith("ig_") || clean.startsWith("ig-") || clean.startsWith("instagram_")) {
+    return `Instagram (${rawSource})`;
+  }
+  if (clean === "tg" || clean === "telegram") {
+    return `Telegram${campaignSuffix}`;
+  }
+  if (clean === "yt" || clean === "youtube") {
+    return `YouTube${campaignSuffix}`;
+  }
+  if (clean === "google" || clean === "gsc" || clean === "google_search") {
+    return `Google Search${campaignSuffix}`;
+  }
+  if (clean === "x" || clean === "twitter") {
+    return `X / Twitter${campaignSuffix}`;
+  }
+  if (clean === "bing") {
+    return `Bing Search${campaignSuffix}`;
+  }
+  return `Campaign: ${rawSource}`;
+}
+
+export function parseReferrerSource(
+  rawReferrer: string | null | undefined,
+  siteHost?: string | null,
+  rawUtmSource?: string | null,
+  browserLabel?: string | null,
+  rawUtmCampaign?: string | null
+): { source: string; url: string | null } {
+  const safeUrl = safeReferrerUrl(rawReferrer);
+
+  // 1. Explicit UTM / ref tag (highest accuracy for shared links & campaigns)
+  const utmLabel = mapUtmSourceLabel(
+    sanitizeTrackingTag(rawUtmSource),
+    sanitizeTrackingTag(rawUtmCampaign)
+  );
+  if (utmLabel) {
+    return { source: utmLabel.slice(0, 60), url: safeUrl };
+  }
+
+  // 2. Standard HTTP/document referrer detection
+  const clean = rawReferrer?.trim();
+  if (clean) {
+    try {
+      const parsed = new URL(clean);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      if (siteHost && host === siteHost.toLowerCase().replace(/^www\./, "")) {
+        return { source: "Internal (সাইটের ভেতর)", url: safeUrl };
+      }
+      if (host.includes("facebook.com") || host.includes("fb.com") || host === "l.facebook.com" || host === "m.facebook.com") {
+        return { source: "Facebook", url: safeUrl };
+      }
+      if (host.includes("messenger.com")) {
+        return { source: "Messenger", url: safeUrl };
+      }
+      if (host.includes("whatsapp.com") || host.includes("wa.me")) {
+        return { source: "WhatsApp", url: safeUrl };
+      }
+      if (host.includes("google.")) {
+        return { source: "Google Search", url: safeUrl };
+      }
+      if (host.includes("youtube.com") || host === "youtu.be") {
+        return { source: "YouTube", url: safeUrl };
+      }
+      if (host.includes("instagram.com")) {
+        return { source: "Instagram", url: safeUrl };
+      }
+      if (host.includes("t.me") || host.includes("telegram.org")) {
+        return { source: "Telegram", url: safeUrl };
+      }
+      if (host.includes("twitter.com") || host === "x.com" || host === "t.co") {
+        return { source: "X / Twitter", url: safeUrl };
+      }
+      if (host.includes("bing.com")) {
+        return { source: "Bing Search", url: safeUrl };
+      }
+      return { source: host.slice(0, 60), url: safeUrl };
+    } catch {
+      return { source: "অন্যান্য", url: null };
+    }
+  }
+
+  // 3. In-app browser fallback when social apps strip document.referrer
+  if (browserLabel && IN_APP_BROWSER_SOURCES[browserLabel]) {
+    return { source: IN_APP_BROWSER_SOURCES[browserLabel]!, url: null };
+  }
+
+  return { source: "Direct (সরাসরি)", url: null };
 }
 
 export function getDhakaDateKey(date = new Date()): string {

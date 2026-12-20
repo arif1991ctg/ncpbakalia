@@ -96,6 +96,8 @@ export async function POST(request: Request) {
     pageTitle?: string;
     newsId?: string;
     referrer?: string;
+    utmSource?: string;
+    utmCampaign?: string;
     screen?: string;
   };
   try {
@@ -168,7 +170,17 @@ export async function POST(request: Request) {
 
   const geo = parseGeoFromHeaders(headers, ip);
   const siteHost = headers.get("host");
-  const ref = parseReferrerSource(body.referrer, siteHost);
+  const utmSource =
+    typeof body.utmSource === "string" ? body.utmSource.slice(0, 40) : null;
+  const utmCampaign =
+    typeof body.utmCampaign === "string" ? body.utmCampaign.slice(0, 40) : null;
+  const ref = parseReferrerSource(
+    body.referrer,
+    siteHost,
+    utmSource,
+    parsedUa.browser,
+    utmCampaign
+  );
 
   const nowIso = now.toISOString();
   const sessionDocId = `${dateKey}_${visitorHash}`;
@@ -284,12 +296,15 @@ export async function POST(request: Request) {
         }
       }
 
-      const keepReferrer =
-        data.referrer_source && !data.referrer_source.startsWith("Direct")
+      const isWeakSource = (s?: string) =>
+        !s || s.startsWith("Direct") || s.startsWith("Internal");
+      const shouldUpgradeReferrer =
+        isWeakSource(data.referrer_source) && !isWeakSource(ref.source);
+      const keepReferrer = shouldUpgradeReferrer
+        ? ref
+        : data.referrer_source
           ? { source: data.referrer_source, url: data.referrer_url ?? null }
-          : !ref.source.startsWith("Internal") && !ref.source.startsWith("Direct")
-            ? ref
-            : { source: data.referrer_source || ref.source, url: data.referrer_url ?? ref.url };
+          : ref;
 
       tx.update(sessionRef, {
         ip_address: ip,
