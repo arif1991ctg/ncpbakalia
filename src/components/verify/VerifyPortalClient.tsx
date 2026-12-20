@@ -7,6 +7,7 @@ import {
   Camera,
   CheckCircle2,
   Image as ImageIcon,
+  Loader2,
   QrCode,
   Search,
   ShieldCheck,
@@ -22,11 +23,22 @@ interface NativeBarcodeDetector {
 }
 
 type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => NativeBarcodeDetector;
+type JsQrFn = typeof import("jsqr").default;
 
-function getBarcodeDetector(): BarcodeDetectorCtor | null {
+function createNativeQrDetector(): NativeBarcodeDetector | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as { BarcodeDetector?: BarcodeDetectorCtor };
-  return typeof w.BarcodeDetector === "function" ? w.BarcodeDetector : null;
+  if (typeof w.BarcodeDetector !== "function") return null;
+  try {
+    return new w.BarcodeDetector({ formats: ["qr_code"] });
+  } catch {
+    return null;
+  }
+}
+
+async function loadJsQr(): Promise<JsQrFn> {
+  const mod = await import("jsqr");
+  return mod.default;
 }
 
 function parseScannedQrTarget(rawValue: string): string | null {
@@ -62,34 +74,85 @@ function parseScannedQrTarget(rawValue: string): string | null {
   return null;
 }
 
+function loadImageElement(file: File): Promise<{ img: HTMLImageElement; cleanup: () => void }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ img, cleanup: () => URL.revokeObjectURL(url) });
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("image_load_failed"));
+    };
+    img.src = url;
+  });
+}
+
+function decodeCanvasWithJsQr(
+  jsQR: JsQrFn,
+  source: CanvasImageSource,
+  srcWidth: number,
+  srcHeight: number,
+  maxSide: number,
+  canvas: HTMLCanvasElement,
+  inversionAttempts: "dontInvert" | "attemptBoth" = "dontInvert"
+): string | null {
+  if (!srcWidth || !srcHeight) return null;
+  const scale = Math.min(1, maxSide / Math.max(srcWidth, srcHeight));
+  const w = Math.max(1, Math.round(srcWidth * scale));
+  const h = Math.max(1, Math.round(srcHeight * scale));
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(source, 0, 0, w, h);
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const result = jsQR(imageData.data, w, h, { inversionAttempts });
+  return result?.data ?? null;
+}
+
 export function VerifyPortalClient() {
   const router = useRouter();
   const [cardId, setCardId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [startingCamera, setStartingCamera] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
+  const [scannerEngine, setScannerEngine] = useState<"native" | "universal" | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const stopCamera = () => {
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     }
     setScanning(false);
+    setStartingCamera(false);
+    setScannerEngine(null);
   };
 
   useEffect(() => {
     return () => {
-      if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
     };
   }, []);
+
+  const handleDecodedValue = (raw: string) => {
+    const target = parseScannedQrTarget(raw);
+    if (target) {
+      router.push(target);
+    } else {
+      setError("এই QR কোডটি এনসিপি বাকলিয়ার বৈধ কার্ড কোড নয়।");
+    }
+  };
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,97 +167,188 @@ export function VerifyPortalClient() {
 
   const startCameraScan = async () => {
     setError(null);
-    const Detector = getBarcodeDetector();
-    if (!Detector) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setError(
-        "এই ব্রাউজারে ইন-পেজ QR স্ক্যানার সাপোর্ট নেই — ফোনের সাধারণ ক্যামেরা অ্যাপ দিয়ে কার্ডের QR স্ক্যান করুন অথবা নিচে কার্ড আইডি লিখে যাচাই করুন।"
+        "এই ব্রাউজারে লাইভ ক্যামেরা চালু করা যায়নি — পাশের \"কার্ডের ছবি থেকে QR স্ক্যান\" বাটন ব্যবহার করুন অথবা নিচে কার্ড আইডি লিখুন।"
       );
       return;
     }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setError("ক্যামেরা অ্যাক্সেস পাওয়া যায়নি। নিচের বক্সে কার্ড আইডি লিখে যাচাই করুন।");
-      return;
-    }
 
+    setStartingCamera(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
       });
-      streamRef.current = stream;
-      setScanning(true);
 
-      const detector = new Detector({ formats: ["qr_code"] });
+      const nativeDetector = createNativeQrDetector();
+      const jsQR = nativeDetector ? null : await loadJsQr();
+      if (!canvasRef.current) {
+        canvasRef.current = document.createElement("canvas");
+      }
+
+      streamRef.current = stream;
+      setScannerEngine(nativeDetector ? "native" : "universal");
+      setScanning(true);
+      setStartingCamera(false);
 
       window.setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          void videoRef.current.play();
+          void videoRef.current.play().catch(() => {});
         }
       }, 60);
 
+      let frameCount = 0;
       let busy = false;
+
+      const scheduleNext = () => {
+        if (!streamRef.current) return;
+        timerRef.current = window.setTimeout(tick, nativeDetector ? 120 : 150);
+      };
+
       const tick = () => {
         if (!streamRef.current) return;
         const video = videoRef.current;
-        if (video && video.readyState >= 2 && !busy) {
-          busy = true;
-          void detector
+        if (!video || video.readyState < 2 || busy) {
+          scheduleNext();
+          return;
+        }
+
+        busy = true;
+        if (nativeDetector) {
+          void nativeDetector
             .detect(video)
             .then((codes) => {
               const raw = codes[0]?.rawValue;
               if (raw) {
-                const target = parseScannedQrTarget(raw);
                 stopCamera();
-                if (target) {
-                  router.push(target);
-                } else {
-                  setError("এই QR কোডটি এনসিপি বাকলিয়ার বৈধ কার্ড কোড নয়।");
-                }
+                handleDecodedValue(raw);
                 return;
               }
-            })
-            .catch(() => {})
-            .finally(() => {
               busy = false;
+              scheduleNext();
+            })
+            .catch(() => {
+              busy = false;
+              scheduleNext();
             });
+          return;
         }
-        rafRef.current = window.requestAnimationFrame(tick);
+
+        try {
+          frameCount += 1;
+          // Check inverted (light-on-dark) QR codes every 3rd frame without hurting FPS
+          const inversion = frameCount % 3 === 0 ? "attemptBoth" : "dontInvert";
+          const raw = jsQR
+            ? decodeCanvasWithJsQr(
+                jsQR,
+                video,
+                video.videoWidth,
+                video.videoHeight,
+                640,
+                canvasRef.current!,
+                inversion
+              )
+            : null;
+          if (raw) {
+            stopCamera();
+            handleDecodedValue(raw);
+            return;
+          }
+        } catch {
+          // Ignore single frame read error
+        }
+        busy = false;
+        scheduleNext();
       };
-      rafRef.current = window.requestAnimationFrame(tick);
-    } catch {
+
+      scheduleNext();
+    } catch (err) {
       stopCamera();
-      setError("ক্যামেরা চালু করা যায়নি (অনুমতি নাও থাকতে পারে)। কার্ড আইডি লিখে যাচাই করুন।");
+      const errName = err instanceof Error ? err.name : "";
+      if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+        setError(
+          "ক্যামেরা ব্যবহারের অনুমতি দেওয়া হয়নি। ব্রাউজার সেটিংস থেকে ক্যামেরা Allow করুন অথবা \"কার্ডের ছবি থেকে QR স্ক্যান\" বাটন ব্যবহার করুন।"
+        );
+      } else {
+        setError(
+          "ক্যামেরা চালু করা যায়নি। \"কার্ডের ছবি থেকে QR স্ক্যান\" বাটন ব্যবহার করুন অথবা নিচে কার্ড আইডি লিখে যাচাই করুন।"
+        );
+      }
     }
   };
 
-  const handleImageScan = async (file: File | undefined) => {
+  const handleImageScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Reset input so choosing the same photo again still triggers onChange
+    e.target.value = "";
     if (!file) return;
+
     setError(null);
-    const Detector = getBarcodeDetector();
-    if (!Detector) {
-      setError(
-        "এই ব্রাউজারে ছবি থেকে QR স্ক্যান সাপোর্ট নেই — ফোনের ক্যামেরা বা Google Lens ব্যবহার করুন অথবা আইডি লিখুন।"
-      );
-      return;
-    }
+    setReadingImage(true);
+    stopCamera();
+
     try {
-      const bitmap = await createImageBitmap(file);
-      const detector = new Detector({ formats: ["qr_code"] });
-      const codes = await detector.detect(bitmap);
-      bitmap.close?.();
-      const raw = codes[0]?.rawValue;
+      let raw: string | null = null;
+      const nativeDetector = createNativeQrDetector();
+
+      if (nativeDetector && typeof createImageBitmap === "function") {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const codes = await nativeDetector.detect(bitmap);
+          bitmap.close?.();
+          raw = codes[0]?.rawValue ?? null;
+        } catch {
+          // Fall through to universal jsQR decoder below
+        }
+      }
+
       if (!raw) {
-        setError("ছবিতে কোনো স্পষ্ট QR কোড খুঁজে পাওয়া যায়নি।");
+        const jsQR = await loadJsQr();
+        const { img, cleanup } = await loadImageElement(file);
+        try {
+          const canvas = canvasRef.current ?? document.createElement("canvas");
+          canvasRef.current = canvas;
+          // Try sharp resolution first, then slightly downscaled (improves noisy/high-res photos)
+          raw =
+            decodeCanvasWithJsQr(
+              jsQR,
+              img,
+              img.naturalWidth,
+              img.naturalHeight,
+              1200,
+              canvas,
+              "attemptBoth"
+            ) ||
+            decodeCanvasWithJsQr(
+              jsQR,
+              img,
+              img.naturalWidth,
+              img.naturalHeight,
+              720,
+              canvas,
+              "attemptBoth"
+            );
+        } finally {
+          cleanup();
+        }
+      }
+
+      if (!raw) {
+        setError("ছবিতে কোনো স্পষ্ট QR কোড খুঁজে পাওয়া যায়নি। আরেকটু কাছে ও পরিষ্কার ছবি দিন অথবা আইডি লিখুন।");
         return;
       }
-      const target = parseScannedQrTarget(raw);
-      if (!target) {
-        setError("এই QR কোডটি এনসিপি বাকলিয়ার বৈধ কার্ড কোড নয়।");
-        return;
-      }
-      router.push(target);
+
+      handleDecodedValue(raw);
     } catch {
-      setError("QR ছবি পড়া যায়নি। অনুগ্রহ করে স্পষ্ট ছবি দিন অথবা আইডি লিখুন।");
+      setError("QR ছবি পড়া যায়নি। অনুগ্রহ করে স্পষ্ট ছবি দিন অথবা নিচে কার্ড আইডি লিখুন।");
+    } finally {
+      setReadingImage(false);
     }
   };
 
@@ -231,11 +385,18 @@ export function VerifyPortalClient() {
           {!scanning ? (
             <button
               type="button"
+              disabled={startingCamera || readingImage}
               onClick={() => void startCameraScan()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#004D38] to-[#006A4E] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 sm:text-sm"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#004D38] to-[#006A4E] px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60 sm:text-sm"
             >
-              <Camera className="h-4 w-4 text-amber-300" />
-              <span>ক্যামেরা দিয়ে QR স্ক্যান করুন</span>
+              {startingCamera ? (
+                <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
+              ) : (
+                <Camera className="h-4 w-4 text-amber-300" />
+              )}
+              <span>
+                {startingCamera ? "ক্যামেরা চালু হচ্ছে..." : "ক্যামেরা দিয়ে QR স্ক্যান করুন"}
+              </span>
             </button>
           ) : (
             <button
@@ -249,13 +410,20 @@ export function VerifyPortalClient() {
           )}
 
           <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#006A4E]/30 bg-[#F4F8F6] px-4 py-3 text-xs font-bold text-[#004D38] transition hover:bg-emerald-50 sm:text-sm">
-            <ImageIcon className="h-4 w-4 text-[#006A4E]" />
-            <span>কার্ডের ছবি থেকে QR স্ক্যান</span>
+            {readingImage ? (
+              <Loader2 className="h-4 w-4 animate-spin text-[#006A4E]" />
+            ) : (
+              <ImageIcon className="h-4 w-4 text-[#006A4E]" />
+            )}
+            <span>
+              {readingImage ? "QR পড়া হচ্ছে..." : "কার্ডের ছবি থেকে QR স্ক্যান"}
+            </span>
             <input
               type="file"
               accept="image/*"
+              disabled={readingImage}
               className="hidden"
-              onChange={(e) => void handleImageScan(e.target.files?.[0])}
+              onChange={(e) => void handleImageScan(e)}
             />
           </label>
         </div>
@@ -267,6 +435,7 @@ export function VerifyPortalClient() {
               ref={videoRef}
               playsInline
               muted
+              autoPlay
               className="aspect-[4/3] w-full object-cover"
             />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -274,6 +443,7 @@ export function VerifyPortalClient() {
             </div>
             <div className="bg-[#003325] px-3 py-1.5 text-center text-[11px] font-bold text-amber-200">
               কার্ডের QR কোডটি ফ্রেমের ভেতর ধরুন...
+              {scannerEngine === "universal" ? " (ইউনিভার্সাল স্ক্যানার)" : ""}
             </div>
           </div>
         )}
