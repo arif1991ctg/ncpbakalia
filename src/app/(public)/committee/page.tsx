@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, Users, ArrowRight, Layers } from "lucide-react";
@@ -14,7 +14,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import {
   EmptyStateCard,
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { SmartImage } from "@/components/ui/SmartImage";
@@ -25,10 +24,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "কমিটি পরিচিতি",
     description:
-      "বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাংগঠনিক কাঠামো, ওয়ার্ড ইউনিট ও দায়িত্বশীল নেতৃত্বের পরিচিতি।",
+      "বাকলিয়া থানা কমিটি ও ওয়ার্ড ইউনিটসমূহের সাংগঠনিক কাঠামো ও নেতৃত্বের পরিচিতি দেখুন।",
     path: "/committee",
     image: heroImg,
     imageAlt: "কমিটি পরিচিতি — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "এনসিপি কমিটি পরিচিতি",
+      "বাকলিয়া থানা কমিটি",
+      "NCP Bakalia committee",
+      "চট্টগ্রাম এনসিপি কমিটি",
+    ],
   });
 }
 
@@ -248,10 +253,8 @@ export default function CommitteePage() {
         subtitle="জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটির সাংগঠনিক বিন্যাস ও ওয়ার্ড ইউনিটসমূহ"
         breadcrumbLabel="কমিটি পরিচিতি"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={4} />}>
-          <CommitteeContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <CommitteeContent />
       </div>
     </>
   );

@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import {
   Mail,
@@ -21,7 +21,6 @@ import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
-import { SectionSkeleton } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,10 +28,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "যোগাযোগ",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের সাথে সরাসরি যোগাযোগ করুন।",
+      "দপ্তর সম্পাদকের সাথে সরাসরি যোগাযোগ, ইমেইল ও বাকলিয়া থানা কমিটিতে বার্তা পাঠান।",
     path: "/contact",
     image: heroImg,
     imageAlt: "যোগাযোগ — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "এনসিপি বাকলিয়া যোগাযোগ",
+      "NCP Bakalia contact",
+      "বাকলিয়া দপ্তর সম্পাদক",
+      "ncpbakalia email",
+    ],
   });
 }
 
@@ -223,9 +228,7 @@ export default function ContactPage() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <Suspense fallback={<SectionSkeleton cards={1} />}>
-              <ContactInfoPanel />
-            </Suspense>
+            <ContactInfoPanel />
           </div>
           <div className="lg:col-span-7">
             <ContactFormClient />

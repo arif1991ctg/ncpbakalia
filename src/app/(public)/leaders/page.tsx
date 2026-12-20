@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import { getCommitteeMembers } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
@@ -7,7 +7,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import { MembersDirectoryClient } from "@/components/members/MembersDirectoryClient";
 import {
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -17,10 +16,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "নেতৃবৃন্দ",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির দায়িত্বশীল নেতৃবৃন্দ ও সদস্যদের পূর্ণাঙ্গ পরিচিতি।",
+      "আহ্বায়ক, সদস্য সচিব ও এনসিপি বাকলিয়া থানা কমিটির সকল দায়িত্বশীল নেতৃবৃন্দের পরিচিতি দেখুন।",
     path: "/leaders",
     image: heroImg,
     imageAlt: "নেতৃবৃন্দ — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "এনসিপি বাকলিয়া নেতৃবৃন্দ",
+      "NCP Bakalia leaders",
+      "বাকলিয়া থানা কমিটি তালিকা",
+      "চট্টগ্রাম এনসিপি নেতা",
+    ],
   });
 }
 
@@ -89,10 +94,8 @@ export default function LeadersPage() {
         subtitle="পদবি অনুযায়ী বিন্যস্ত বাকলিয়া থানা কমিটির সম্মানিত নেতৃবৃন্দ ও সংগঠকদের তালিকা"
         breadcrumbLabel="নেতৃবৃন্দ"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={8} />}>
-          <LeadersContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <LeadersContent />
       </div>
     </>
   );

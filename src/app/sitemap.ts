@@ -38,18 +38,47 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
   ];
 
-  const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
-    url: `${baseUrl}${route.path}`,
-    changeFrequency: route.changeFrequency,
-    priority: route.priority,
-  }));
-
   const [newsRes, noticesRes, programsRes, galleryRes] = await Promise.all([
     getPublishedNews(),
     getPublishedNotices(),
     getPublishedPrograms(),
     getGalleryImages(),
   ]);
+
+  const latestNewsDate = safeDate(
+    newsRes.data[0]?.updated_at || newsRes.data[0]?.published_at || newsRes.data[0]?.created_at
+  );
+  const latestNoticeDate = safeDate(
+    noticesRes.data[0]?.updated_at || noticesRes.data[0]?.published_at || noticesRes.data[0]?.created_at
+  );
+  const latestProgramDate = safeDate(
+    programsRes.data[0]?.updated_at || programsRes.data[0]?.program_date || programsRes.data[0]?.created_at
+  );
+  const latestGalleryDate = safeDate(galleryRes.data[0]?.created_at);
+
+  const freshestHomeDate = [
+    latestNewsDate,
+    latestNoticeDate,
+    latestProgramDate,
+    latestGalleryDate,
+  ]
+    .filter((d): d is Date => Boolean(d))
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+
+  const lastModByPath: Record<string, Date | undefined> = {
+    "": freshestHomeDate,
+    "/news": latestNewsDate,
+    "/notices": latestNoticeDate,
+    "/programs": latestProgramDate,
+    "/gallery": latestGalleryDate,
+  };
+
+  const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({
+    url: `${baseUrl}${route.path}`,
+    ...(lastModByPath[route.path] ? { lastModified: lastModByPath[route.path] } : {}),
+    changeFrequency: route.changeFrequency,
+    priority: route.priority,
+  }));
 
   for (const article of newsRes.data) {
     entries.push({

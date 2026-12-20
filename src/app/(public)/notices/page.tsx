@@ -21,13 +21,19 @@ export async function generateMetadata(): Promise<Metadata> {
     (n) => n.attachment_url && !isPdfAttachment(n.attachment_url)
   );
   return buildPageMetadata({
-    title: "নোটিশ বোর্ড",
+    title: "সাংগঠনিক নোটিশ বোর্ড",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির দাপ্তরিক নোটিশ, সভার আহ্বান ও প্রেস বিজ্ঞপ্তি।",
+      "এনসিপি বাকলিয়া থানা কমিটির সকল দাপ্তরিক নোটিশ, জরুরি ঘোষণা ও সাংগঠনিক বিজ্ঞপ্তির তালিকা।",
     path: "/notices",
     image: noticeWithImg?.attachment_url || fallbackImg,
     imageAlt: noticeWithImg?.title || "এনসিপি বাকলিয়া থানা কমিটির নোটিশ বোর্ড",
     imageFit: noticeWithImg ? "contain" : "cover",
+    keywords: [
+      "এনসিপি নোটিশ",
+      "এনসিপি বাকলিয়া নোটিশ",
+      "NCP Bakalia notices",
+      "বাকলিয়া সাংগঠনিক বিজ্ঞপ্তি",
+    ],
   });
 }
 

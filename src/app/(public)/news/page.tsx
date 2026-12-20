@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import { getPublishedNews } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
@@ -7,7 +7,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import { NewsDirectoryClient } from "@/components/news/NewsDirectoryClient";
 import {
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -21,10 +20,17 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "সংবাদ ও আপডেট",
     description:
-      "জাতীয় রাজনীতি, এনসিপি সংবাদ, চট্টগ্রাম সংবাদ, বাকলিয়া সংবাদ ও সাংগঠনিক কার্যক্রমের সর্বশেষ খবর ও আপডেট।",
+      "জাতীয় রাজনীতি, এনসিপি সংবাদ ও চট্টগ্রাম বাকলিয়া থানার সর্বশেষ সাংগঠনিক খবর ও প্রেস আপডেট পড়ুন।",
     path: "/news",
     image: latestImg,
     imageAlt: "এনসিপি বাকলিয়া থানা কমিটির সংবাদ ও আপডেট",
+    keywords: [
+      "এনসিপি সংবাদ",
+      "NCP Bakalia news",
+      "বাকলিয়া সংবাদ",
+      "চট্টগ্রাম রাজনীতি খবর",
+      "জাতীয় নাগরিক পার্টি খবর",
+    ],
   });
 }
 
@@ -51,10 +57,8 @@ export default function NewsPage() {
         subtitle="জাতীয় রাজনীতি, এনসিপি কেন্দ্রীয় সংবাদ, চট্টগ্রাম মহানগর ও বাকলিয়া থানার সর্বশেষ সাংগঠনিক আপডেট"
         breadcrumbLabel="সংবাদ ও আপডেট"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={6} />}>
-          <NewsListContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <NewsListContent />
       </div>
     </>
   );

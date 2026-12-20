@@ -15,12 +15,19 @@ import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
   return buildPageMetadata({
-    title: "নাগরিক সমস্যা ও সমাধান বোর্ড",
+    title: "নাগরিক সাহায্য ও সমস্যা",
     description:
-      "বাকলিয়া থানার ১৭, ১৮, ১৯ ও ৩৫ নং ওয়ার্ডের নাগরিক সমস্যা জানান এবং সমাধানের অগ্রগতি দেখুন।",
+      "ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫-এর নাগরিক সমস্যা জানান এবং সমাধানের সরাসরি অগ্রগতি দেখুন।",
     path: "/issues",
     image: heroImg,
     imageAlt: "নাগরিক সমস্যা ও সমাধান বোর্ড — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "বাকলিয়া নাগরিক সমস্যা",
+      "বাকলিয়া সাহায্য",
+      "NCP Bakalia issues",
+      "ওয়ার্ড ১৭ ১৮ ১৯ ৩৫ সমস্যা",
+      "চট্টগ্রাম বাকলিয়া অভিযোগ",
+    ],
   });
 }
 

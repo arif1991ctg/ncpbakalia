@@ -11,10 +11,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "স্মার্ট QR ও কার্ড যাচাই",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটির ডিজিটাল আইডি কার্ড ও ভিজিটিং কার্ডের সত্যতা যাচাই পোর্টাল।",
+      "QR কোড স্ক্যান বা কার্ড আইডি দিয়ে এনসিপি বাকলিয়ার সদস্য ও নেতৃবৃন্দের বৈধতা যাচাই করুন।",
     path: "/verify",
     image: heroImg,
     imageAlt: "স্মার্ট QR যাচাই — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "NCP card verify",
+      "এনসিপি কার্ড যাচাই",
+      "NCP Bakalia QR verification",
+      "আইডি কার্ড যাচাই",
+    ],
   });
 }
 

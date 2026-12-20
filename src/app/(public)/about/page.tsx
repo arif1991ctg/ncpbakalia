@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Compass, Eye, ShieldCheck, ArrowRight, CheckCircle2 } from "lucide-react";
@@ -9,7 +9,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import {
   EmptyStateCard,
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -19,10 +18,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "আমাদের সম্পর্কে",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের আদর্শ, লক্ষ্য, উদ্দেশ্য ও সাংগঠনিক মূলনীতি।",
+      "এনসিপি বাকলিয়া থানা কমিটির আদর্শ, লক্ষ্য, রূপকল্প ও জনসেবামূলক মূলনীতি জানুন।",
     path: "/about",
     image: heroImg,
     imageAlt: "আমাদের সম্পর্কে — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "এনসিপি সম্পর্কে",
+      "NCP Bakalia about",
+      "জাতীয় নাগরিক পার্টি আদর্শ",
+      "বাকলিয়া থানা এনসিপি",
+    ],
   });
 }
 
@@ -199,10 +204,8 @@ export default function AboutPage() {
         subtitle="জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের আদর্শ, লক্ষ্য ও রাজনৈতিক অঙ্গীকার"
         breadcrumbLabel="আমাদের সম্পর্কে"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={2} />}>
-          <AboutContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <AboutContent />
       </div>
     </>
   );

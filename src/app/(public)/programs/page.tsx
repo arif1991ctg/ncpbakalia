@@ -1,4 +1,4 @@
-import React, { Suspense } from "react";
+import React from "react";
 import type { Metadata } from "next";
 import { getPublishedPrograms } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
@@ -7,7 +7,6 @@ import { PageBanner } from "@/components/layout/PageBanner";
 import { ProgramsDirectoryClient } from "@/components/programs/ProgramsDirectoryClient";
 import {
   ErrorStateCard,
-  SectionSkeleton,
   SetupRequiredBanner,
 } from "@/components/ui/StateBlocks";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -21,10 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "কর্মসূচি",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির আসন্ন, চলমান ও সম্পন্ন রাজনৈতিক ও জনসেবামূলক কর্মসূচি।",
+      "বাকলিয়া থানা কমিটির আসন্ন সভা, সমাবেশ, গণসংযোগ ও জনসেবামূলক কর্মসূচির সূচি দেখুন।",
     path: "/programs",
     image: latestImg,
     imageAlt: "এনসিপি বাকলিয়া থানা কমিটির সাংগঠনিক কর্মসূচি",
+    keywords: ["এনসিপি কর্মসূচি", "NCP Bakalia programs", "বাকলিয়া সভা সমাবেশ"],
   });
 }
 
@@ -49,10 +49,8 @@ export default function ProgramsPage() {
         subtitle="বাকলিয়া থানা পর্যায়ে জনসংযোগ, সভা, সমাবেশ, নাগরিক সংলাপ এবং সামাজিক কর্মসূচির সূচি"
         breadcrumbLabel="কর্মসূচি"
       />
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <Suspense fallback={<SectionSkeleton cards={4} />}>
-          <ProgramsContent />
-        </Suspense>
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <ProgramsContent />
       </div>
     </>
   );

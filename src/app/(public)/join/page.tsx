@@ -9,12 +9,19 @@ import { buildPageMetadata } from "@/lib/seo/site";
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
   return buildPageMetadata({
-    title: "Join NCP — সদস্যপদ আবেদন",
+    title: "Join NCP — সদস্য হোন",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগরের অনলাইন সদস্যপদ আবেদন ও নিবন্ধন ফর্ম।",
+      "অনলাইনে এনসিপি বাকলিয়া থানা কমিটির (ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫) সদস্যপদের আবেদন করুন।",
     path: "/join",
     image: heroImg,
     imageAlt: "Join NCP — এনসিপি বাকলিয়া থানা কমিটি সদস্যপদ আবেদন",
+    keywords: [
+      "Join NCP",
+      "Join NCP Bakalia",
+      "এনসিপি সদস্যপদ",
+      "এনসিপি বাকলিয়া সদস্য আবেদন",
+      "NCP membership Bangladesh",
+    ],
   });
 }
 
