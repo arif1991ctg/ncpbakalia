@@ -323,14 +323,14 @@ export function MembersManagerClient({
                                   member.unit_name ||
                                   member.designation_group ||
                                   "বাকলিয়া থানা কমিটি",
-                                memberId: `NCP-BKL-L-${String(member.display_order || index + 1).padStart(2, "0")}`,
+                                memberId: `NCP-L${String(member.display_order || index + 1).padStart(2, "0")}`,
                                 photoUrl: member.photo_url,
                                 phone: member.phone,
                                 email: member.email,
                                 badgeLabel: "কমিটি নেতৃত্ব",
                                 dateLabel: "বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর",
                                 qrUrl: `${origin}/verify/${encodeURIComponent(
-                                  `NCP-BKL-L-${String(member.display_order || index + 1).padStart(2, "0")}`
+                                  `NCP-L${String(member.display_order || index + 1).padStart(2, "0")}`
                                 )}?ref=${encodeURIComponent(member.id)}`,
                                 qrLabel: "QR যাচাইযোগ্য",
                               },

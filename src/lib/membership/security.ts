@@ -32,14 +32,14 @@ export function hashWithServerSecret(value: string, purpose: string): string {
 }
 
 export function generateApplicationId(): string {
-  const year = new Date().getUTCFullYear();
+  const yy = String(new Date().getUTCFullYear()).slice(-2);
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.randomBytes(6);
+  const bytes = crypto.randomBytes(4);
   let suffix = "";
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 4; i++) {
     suffix += alphabet[bytes[i]! % alphabet.length];
   }
-  return `NCP-BKL-${year}-${suffix}`;
+  return `NCP-${yy}${suffix}`;
 }
 
 export function getClientIpFromRequest(req: NextRequest): string {

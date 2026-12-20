@@ -152,7 +152,7 @@ export function MembershipTrackClient() {
               required
               value={applicationId}
               onChange={(e) => setApplicationId(e.target.value)}
-              placeholder="NCP-BKL-2026-XXXXXX"
+              placeholder="NCP-264K9M"
               className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3.5 py-2.5 font-mono text-sm uppercase focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
             />
           </div>

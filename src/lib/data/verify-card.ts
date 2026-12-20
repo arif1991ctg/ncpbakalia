@@ -66,8 +66,8 @@ async function readCachedVerificationRecord(
     };
   }
 
-  // 1. Committee Leader Verification (NCP-BKL-L-01 or ?ref=<docId>)
-  const leaderMatch = code.match(/^NCP-BKL-L-(\d+)$/);
+  // 1. Committee Leader Verification (NCP-L01, legacy NCP-BKL-L-01, or ?ref=<docId>)
+  const leaderMatch = code.match(/^(?:NCP-L|NCP-BKL-L-)(\d+)$/);
   if (leaderMatch || leaderRef) {
     let leaderDoc: (Omit<CommitteeMember, "id"> & { id: string }) | null = null;
 
@@ -173,8 +173,8 @@ async function readCachedVerificationRecord(
     };
   }
 
-  // 2. Join NCP Membership Application Verification (NCP-BKL-YYYY-XXXXXX)
-  if (/^NCP-BKL-\d{4}-[A-Z0-9]{4,10}$/.test(code)) {
+  // 2. Join NCP Membership Application Verification (NCP-264K9M or legacy NCP-BKL-YYYY-XXXXXX)
+  if (/^(?:NCP-\d{2}[A-Z0-9]{4,6}|NCP-BKL-\d{4}-[A-Z0-9]{4,10})$/.test(code)) {
     const snap = await db
       .collection("membership_applications")
       .where("application_id", "==", code)
@@ -269,7 +269,7 @@ async function readCachedVerificationRecord(
     photoUrl: null,
     issuedAt: null,
     statusMessageBn:
-      "সঠিক কার্ড/সদস্য আইডি দিন (যেমন: NCP-BKL-2026-XXXXXX অথবা NCP-BKL-L-01)।",
+      "সঠিক কার্ড/সদস্য আইডি দিন (যেমন: NCP-264K9M অথবা NCP-L01)।",
   };
 }
 

@@ -45,9 +45,9 @@ function parseScannedQrTarget(rawValue: string): string | null {
   const clean = rawValue.trim();
   if (!clean) return null;
 
-  // Accept direct NCP Card IDs
+  // Accept direct NCP Card IDs (new NCP-L01 / NCP-264K9M and legacy NCP-BKL-*)
   const upper = clean.toUpperCase();
-  if (/^NCP-BKL-(\d{4}-[A-Z0-9]{4,10}|L-\d+)$/.test(upper)) {
+  if (/^(?:NCP-L\d+|NCP-\d{2}[A-Z0-9]{4,6}|NCP-BKL-(?:\d{4}-[A-Z0-9]{4,10}|L-\d+))$/.test(upper)) {
     return `/verify/${encodeURIComponent(upper)}`;
   }
 
@@ -460,7 +460,7 @@ export function VerifyPortalClient() {
               required
               value={cardId}
               onChange={(e) => setCardId(e.target.value)}
-              placeholder="NCP-BKL-2026-XXXXXX বা NCP-BKL-L-01"
+              placeholder="NCP-264K9M বা NCP-L01"
               className="flex-1 rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3.5 py-2.5 font-mono text-sm uppercase focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
             />
             <button

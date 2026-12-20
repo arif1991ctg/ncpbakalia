@@ -56,11 +56,11 @@ export async function POST(req: NextRequest) {
     typeof body.mobile === "string" ? body.mobile : ""
   );
 
-  if (!appId || !/^NCP-BKL-\d{4}-[A-Z0-9]{4,10}$/.test(appId)) {
+  if (!appId || !/^(?:NCP-\d{2}[A-Z0-9]{4,6}|NCP-BKL-\d{4}-[A-Z0-9]{4,10})$/.test(appId)) {
     return NextResponse.json(
       {
         success: false,
-        message: "সঠিক আবেদন আইডি লিখুন (যেমন: NCP-BKL-2026-XXXXXX)।",
+        message: "সঠিক আবেদন আইডি লিখুন (যেমন: NCP-264K9M)।",
       },
       { status: 400 }
     );
