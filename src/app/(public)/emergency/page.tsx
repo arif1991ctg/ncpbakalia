@@ -3,6 +3,9 @@ import type { Metadata } from "next";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { EmergencyDirectoryClient } from "@/components/emergency/EmergencyDirectoryClient";
+import { buildFaqNode, EMERGENCY_FAQS } from "@/lib/seo/schema";
+import { SeoFaqSection } from "@/components/seo/SeoFaqSection";
+import { WardLinksStrip } from "@/components/seo/WardLinksStrip";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
 import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 
@@ -50,6 +53,7 @@ export default function EmergencyServicesPage() {
           "বাকলিয়া থানা ও চট্টগ্রামবাসীর জন্য জরুরি সেবা নম্বর: ৯৯৯, বাকলিয়া থানা (01320-052626), স্বাস্থ্য বাতায়ন (১৬২৬৩), ফায়ার সার্ভিস (১০২), বিদ্যুৎ (১৬৯৯৯), গ্যাস (১৬৫১২), ওয়াসা (১৬১১৮) ও সিটি কর্পোরেশন (১৬১০৪)।",
         inLanguage: "bn-BD",
       },
+      buildFaqNode(EMERGENCY_FAQS),
     ],
   };
 
@@ -66,8 +70,13 @@ export default function EmergencyServicesPage() {
         subtitle="পুলিশ (৯৯৯), স্বাস্থ্য বাতায়ন ও অ্যাম্বুলেন্স (১৬২৬৩), ফায়ার সার্ভিস (১০২), বিদ্যুৎ (১৬৯৯৯), গ্যাস, ওয়াসা এবং সিটি কর্পোরেশনের (১৬১০৪) সরাসরি ১-ট্যাপ কল নম্বর।"
         breadcrumbLabel="জরুরি সেবা"
       />
-      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         <EmergencyDirectoryClient />
+        <WardLinksStrip heading="বাকলিয়া থানার ওয়ার্ডভিত্তিক তথ্য ও সেবা" />
+        <SeoFaqSection
+          title="জরুরি হেল্পলাইন সংক্রান্ত সাধারণ জিজ্ঞাসা"
+          items={EMERGENCY_FAQS}
+        />
       </div>
     </>
   );

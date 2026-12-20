@@ -106,6 +106,14 @@ export function buildPageMetadata(input: {
     keywords: input.keywords,
     alternates: {
       canonical: url,
+      types: {
+        "application/rss+xml": [
+          {
+            url: absoluteUrl("/feed.xml"),
+            title: `${SITE_NAME_BN} — সংবাদ ও নোটিশ RSS`,
+          },
+        ],
+      },
     },
     ...(input.noIndex ? { robots: { index: false, follow: false } } : {}),
     openGraph: {

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, Tag } from "lucide-react";
 import { getGalleryImageById } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildOgImageUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { formatBengaliDate } from "@/lib/utils/bengali";
 import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 import { ShareButtons } from "@/components/news/ShareButtons";
@@ -71,8 +71,36 @@ async function GalleryDetailContent({
     notFound();
   }
 
+  const imgUrl = absoluteUrl(`/gallery/${encodeURIComponent(img.id)}`);
+  const galleryJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "ফটো গ্যালারি", item: absoluteUrl("/gallery") },
+          { "@type": "ListItem", position: 3, name: img.title, item: imgUrl },
+        ],
+      },
+      {
+        "@type": "ImageObject",
+        name: img.title,
+        description: img.caption?.trim() || `${img.title} — এনসিপি বাকলিয়া থানা কমিটির ফটো গ্যালারি`,
+        contentUrl: buildOgImageUrl(img.image_url),
+        url: imgUrl,
+        uploadDate: img.created_at,
+        inLanguage: "bn-BD",
+      },
+    ],
+  };
+
   return (
     <article className="mx-auto max-w-4xl space-y-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(galleryJsonLd) }}
+      />
       <PageViewTracker
         pagePath={`/gallery/${encodeURIComponent(img.id)}`}
         pageTitle={img.title}

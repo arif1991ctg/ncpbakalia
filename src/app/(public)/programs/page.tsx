@@ -2,7 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { getPublishedPrograms } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ProgramsDirectoryClient } from "@/components/programs/ProgramsDirectoryClient";
 import {
@@ -40,8 +41,17 @@ async function ProgramsContent() {
 }
 
 export default function ProgramsPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "কর্মসূচি", path: "/programs" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker pagePath="/programs" pageTitle="কর্মসূচি" />
       <PageBanner
         badge="মাঠ পর্যায়ের কার্যক্রম"

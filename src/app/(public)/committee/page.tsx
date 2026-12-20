@@ -7,7 +7,9 @@ import {
   getSiteSettings,
 } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
+import { WardLinksStrip } from "@/components/seo/WardLinksStrip";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 import { sortTopPairFirst } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
@@ -116,6 +118,7 @@ async function CommitteeContent() {
       )}
 
       {/* Organizational Units / Wards */}
+      <WardLinksStrip />
       {units.length > 0 && (
         <div className="space-y-5">
           <div>
@@ -244,8 +247,17 @@ async function CommitteeContent() {
 }
 
 export default function CommitteePage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "কমিটি পরিচিতি", path: "/committee" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker pagePath="/committee" pageTitle="কমিটি পরিচিতি" />
       <PageBanner
         badge="সাংগঠনিক কাঠামো"

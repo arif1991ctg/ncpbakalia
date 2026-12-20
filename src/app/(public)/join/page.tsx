@@ -3,8 +3,10 @@ import type { Metadata } from "next";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { MembershipFormClient } from "@/components/membership/MembershipFormClient";
+import { buildFaqNode, JOIN_FAQS } from "@/lib/seo/schema";
+import { SeoFaqSection } from "@/components/seo/SeoFaqSection";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
@@ -26,8 +28,26 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function JoinNcpPage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "Join NCP", item: absoluteUrl("/join") },
+        ],
+      },
+      buildFaqNode(JOIN_FAQS),
+    ],
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+      />
       <PageViewTracker pagePath="/join" pageTitle="Join NCP — সদস্যপদ আবেদন" />
 
       <PageBanner
@@ -38,8 +58,12 @@ export default function JoinNcpPage() {
       />
 
       <section className="bg-[#F5F9F7] py-5 sm:py-9">
-        <div className="mx-auto max-w-4xl px-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl space-y-6 px-3.5 sm:px-6 lg:px-8">
           <MembershipFormClient />
+          <SeoFaqSection
+            title="সদস্যপদ সংক্রান্ত সাধারণ জিজ্ঞাসা"
+            items={JOIN_FAQS}
+          />
         </div>
       </section>
     </>

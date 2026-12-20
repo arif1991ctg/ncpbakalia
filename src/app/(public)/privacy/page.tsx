@@ -4,8 +4,9 @@ import Link from "next/link";
 import { ArrowLeft, Lock, ShieldCheck, UserCheck } from "lucide-react";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata, getSiteUrl } from "@/lib/seo/site";
+import { buildPageMetadata, getSiteUrl, safeJsonLd } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
@@ -20,8 +21,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function PrivacyPolicyPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "গোপনীয়তা নীতি", path: "/privacy" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker
         pagePath="/privacy"
         pageTitle="গোপনীয়তা নীতি | এনসিপি বাকলিয়া"

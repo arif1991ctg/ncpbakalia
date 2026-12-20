@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, Clock, MapPin, UserCheck } from "lucide-react";
 import { getProgramById } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
+import { absoluteUrl, buildOgImageUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { formatBengaliDate, getProgramStatusMeta } from "@/lib/utils/bengali";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ShareButtons } from "@/components/news/ShareButtons";
@@ -71,24 +71,44 @@ async function ProgramDetailContent({
   }
 
   const statusMeta = getProgramStatusMeta(program.status);
+  const programUrl = absoluteUrl(`/programs/${encodeURIComponent(program.id)}`);
   const eventJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Event",
-    name: program.title,
-    description: program.description,
-    startDate: program.program_date,
-    url: absoluteUrl(`/programs/${encodeURIComponent(program.id)}`),
-    location: {
-      "@type": "Place",
-      name: program.venue,
-      address: "Bakalia, Chattogram, Bangladesh",
-    },
-    organizer: {
-      "@type": "Organization",
-      name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
-      url: absoluteUrl("/"),
-    },
-    ...(program.image_url ? { image: [program.image_url] } : {}),
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "কর্মসূচি", item: absoluteUrl("/programs") },
+          { "@type": "ListItem", position: 3, name: program.title, item: programUrl },
+        ],
+      },
+      {
+        "@type": "Event",
+        name: program.title,
+        description: program.description,
+        startDate: program.program_date,
+        url: programUrl,
+        inLanguage: "bn-BD",
+        eventStatus: "https://schema.org/EventScheduled",
+        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+        location: {
+          "@type": "Place",
+          name: program.venue,
+          address: {
+            "@type": "PostalAddress",
+            addressLocality: "Bakalia, Chattogram",
+            addressCountry: "BD",
+          },
+        },
+        organizer: {
+          "@type": "Organization",
+          name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+          url: absoluteUrl("/"),
+        },
+        ...(program.image_url ? { image: [buildOgImageUrl(program.image_url)] } : {}),
+      },
+    ],
   };
 
   return (
@@ -166,8 +186,24 @@ async function ProgramDetailContent({
           {program.description}
         </p>
 
-        <div className="border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
           <ShareButtons title={program.title} />
+          <div className="flex flex-wrap gap-2 text-xs">
+            <Link
+              href="/join"
+              prefetch={false}
+              className="rounded-lg bg-[#006A4E] px-3 py-1.5 font-semibold text-white transition hover:bg-[#004D38]"
+            >
+              Join NCP
+            </Link>
+            <Link
+              href="/notices"
+              prefetch={false}
+              className="rounded-lg border border-[#DBE7E1] bg-[#F4F8F6] px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+            >
+              নোটিশ বোর্ড
+            </Link>
+          </div>
         </div>
       </div>
     </article>

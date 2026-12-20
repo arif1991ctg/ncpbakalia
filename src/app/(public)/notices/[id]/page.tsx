@@ -208,6 +208,34 @@ async function NoticeDetailContent({
           </div>
         </div>
       )}
+
+      {/* Contextual Internal Links */}
+      <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] px-4 py-3.5 text-xs sm:px-5 sm:text-sm">
+        <span className="font-bold text-[#004D38]">প্রয়োজনীয় লিংক:</span>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/join"
+            prefetch={false}
+            className="rounded-lg bg-[#006A4E] px-3 py-1.5 font-semibold text-white transition hover:bg-[#004D38]"
+          >
+            Join NCP
+          </Link>
+          <Link
+            href="/issues"
+            prefetch={false}
+            className="rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+          >
+            নাগরিক সাহায্য ও সমস্যা
+          </Link>
+          <Link
+            href="/emergency"
+            prefetch={false}
+            className="rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+          >
+            জরুরি সেবা
+          </Link>
+        </div>
+      </aside>
     </article>
   );
 }

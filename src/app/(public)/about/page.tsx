@@ -6,6 +6,7 @@ import { getSiteSettings } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
 import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
+import { WardLinksStrip } from "@/components/seo/WardLinksStrip";
 import {
   EmptyStateCard,
   ErrorStateCard,
@@ -139,6 +140,9 @@ async function AboutContent() {
           </div>
         </div>
       )}
+
+      {/* Ward-Level Local Pages */}
+      <WardLinksStrip heading="বাকলিয়া থানার অন্তর্গত ওয়ার্ডসমূহ" />
 
       {/* Next Navigation Strip */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] p-6">

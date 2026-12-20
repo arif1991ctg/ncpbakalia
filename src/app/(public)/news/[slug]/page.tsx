@@ -108,26 +108,39 @@ async function NewsArticleDetail({
   const articleUrl = absoluteUrl(`/news/${encodeURIComponent(article.slug)}`);
   const articleJsonLd = {
     "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: article.title,
-    description: article.excerpt,
-    datePublished: article.published_at || article.created_at,
-    dateModified: article.updated_at || article.published_at || article.created_at,
-    url: articleUrl,
-    mainEntityOfPage: articleUrl,
-    image: [buildOgImageUrl(article.thumbnail_url)],
-    author: {
-      "@type": "Person",
-      name: article.author_name,
-    },
-    publisher: {
-      "@type": "Organization",
-      name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
-      logo: {
-        "@type": "ImageObject",
-        url: absoluteUrl("/images/ncp-logo.png"),
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "হোম", item: absoluteUrl("/") },
+          { "@type": "ListItem", position: 2, name: "সংবাদ ও আপডেট", item: absoluteUrl("/news") },
+          { "@type": "ListItem", position: 3, name: article.title, item: articleUrl },
+        ],
       },
-    },
+      {
+        "@type": "NewsArticle",
+        headline: article.title,
+        description: article.excerpt,
+        datePublished: article.published_at || article.created_at,
+        dateModified: article.updated_at || article.published_at || article.created_at,
+        url: articleUrl,
+        mainEntityOfPage: articleUrl,
+        inLanguage: "bn-BD",
+        image: [buildOgImageUrl(article.thumbnail_url)],
+        author: {
+          "@type": "Person",
+          name: article.author_name,
+        },
+        publisher: {
+          "@type": "Organization",
+          name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
+          logo: {
+            "@type": "ImageObject",
+            url: absoluteUrl("/images/ncp-logo.png"),
+          },
+        },
+      },
+    ],
   };
 
   return (
@@ -237,6 +250,43 @@ async function NewsArticleDetail({
           <p className="whitespace-pre-line">{article.content}</p>
         )}
       </div>
+
+      {/* Contextual Internal Links */}
+      <aside className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] px-4 py-3.5 text-xs sm:px-5 sm:text-sm">
+        <span className="font-bold text-[#004D38]">
+          এনসিপি বাকলিয়া থানা কমিটির আরও সেবা:
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/join"
+            prefetch={false}
+            className="rounded-lg bg-[#006A4E] px-3 py-1.5 font-semibold text-white transition hover:bg-[#004D38]"
+          >
+            Join NCP
+          </Link>
+          <Link
+            href="/issues"
+            prefetch={false}
+            className="rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+          >
+            নাগরিক সাহায্য ও সমস্যা
+          </Link>
+          <Link
+            href="/emergency"
+            prefetch={false}
+            className="rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+          >
+            জরুরি সেবা
+          </Link>
+          <Link
+            href="/leaders"
+            prefetch={false}
+            className="rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 font-semibold text-[#004D38] transition hover:border-[#006A4E]"
+          >
+            নেতৃবৃন্দ
+          </Link>
+        </div>
+      </aside>
 
       {/* Related Articles */}
       {related.length > 0 && (

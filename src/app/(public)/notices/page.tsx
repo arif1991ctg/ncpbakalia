@@ -2,7 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { getPublishedNotices } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { isPdfAttachment } from "@/lib/utils/attachments";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { NoticesDirectoryClient } from "@/components/notices/NoticesDirectoryClient";
@@ -51,8 +52,17 @@ async function NoticesContent() {
 }
 
 export default function NoticesPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "নোটিশ বোর্ড", path: "/notices" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker pagePath="/notices" pageTitle="নোটিশ বোর্ড" />
       <PageBanner
         badge="দাপ্তরিক বিজ্ঞপ্তি"

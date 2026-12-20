@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { MembershipTrackClient } from "@/components/membership/MembershipTrackClient";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
@@ -19,8 +20,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function JoinTrackPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "Join NCP", path: "/join" },
+    { name: "আবেদন ট্র্যাকিং", path: "/join/track" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker
         pagePath="/join/track"
         pageTitle="সদস্য আবেদন ট্র্যাকিং | এনসিপি বাকলিয়া"

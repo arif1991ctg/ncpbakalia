@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { VerifyPortalClient } from "@/components/verify/VerifyPortalClient";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const heroImg = await getActiveHeroOgImage();
@@ -25,8 +26,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function VerifyPortalPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "কার্ড যাচাই", path: "/verify" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker pagePath="/verify" pageTitle="স্মার্ট QR ও কার্ড যাচাই" />
       <PageBanner
         badge="QR VERIFICATION • সত্যতা যাচাই"

@@ -64,6 +64,13 @@ export const metadata: Metadata = {
   authors: [{ name: SITE_NAME_BN, url: siteUrl }],
   creator: SITE_NAME_BN,
   publisher: SITE_NAME_BN,
+  alternates: {
+    types: {
+      "application/rss+xml": [
+        { url: "/feed.xml", title: `${SITE_NAME_BN} — সংবাদ ও নোটিশ RSS` },
+      ],
+    },
+  },
   robots: {
     index: true,
     follow: true,

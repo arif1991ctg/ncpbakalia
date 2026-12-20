@@ -2,7 +2,8 @@ import React from "react";
 import type { Metadata } from "next";
 import { getGalleryImages } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { buildPageMetadata } from "@/lib/seo/site";
+import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
+import { buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { GalleryDirectoryClient } from "@/components/gallery/GalleryDirectoryClient";
 import {
@@ -40,8 +41,17 @@ async function GalleryContent() {
 }
 
 export default function GalleryPage() {
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: "হোম", path: "/" },
+    { name: "ফটো গ্যালারি", path: "/gallery" },
+  ]);
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd) }}
+      />
       <PageViewTracker pagePath="/gallery" pageTitle="ফটো গ্যালারি" />
       <PageBanner
         badge="আলোকচিত্র সংগ্রহ"
