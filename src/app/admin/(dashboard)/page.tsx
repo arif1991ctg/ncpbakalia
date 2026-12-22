@@ -37,9 +37,9 @@ import {
   canManageMembers,
   canManageMembership,
   canManageSiteConfig,
+  canAccessVoterList,
   canManageUsers,
   getRoleLabelBn,
-  isSuperAdmin,
   requireAdmin,
 } from "@/lib/data/admin-auth";
 import {
@@ -202,7 +202,7 @@ async function DashboardOverviewContent({
       href: "/admin/voter-lookup",
       icon: SearchCheck,
       tone: "bg-amber-50 text-[#004D38]",
-      allowed: isSuperAdmin(profile),
+      allowed: canAccessVoterList(profile),
     },
     {
       title: "কমিটি ও নেতৃবৃন্দ",

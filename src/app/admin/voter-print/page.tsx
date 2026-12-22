@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { requirePermission } from "@/lib/data/admin-auth";
 import {
   buildSmartVoterQuery,
   getVoterSupabaseClient,
@@ -38,7 +38,7 @@ async function PrintableVoterContent({
   searchParamsPromise: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await connection();
-  const session = await requireAdmin(["super_admin"]);
+  const session = await requirePermission("voter_list");
   const rawSp = await searchParamsPromise;
   const getStr = (k: string) => {
     const v = rawSp[k];
@@ -110,7 +110,7 @@ async function PrintableVoterContent({
                   বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর, বাংলাদেশ
                 </p>
                 <p className="mt-0.5 text-[11px] font-semibold text-slate-600">
-                  অভ্যন্তরীণ ভোটার তথ্য যাচাই স্লিপ (কেবল সুপার এডমিন ব্যবহারের জন্য)
+                  অভ্যন্তরীণ ভোটার তথ্য যাচাই স্লিপ (সুপার এডমিন অনুমোদিত ব্যবহারের জন্য)
                 </p>
               </div>
             </div>
@@ -224,6 +224,7 @@ async function PrintableVoterContent({
     father: getStr("father"),
     mother: getStr("mother"),
     address: getStr("address"),
+    dob: getStr("dob"),
     areaNo: getStr("areaNo"),
     ward: getStr("ward"),
     gender: getStr("gender"),
@@ -267,6 +268,7 @@ async function PrintableVoterContent({
     getStr("name") ? `নাম: ${getStr("name")}` : null,
     getStr("father") ? `পিতা: ${getStr("father")}` : null,
     getStr("mother") ? `মাতা: ${getStr("mother")}` : null,
+    parsed.dob ? `জন্মতারিখ: ${parsed.dob.display}` : null,
     getStr("address") ? `ঠিকানা: ${getStr("address")}` : null,
   ]
     .filter(Boolean)
@@ -294,7 +296,7 @@ async function PrintableVoterContent({
                 জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি
               </h1>
               <p className="text-[11px] font-bold text-[#E63946]">
-                অভ্যন্তরীণ ভোটার তালিকা যাচাই প্রতিবেদন (কেবল সুপার এডমিন ব্যবহারের জন্য)
+                অভ্যন্তরীণ ভোটার তালিকা যাচাই প্রতিবেদন (সুপার এডমিন অনুমোদিত ব্যবহারের জন্য)
               </p>
             </div>
           </div>

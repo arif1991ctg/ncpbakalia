@@ -8,6 +8,7 @@ export type AdminPermissionKey =
   | "gallery"
   | "messages"
   | "membership"
+  | "voter_list"
   | "hero"
   | "settings"
   | "approve_publish"
@@ -56,6 +57,11 @@ export const ADMIN_PERMISSION_LIST: Array<{
     description: "নতুন সদস্য আবেদন পর্যালোচনা, স্ট্যাটাস, নোট ও এক্সপোর্ট",
   },
   {
+    key: "voter_list",
+    label: "ভোটার তালিকা যাচাই (ইসি)",
+    description: "ইসি ভোটার তালিকায় স্মার্ট সার্চ, স্লিপ প্রিন্ট ও সদস্য মিল দেখা (সুপার এডমিন অনুমোদিত)",
+  },
+  {
     key: "hero",
     label: "হিরো ব্যানার",
     description: "হোমপেজের প্রধান ব্যানার ও ছবি পরিবর্তন",
@@ -85,6 +91,7 @@ export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
   gallery: true,
   messages: true,
   membership: true,
+  voter_list: true,
   hero: true,
   settings: true,
   approve_publish: true,
@@ -101,6 +108,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     gallery: true,
     messages: true,
     membership: true,
+    voter_list: false,
     hero: true,
     settings: true,
     approve_publish: false,
@@ -114,6 +122,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     gallery: false,
     messages: true,
     membership: false,
+    voter_list: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -127,6 +136,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     gallery: true,
     messages: false,
     membership: false,
+    voter_list: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -140,6 +150,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     gallery: true,
     messages: false,
     membership: false,
+    voter_list: false,
     hero: false,
     settings: false,
     approve_publish: false,

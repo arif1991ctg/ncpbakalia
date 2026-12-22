@@ -158,6 +158,7 @@ export function MembershipManagerClient({
   auditLogs,
   canViewSensitive,
   isSuperAdmin,
+  canUseVoterList = isSuperAdmin,
   pendingDeleteIds = [],
   initialSelectedId = null,
   initialStatusFilter = "all",
@@ -166,6 +167,7 @@ export function MembershipManagerClient({
   auditLogs: MembershipAuditLog[];
   canViewSensitive: boolean;
   isSuperAdmin: boolean;
+  canUseVoterList?: boolean;
   pendingDeleteIds?: string[];
   initialSelectedId?: string | null;
   initialStatusFilter?: string;
@@ -281,7 +283,7 @@ export function MembershipManagerClient({
 
   const fetchVoterMatches = useCallback(
     async (targetApps: MembershipApplication[]) => {
-      if (!isSuperAdmin || targetApps.length === 0) return;
+      if (!canUseVoterList || targetApps.length === 0) return;
       const prioritized = [...targetApps]
         .filter((a) => !a.is_deleted && !a.ec_verified)
         .sort((a, b) => {
@@ -318,11 +320,11 @@ export function MembershipManagerClient({
         setVoterMatchesLoading(false);
       }
     },
-    [isSuperAdmin]
+    [canUseVoterList]
   );
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!canUseVoterList) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
       if (!cancelled) {
@@ -333,7 +335,7 @@ export function MembershipManagerClient({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSuperAdmin]);
+  }, [canUseVoterList]);
 
   const handleCopyWhatsAppMsg = async (text: string, key: string) => {
     try {
@@ -375,7 +377,7 @@ export function MembershipManagerClient({
         return false;
       }
       if (
-        isSuperAdmin &&
+        canUseVoterList &&
         !showDeletedOnly &&
         voterMatchFilter !== "all"
       ) {
@@ -404,6 +406,7 @@ export function MembershipManagerClient({
     rows,
     activeTab,
     isSuperAdmin,
+    canUseVoterList,
     searchQuery,
     wardFilter,
     statusFilter,
@@ -445,7 +448,7 @@ export function MembershipManagerClient({
   };
 
   const handleLookupByVoterNo = async () => {
-    if (!isSuperAdmin || manualLookupBusy) return;
+    if (!canUseVoterList || manualLookupBusy) return;
     const raw = manualVoterNoInput.trim();
     if (!raw) {
       setManualLookupError("ভোটার নম্বর লিখুন (বাংলা বা ইংরেজি)।");
@@ -1064,7 +1067,7 @@ export function MembershipManagerClient({
           {/* Search & Filters */}
           <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:p-4">
             <div className="grid gap-3 sm:grid-cols-12">
-              <div className={`relative ${isSuperAdmin ? "sm:col-span-5" : "sm:col-span-6"}`}>
+              <div className={`relative ${canUseVoterList ? "sm:col-span-5" : "sm:col-span-6"}`}>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
@@ -1092,7 +1095,7 @@ export function MembershipManagerClient({
                 </select>
               </div>
 
-              <div className={isSuperAdmin ? "sm:col-span-2" : "sm:col-span-3"}>
+              <div className={canUseVoterList ? "sm:col-span-2" : "sm:col-span-3"}>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -1108,7 +1111,7 @@ export function MembershipManagerClient({
                 </select>
               </div>
 
-              {isSuperAdmin && (
+              {canUseVoterList && (
                 <div className="sm:col-span-2">
                   <select
                     value={voterMatchFilter}
@@ -1126,7 +1129,7 @@ export function MembershipManagerClient({
               )}
             </div>
 
-            {isSuperAdmin && voterDbConfigured && (
+            {canUseVoterList && voterDbConfigured && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px]">
                 <div className="flex flex-wrap items-center gap-2 text-slate-600">
                   <span className="inline-flex items-center gap-1 font-bold text-[#004D38]">
@@ -1261,7 +1264,7 @@ export function MembershipManagerClient({
                               <div className="text-slate-500">
                                 {app.area_name}
                               </div>
-                              {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
+                              {canUseVoterList && !app.is_deleted && voterDbConfigured && (
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                   <button
                                     type="button"
@@ -1275,7 +1278,7 @@ export function MembershipManagerClient({
                                       ecVoterNo={app.ec_voter_no}
                                     />
                                   </button>
-                                  {app.ec_verified && app.ec_sync_backup && (
+                                  {isSuperAdmin && app.ec_verified && app.ec_sync_backup && (
                                     <button
                                       type="button"
                                       disabled={ecRollbackBusyId === app.id}
@@ -1348,7 +1351,7 @@ export function MembershipManagerClient({
                                     </a>
                                   );
                                 })()}
-                                {isSuperAdmin && (
+                                {canUseVoterList && (
                                   <Link
                                     href={`/admin/voter-lookup?name=${encodeURIComponent(app.full_name || "")}${app.father_name ? `&father=${encodeURIComponent(app.father_name)}` : ""}&ward=${encodeURIComponent((app.ward || "").replace(/\D/g, ""))}`}
                                     target="_blank"
@@ -1496,7 +1499,7 @@ export function MembershipManagerClient({
                           )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
+                          {canUseVoterList && !app.is_deleted && voterDbConfigured && (
                             <>
                               <VoterMatchPill
                                 summary={voterMatches[app.id]}
@@ -1504,7 +1507,7 @@ export function MembershipManagerClient({
                                 ecVerified={app.ec_verified}
                                 ecVoterNo={app.ec_voter_no}
                               />
-                              {app.ec_verified && app.ec_sync_backup && (
+                              {isSuperAdmin && app.ec_verified && app.ec_sync_backup && (
                                 <button
                                   type="button"
                                   disabled={ecRollbackBusyId === app.id}
@@ -1551,7 +1554,7 @@ export function MembershipManagerClient({
                           <Eye className="h-3.5 w-3.5" />
                           <span>দেখুন</span>
                         </button>
-                        {isSuperAdmin && (
+                        {canUseVoterList && (
                           <Link
                             href={`/admin/voter-lookup?name=${encodeURIComponent(app.full_name || "")}${app.father_name ? `&father=${encodeURIComponent(app.father_name)}` : ""}&ward=${encodeURIComponent((app.ward || "").replace(/\D/g, ""))}`}
                             target="_blank"
@@ -1667,7 +1670,7 @@ export function MembershipManagerClient({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {isSuperAdmin && (
+                {canUseVoterList && (
                   <Link
                     href={`/admin/voter-lookup?name=${encodeURIComponent(selectedApp.full_name || "")}${selectedApp.father_name ? `&father=${encodeURIComponent(selectedApp.father_name)}` : ""}&ward=${encodeURIComponent((selectedApp.ward || "").replace(/\D/g, ""))}`}
                     target="_blank"
@@ -1876,8 +1879,8 @@ export function MembershipManagerClient({
                 )}
               </div>
 
-              {/* Super Admin Automated Voter List Match + 1-Click / Manual Voter Sync Card */}
-              {isSuperAdmin && !selectedApp.is_deleted && voterDbConfigured && (() => {
+              {/* Authorized Admin Automated Voter List Match + Super Admin 1-Click / Manual Voter Sync Card */}
+              {canUseVoterList && !selectedApp.is_deleted && voterDbConfigured && (() => {
                 const vm = voterMatches[selectedApp.id];
                 const autoCand = vm?.bestCandidate ?? null;
                 const manualCand = manualCandidates[selectedManualIdx] ?? null;
@@ -1897,7 +1900,9 @@ export function MembershipManagerClient({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-extrabold text-[#0D1B16] sm:text-sm">
-                          ইসি ভোটার তালিকা যাচাই ও অটো-পূরণ
+                          {isSuperAdmin
+                            ? "ইসি ভোটার তালিকা যাচাই ও অটো-পূরণ"
+                            : "ইসি ভোটার তালিকা যাচাই"}
                         </span>
                         <VoterMatchPill
                           summary={vm}
@@ -2096,7 +2101,8 @@ export function MembershipManagerClient({
                           )}
                         </div>
 
-                        {/* 1-Click Apply EC Details + English Name Field + Confirmation Step */}
+                        {/* 1-Click Apply EC Details + English Name Field + Confirmation Step (Super Admin only) */}
+                        {isSuperAdmin && (
                         <div className="space-y-2.5 border-t border-emerald-100 pt-3">
                           <div className="grid gap-2.5 sm:grid-cols-12 sm:items-end">
                             <div className="sm:col-span-7">
@@ -2217,6 +2223,7 @@ export function MembershipManagerClient({
                               </div>
                             )}
                         </div>
+                        )}
                       </div>
                     ) : vm && !voterMatchesLoading ? (
                       <p className="mt-2.5 text-[11px] text-slate-600">
@@ -2228,8 +2235,8 @@ export function MembershipManagerClient({
                       </p>
                     ) : null}
 
-                    {/* Persistent Red 1-Click Rollback Bar (Visible whenever an EC sync backup exists) */}
-                    {selectedApp.ec_verified && selectedApp.ec_sync_backup && (
+                    {/* Persistent Red 1-Click Rollback Bar (Visible whenever an EC sync backup exists for Super Admin) */}
+                    {isSuperAdmin && selectedApp.ec_verified && selectedApp.ec_sync_backup && (
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3.5 py-2.5 text-xs">
                         <div className="space-y-0.5 text-red-950">
                           <div className="font-extrabold">

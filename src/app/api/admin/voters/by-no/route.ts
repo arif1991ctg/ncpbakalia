@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAdminSession, isSuperAdmin } from "@/lib/data/admin-auth";
+import { canAccessVoterList, getAdminSession } from "@/lib/data/admin-auth";
 import {
   normalizeEcAreaName,
   type VoterMatchCandidate,
@@ -19,9 +19,9 @@ export async function GET(request: NextRequest) {
       { status: 503 }
     );
   }
-  if (!session || !isSuperAdmin(session.profile)) {
+  if (!session || !canAccessVoterList(session.profile)) {
     return NextResponse.json(
-      { ok: false, message: "শুধুমাত্র সুপার এডমিন এই সুবিধা ব্যবহার করতে পারবেন।" },
+      { ok: false, message: "ভোটার তথ্য যাচাইয়ের অনুমতি নেই।" },
       { status: 403 }
     );
   }

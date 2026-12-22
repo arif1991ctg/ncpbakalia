@@ -1,7 +1,7 @@
 import React from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { requirePermission } from "@/lib/data/admin-auth";
 import {
   getVoterSupabaseClient,
   getVoterSupabaseConfig,
@@ -24,11 +24,12 @@ export default async function AdminVoterLookupPage({
     father?: string;
     mother?: string;
     address?: string;
+    dob?: string;
     ward?: string;
   }>;
 }) {
   await connection();
-  await requireAdmin(["super_admin"]);
+  await requirePermission("voter_list");
 
   const sp = await searchParams;
   const isConfigured = getVoterSupabaseConfig().isConfigured;
@@ -57,6 +58,7 @@ export default async function AdminVoterLookupPage({
         father: sp?.father,
         mother: sp?.mother,
         address: sp?.address,
+        dob: sp?.dob,
         ward: sp?.ward,
       }}
     />

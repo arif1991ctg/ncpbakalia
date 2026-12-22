@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAdminSession, isSuperAdmin } from "@/lib/data/admin-auth";
+import { canAccessVoterList, getAdminSession } from "@/lib/data/admin-auth";
 import {
   buildSmartVoterQuery,
   getVoterSupabaseClient,
@@ -18,9 +18,9 @@ export async function GET(request: NextRequest) {
       { status: 503 }
     );
   }
-  if (!session || !isSuperAdmin(session.profile)) {
+  if (!session || !canAccessVoterList(session.profile)) {
     return NextResponse.json(
-      { ok: false, message: "শুধুমাত্র সুপার এডমিন ভোটার তালিকা অনুসন্ধান করতে পারবেন।" },
+      { ok: false, message: "ভোটার তালিকা অনুসন্ধানের অনুমতি নেই।" },
       { status: 403 }
     );
   }
@@ -51,11 +51,22 @@ export async function GET(request: NextRequest) {
     father: sp.get("father"),
     mother: sp.get("mother"),
     address: sp.get("address"),
+    dob: sp.get("dob"),
     ward: sp.get("ward"),
     gender: sp.get("gender"),
     areaNo: sp.get("areaNo"),
     mode: sp.get("mode"),
   });
+
+  if (parsed.dobInvalid && !parsed.hasTextOrId && !parsed.ward && !parsed.areaNo && !parsed.gender) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "জন্মতারিখ সঠিক ফরম্যাটে লিখুন (যেমন: ১৫/০৬/১৯৮৭ বা শুধু সাল ১৯৮৭)।",
+      },
+      { status: 400 }
+    );
+  }
 
   const pageRaw = Number(sp.get("page") ?? "1");
   const page =
@@ -79,9 +90,10 @@ export async function GET(request: NextRequest) {
         addressTokens: [],
         qTokens: [],
         voterNo: "",
+        dobLabel: "",
         ignoredHonorifics: [],
       },
-      message: "ভোটার আইডি, নাম, পিতা, মাতা, ঠিকানা অথবা ওয়ার্ড লিখুন।",
+      message: "ভোটার আইডি, নাম, পিতা, মাতা, জন্মতারিখ, ঠিকানা অথবা ওয়ার্ড লিখুন।",
     });
   }
 
@@ -95,7 +107,7 @@ export async function GET(request: NextRequest) {
     0
   );
 
-  if (!parsed.ward && !parsed.areaNo && !parsed.gender && longestText < 2) {
+  if (!parsed.ward && !parsed.areaNo && !parsed.gender && !parsed.dob && longestText < 2) {
     return NextResponse.json(
       { ok: false, message: "কমপক্ষে ২টি অক্ষর বা সংখ্যা লিখে সার্চ করুন।" },
       { status: 400 }
@@ -124,6 +136,7 @@ export async function GET(request: NextRequest) {
     parsed.fatherTokens.length > 0 && `father=${parsed.fatherTokens.join(" ")}`,
     parsed.motherTokens.length > 0 && `mother=${parsed.motherTokens.join(" ")}`,
     parsed.addressTokens.length > 0 && `addr=${parsed.addressTokens.join(" ")}`,
+    parsed.dob && `dob=${parsed.dob.display}`,
     parsed.qTokens.length > 0 && `q=${parsed.qTokens.join(" ")}`,
     parsed.areaNo && `area=${parsed.areaNo}`,
     parsed.gender && `gender=${parsed.gender}`,
@@ -156,6 +169,7 @@ export async function GET(request: NextRequest) {
       addressTokens: parsed.addressTokens,
       qTokens: parsed.qTokens,
       voterNo: parsed.voterNo,
+      dobLabel: parsed.dob?.display ?? "",
       ignoredHonorifics: parsed.ignoredHonorifics,
     },
   });

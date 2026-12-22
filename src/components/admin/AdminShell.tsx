@@ -83,6 +83,7 @@ export function AdminShell({
   const canHero = hasPermission(profile, "hero");
   const canUsers = hasPermission(profile, "users");
   const canSettings = hasPermission(profile, "settings");
+  const canVoterList = hasPermission(profile, "voter_list");
   const isSuperAdmin = isSuperAdminSubject(profile);
 
   const displayDesignation =
@@ -221,7 +222,7 @@ export function AdminShell({
           label: "ভোটার তালিকা যাচাই",
           shortLabel: "ভোটার",
           icon: SearchCheck,
-          allowed: isSuperAdmin,
+          allowed: canVoterList,
         },
         {
           href: "/admin/settings",

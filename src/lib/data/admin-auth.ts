@@ -209,6 +209,10 @@ export function canManageMembership(subject: PermissionSubject): boolean {
   return hasPermission(subject, "membership");
 }
 
+export function canAccessVoterList(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "voter_list");
+}
+
 export function canViewSensitiveMembershipIdentity(
   subject: PermissionSubject
 ): boolean {

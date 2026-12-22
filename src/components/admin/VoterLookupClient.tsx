@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import {
   AlertCircle,
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -14,7 +15,6 @@ import {
   Printer,
   Search,
   SearchCheck,
-  SlidersHorizontal,
   Sparkles,
   UserCheck,
   Users,
@@ -48,6 +48,7 @@ const FIELD_BADGE_LABELS: Record<string, string> = {
   name: "নাম",
   father: "পিতা",
   mother: "মাতা",
+  dob: "জন্মতারিখ",
   address: "ঠিকানা",
   search: "সাধারণ মিল",
   fuzzy: "বানান সাদৃশ্য",
@@ -60,6 +61,7 @@ interface ParsedSummary {
   addressTokens: string[];
   qTokens: string[];
   voterNo: string;
+  dobLabel?: string;
   ignoredHonorifics: string[];
 }
 
@@ -166,6 +168,7 @@ export function VoterLookupClient({
     father?: string;
     mother?: string;
     address?: string;
+    dob?: string;
     ward?: string;
   };
 }) {
@@ -175,19 +178,11 @@ export function VoterLookupClient({
   const [father, setFather] = useState(initialParams?.father ?? "");
   const [mother, setMother] = useState(initialParams?.mother ?? "");
   const [address, setAddress] = useState(initialParams?.address ?? "");
+  const [dob, setDob] = useState(initialParams?.dob ?? "");
   const [ward, setWard] = useState(initialParams?.ward ?? "");
   const [gender, setGender] = useState("");
   const [areaNo, setAreaNo] = useState("");
   const [mode, setMode] = useState<VoterSearchMode>("smart");
-  const [showAdvanced, setShowAdvanced] = useState(
-    Boolean(
-      initialParams?.voterNo ||
-        initialParams?.name ||
-        initialParams?.father ||
-        initialParams?.mother ||
-        initialParams?.address
-    )
-  );
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -243,14 +238,6 @@ export function VoterLookupClient({
     return areas.filter((a) => String(a.ward) === ward);
   }, [areas, ward]);
 
-  const advancedActiveCount = useMemo(
-    () =>
-      [voterNo, name, father, mother, address, gender, areaNo].filter((v) =>
-        v.trim()
-      ).length,
-    [voterNo, name, father, mother, address, gender, areaNo]
-  );
-
   const pageTierStats = useMemo(() => {
     const counts = { exact: 0, strong: 0, partial: 0, fuzzy: 0 };
     for (const r of rows) {
@@ -272,6 +259,7 @@ export function VoterLookupClient({
         father: string;
         mother: string;
         address: string;
+        dob: string;
         ward: string;
         gender: string;
         areaNo: string;
@@ -285,6 +273,7 @@ export function VoterLookupClient({
         father: overrides?.father ?? father,
         mother: overrides?.mother ?? mother,
         address: overrides?.address ?? address,
+        dob: overrides?.dob ?? dob,
         ward: overrides?.ward ?? ward,
         gender: overrides?.gender ?? gender,
         areaNo: overrides?.areaNo ?? areaNo,
@@ -298,6 +287,7 @@ export function VoterLookupClient({
       if (vals.father.trim()) params.set("father", vals.father.trim());
       if (vals.mother.trim()) params.set("mother", vals.mother.trim());
       if (vals.address.trim()) params.set("address", vals.address.trim());
+      if (vals.dob.trim()) params.set("dob", vals.dob.trim());
       if (vals.ward) params.set("ward", vals.ward);
       if (vals.gender) params.set("gender", vals.gender);
       if (vals.areaNo) params.set("areaNo", vals.areaNo);
@@ -311,11 +301,12 @@ export function VoterLookupClient({
         !vals.father.trim() &&
         !vals.mother.trim() &&
         !vals.address.trim() &&
+        !vals.dob.trim() &&
         !vals.ward &&
         !vals.gender &&
         !vals.areaNo
       ) {
-        setError("ভোটার আইডি, নাম, পিতা, মাতা, ঠিকানা অথবা ওয়ার্ড লিখুন।");
+        setError("ভোটার আইডি, নাম, পিতা, মাতা, জন্মতারিখ, ঠিকানা অথবা ওয়ার্ড লিখুন।");
         return;
       }
 
@@ -358,7 +349,7 @@ export function VoterLookupClient({
         setLoading(false);
       }
     },
-    [q, voterNo, name, father, mother, address, ward, gender, areaNo, mode]
+    [q, voterNo, name, father, mother, address, dob, ward, gender, areaNo, mode]
   );
 
   // Auto-run search if launched from /admin/membership "ভোটার যাচাই" button
@@ -370,7 +361,8 @@ export function VoterLookupClient({
       initialParams?.name ||
       initialParams?.father ||
       initialParams?.mother ||
-      initialParams?.address
+      initialParams?.address ||
+      initialParams?.dob
     ) {
       void Promise.resolve().then(() => runSearch(1, { mode: "smart" }));
     }
@@ -384,6 +376,7 @@ export function VoterLookupClient({
     setFather("");
     setMother("");
     setAddress("");
+    setDob("");
     setWard("");
     setGender("");
     setAreaNo("");
@@ -416,13 +409,14 @@ export function VoterLookupClient({
     if (father.trim()) params.set("father", father.trim());
     if (mother.trim()) params.set("mother", mother.trim());
     if (address.trim()) params.set("address", address.trim());
+    if (dob.trim()) params.set("dob", dob.trim());
     if (ward) params.set("ward", ward);
     if (gender) params.set("gender", gender);
     if (areaNo) params.set("areaNo", areaNo);
     params.set("mode", mode);
     params.set("autoprint", "1");
     return `/admin/voter-print?${params.toString()}`;
-  }, [q, voterNo, name, father, mother, address, ward, gender, areaNo, mode]);
+  }, [q, voterNo, name, father, mother, address, dob, ward, gender, areaNo, mode]);
 
   const hasAnyInput = Boolean(
     hasSearched ||
@@ -432,6 +426,7 @@ export function VoterLookupClient({
       father ||
       mother ||
       address ||
+      dob ||
       ward ||
       gender ||
       areaNo
@@ -642,7 +637,7 @@ export function VoterLookupClient({
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="নাম, father/পিতা, মাতা, ভোটার নং বা ঠিকানা একসাথে লিখুন..."
+              placeholder="নাম, পিতা, মাতা, জন্মতারিখ, ভোটার নং বা ঠিকানা একসাথে লিখুন..."
               className="w-full rounded-2xl border-2 border-[#DBE7E1] bg-[#F8FBFA] py-3 pl-11 pr-4 text-sm font-medium text-[#0D1B16] transition placeholder:text-slate-400 focus:border-[#006A4E] focus:bg-white focus:outline-hidden focus:ring-4 focus:ring-emerald-500/10"
             />
           </div>
@@ -659,32 +654,16 @@ export function VoterLookupClient({
               )}
               <span>খুঁজুন</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setShowAdvanced((s) => !s)}
-              className={`relative inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3.5 py-3 text-xs font-extrabold transition ${
-                showAdvanced || advancedActiveCount > 0
-                  ? "border-[#004D38] bg-[#004D38]/10 text-[#004D38]"
-                  : "border-[#DBE7E1] bg-[#F4F8F6] text-slate-700 hover:border-[#006A4E]"
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span className="hidden sm:inline">ফিল্ড ফিল্টার</span>
-              {advancedActiveCount > 0 && (
-                <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#E63946] px-1 text-[10px] font-black text-white">
-                  {toBengaliDigits(advancedActiveCount)}
-                </span>
-              )}
-            </button>
             {hasAnyInput && (
               <button
                 type="button"
                 onClick={handleClear}
                 aria-label="রিসেট"
                 title="সব রিসেট করুন"
-                className="inline-flex items-center justify-center rounded-2xl border border-red-200 bg-red-50 px-3 py-3 text-xs font-bold text-[#C81E2B] transition hover:bg-red-100"
+                className="inline-flex items-center justify-center gap-1 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-bold text-[#C81E2B] transition hover:bg-red-100"
               >
                 <X className="h-4 w-4" />
+                <span className="sm:hidden">রিসেট</span>
               </button>
             )}
           </div>
@@ -705,120 +684,169 @@ export function VoterLookupClient({
             >
               নাম + father পিতার নাম
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAdvanced(true);
-              }}
-              className="rounded-full border border-[#DBE7E1] bg-[#F7FAF8] px-2.5 py-0.5 font-medium text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
-            >
-              আলাদা ফিল্ডে লিখুন
-            </button>
           </div>
         )}
 
-        {/* Collapsible Structured Multi-Field Drawer */}
-        {showAdvanced && (
-          <div className="grid gap-2.5 rounded-2xl border border-[#E4EEE9] bg-[#F8FBFA] p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">
-                ভোটার নম্বর (বাংলা/ইংরেজি)
-              </span>
-              <input
-                type="text"
-                value={voterNo}
-                onChange={(e) => setVoterNo(e.target.value)}
-                placeholder="১৫১৬৪৪... বা 151644..."
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
-              />
+        {/* Always-Visible Structured Multi-Field Search Panel (Mobile + Desktop) */}
+        <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-[#E4EEE9] bg-[#F8FBFA] p-3 sm:p-4 lg:grid-cols-4">
+          <label className="col-span-2 space-y-1 lg:col-span-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              ভোটারের নাম
+            </span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="পূর্ণ বা আংশিক নাম"
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              পিতা / স্বামীর নাম
+            </span>
+            <input
+              type="text"
+              value={father}
+              onChange={(e) => setFather(e.target.value)}
+              placeholder="পিতা বা স্বামীর নাম"
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              মাতার নাম
+            </span>
+            <input
+              type="text"
+              value={mother}
+              onChange={(e) => setMother(e.target.value)}
+              placeholder="মাতার নাম"
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              ভোটার নম্বর (বাংলা/ইংরেজি)
+            </span>
+            <input
+              type="text"
+              value={voterNo}
+              onChange={(e) => setVoterNo(e.target.value)}
+              placeholder="১৫১৬৪৪... বা 151644..."
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            />
+          </label>
+          <div className="space-y-1">
+            <label
+              htmlFor="voter-dob-input"
+              className="block text-[10px] font-bold text-slate-500"
+            >
+              জন্মতারিখ (DOB)
             </label>
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">
-                ভোটারের নাম
-              </span>
+            <div className="relative">
               <input
+                id="voter-dob-input"
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="পূর্ণ বা আংশিক নাম"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+                inputMode="numeric"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                placeholder="১৫/০৬/১৯৮৭ বা ১৯৮৭"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2 pl-3 pr-8 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
               />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">
-                পিতা / স্বামীর নাম
-              </span>
-              <input
-                type="text"
-                value={father}
-                onChange={(e) => setFather(e.target.value)}
-                placeholder="পিতা বা স্বামীর নাম"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">
-                মাতার নাম
-              </span>
-              <input
-                type="text"
-                value={mother}
-                onChange={(e) => setMother(e.target.value)}
-                placeholder="মাতার নাম"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </label>
-            <label className="space-y-1 sm:col-span-2">
-              <span className="block text-[10px] font-bold text-slate-500">
-                ঠিকানা / এলাকার শব্দ
-              </span>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="রাস্তার নাম, বাড়ি, মহল্লা বা এলাকার যেকোনো শব্দ"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">লিঙ্গ</span>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              <span
+                title="ক্যালেন্ডার থেকে জন্মতারিখ বাছাই"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-[#006A4E]"
               >
-                <option value="">সব লিঙ্গ</option>
-                <option value="male">পুরুষ</option>
-                <option value="female">নারী</option>
-                <option value="hijra">হিজড়া</option>
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span className="block text-[10px] font-bold text-slate-500">
-                ভোটার এলাকা
+                <Calendar className="h-3.5 w-3.5" />
+                <input
+                  type="date"
+                  aria-label="ক্যালেন্ডার থেকে জন্মতারিখ বাছাই"
+                  min="1900-01-01"
+                  max="2015-12-31"
+                  value={
+                    /^\d{2}\/\d{2}\/\d{4}$/.test(dob.trim())
+                      ? `${dob.trim().slice(6, 10)}-${dob.trim().slice(3, 5)}-${dob.trim().slice(0, 2)}`
+                      : ""
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+                      setDob(
+                        `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`
+                      );
+                    }
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
               </span>
-              <select
-                value={areaNo}
-                onChange={(e) => setAreaNo(e.target.value)}
-                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
-              >
-                <option value="">
-                  সব এলাকা ({toBengaliDigits(filteredAreas.length)})
-                </option>
-                {filteredAreas.map((a) => (
-                  <option key={a.area_no} value={a.area_no}>
-                    W{toBengaliDigits(a.ward)} • {a.area_name} (
-                    {toBengaliDigits(a.total_voters)})
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
           </div>
-        )}
+          <label className="col-span-2 space-y-1 lg:col-span-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              ঠিকানা / এলাকার শব্দ
+            </span>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="রাস্তা, বাড়ি, মহল্লা বা এলাকা"
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold text-slate-500">লিঙ্গ</span>
+            <select
+              value={gender}
+              onChange={(e) => setGender(e.target.value)}
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            >
+              <option value="">সব লিঙ্গ</option>
+              <option value="male">পুরুষ</option>
+              <option value="female">নারী</option>
+              <option value="hijra">হিজড়া</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[10px] font-bold text-slate-500">
+              ভোটার এলাকা
+            </span>
+            <select
+              value={areaNo}
+              onChange={(e) => setAreaNo(e.target.value)}
+              className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+            >
+              <option value="">
+                সব এলাকা ({toBengaliDigits(filteredAreas.length)})
+              </option>
+              {filteredAreas.map((a) => (
+                <option key={a.area_no} value={a.area_no}>
+                  W{toBengaliDigits(a.ward)} • {a.area_name} (
+                  {toBengaliDigits(a.total_voters)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="col-span-2 pt-0.5 sm:hidden">
+            <button
+              type="submit"
+              disabled={loading || !isConfigured}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#004D38] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#003A2A] disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Search className="h-3.5 w-3.5" />
+              )}
+              <span>ফিল্ড অনুযায়ী খুঁজুন</span>
+            </button>
+          </div>
+        </div>
 
         {/* Active Parsed Terms Transparency Bar */}
         {parsedSummary &&
           (parsedSummary.voterNo ||
+            parsedSummary.dobLabel ||
             parsedSummary.nameTokens.length > 0 ||
             parsedSummary.fatherTokens.length > 0 ||
             parsedSummary.motherTokens.length > 0 ||
@@ -830,6 +858,11 @@ export function VoterLookupClient({
               {parsedSummary.voterNo && (
                 <span className="rounded-full bg-[#004D38]/10 px-2 py-0.5 font-mono font-bold text-[#004D38]">
                   আইডি: {parsedSummary.voterNo}
+                </span>
+              )}
+              {parsedSummary.dobLabel && (
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono font-bold text-amber-900 ring-1 ring-amber-200">
+                  জন্মতারিখ: {parsedSummary.dobLabel}
                 </span>
               )}
               {parsedSummary.nameTokens.length > 0 && (
@@ -1069,7 +1102,12 @@ export function VoterLookupClient({
                             </div>
                           </td>
                           <td className="px-2 py-3 text-[11px] text-slate-700">
-                            <div className="font-mono font-semibold">{r.dob || "—"}</div>
+                            <div className="font-mono font-semibold">
+                              <HighlightedText
+                                text={r.dob}
+                                tokens={r.matched_tokens}
+                              />
+                            </div>
                             <div className="mt-1 text-slate-500">
                               {r.occupation_bn || "—"}
                             </div>
@@ -1221,7 +1259,12 @@ export function VoterLookupClient({
                         </div>
                         <div>
                           <span className="text-slate-400">জন্ম: </span>
-                          <span className="font-mono">{r.dob || "—"}</span>
+                          <span className="font-mono">
+                            <HighlightedText
+                              text={r.dob}
+                              tokens={r.matched_tokens}
+                            />
+                          </span>
                         </div>
                         <div>
                           <span className="text-slate-400">পেশা: </span>

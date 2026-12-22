@@ -1,5 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAdminSession, isSuperAdmin } from "@/lib/data/admin-auth";
+import {
+  canAccessVoterList,
+  canManageMembership,
+  getAdminSession,
+} from "@/lib/data/admin-auth";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import { calculateAgeFromDob } from "@/lib/membership/validation";
@@ -52,9 +56,13 @@ export async function POST(request: NextRequest) {
       { status: 503 }
     );
   }
-  if (!session || !isSuperAdmin(session.profile)) {
+  if (
+    !session ||
+    !canAccessVoterList(session.profile) ||
+    !canManageMembership(session.profile)
+  ) {
     return NextResponse.json(
-      { ok: false, message: "শুধুমাত্র সুপার এডমিন ভোটার মিল যাচাই দেখতে পারবেন।" },
+      { ok: false, message: "ভোটার তালিকা ও সদস্য আবেদন যাচাইয়ের অনুমতি নেই।" },
       { status: 403 }
     );
   }

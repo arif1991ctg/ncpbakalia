@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { connection } from "next/server";
 import {
+  canAccessVoterList,
   isSuperAdmin,
   requirePermission,
 } from "@/lib/data/admin-auth";
@@ -22,6 +23,7 @@ async function MembershipAdminContent({
     searchParamsPromise,
   ]);
   const superAdmin = isSuperAdmin(session.profile);
+  const canVoterList = canAccessVoterList(session.profile);
   const [applications, auditLogs, pendingDeleteIds] = await Promise.all([
     getAdminMembershipApplications({ includeDeleted: superAdmin }),
     getAdminMembershipAuditLogs(400),
@@ -33,6 +35,7 @@ async function MembershipAdminContent({
       applications={applications}
       auditLogs={auditLogs}
       canViewSensitive={superAdmin}
+      canUseVoterList={canVoterList}
       isSuperAdmin={superAdmin}
       pendingDeleteIds={pendingDeleteIds}
       initialSelectedId={sp?.open ?? null}
