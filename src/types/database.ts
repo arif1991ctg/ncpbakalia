@@ -259,6 +259,7 @@ export interface MembershipApplication {
   id: string;
   application_id: string;
   full_name: string;
+  full_name_en?: string | null;
   father_name: string | null;
   mother_name: string | null;
   date_of_birth: string;
@@ -279,6 +280,11 @@ export interface MembershipApplication {
   interested_in: MembershipInterest;
   previous_involvement: string | null;
   motivation: string | null;
+  ec_verified?: boolean;
+  ec_voter_no?: string | null;
+  ec_voter_id?: number | null;
+  ec_verified_at?: string | null;
+  ec_verified_by?: string | null;
   consent_accepted: boolean;
   consent_at: string;
   status: MembershipStatus;
@@ -302,6 +308,7 @@ export type MembershipAuditAction =
   | "submitted"
   | "status_updated"
   | "note_updated"
+  | "ec_synced"
   | "identity_viewed"
   | "exported_csv"
   | "deleted"

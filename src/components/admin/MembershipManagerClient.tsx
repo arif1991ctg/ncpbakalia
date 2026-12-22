@@ -33,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  applyVoterDetailsToMembershipAction,
   deleteMembershipApplicationAction,
   logMembershipExportAction,
   restoreMembershipApplicationAction,
@@ -43,6 +44,7 @@ import { downloadMembershipDossierFile } from "@/lib/membership/export-file";
 import {
   buildMemberWhatsAppCongrats,
   type ApplicantVoterMatchSummary,
+  type VoterMatchCandidate,
 } from "@/lib/membership/voter-match";
 import {
   getInterestLabelBn,
@@ -73,10 +75,25 @@ const STATUS_KEYS: ReadonlyArray<MembershipStatus> = [
 function VoterMatchPill({
   summary,
   loading,
+  ecVerified,
+  ecVoterNo,
 }: {
   summary?: ApplicantVoterMatchSummary;
   loading: boolean;
+  ecVerified?: boolean;
+  ecVoterNo?: string | null;
 }) {
+  if (ecVerified) {
+    return (
+      <span
+        title={ecVoterNo ? `ইসি ভোটার নং: ${ecVoterNo}` : "ইসি ভোটার তালিকা যাচাইকৃত"}
+        className="inline-flex items-center gap-1 rounded-full border border-emerald-400 bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs"
+      >
+        <ShieldCheck className="h-3 w-3" />
+        <span>ইসি যুক্ত ✓</span>
+      </span>
+    );
+  }
   if (loading && !summary) {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
@@ -199,6 +216,29 @@ export function MembershipManagerClient({
   const [revealing, setRevealing] = useState(false);
   const [cardSubject, setCardSubject] = useState<AdminCardSubject | null>(null);
 
+  const [ecEnglishNameInput, setEcEnglishNameInput] = useState<string>(() => {
+    if (!initialSelectedApp) return "";
+    if (initialSelectedApp.full_name_en) return initialSelectedApp.full_name_en;
+    return /[A-Za-z]/.test(initialSelectedApp.full_name)
+      ? initialSelectedApp.full_name
+      : "";
+  });
+  const [ecAlsoApprove, setEcAlsoApprove] = useState<boolean>(
+    () => initialSelectedApp?.status !== "approved"
+  );
+  const [manualVoterNoInput, setManualVoterNoInput] = useState<string>(
+    () => initialSelectedApp?.ec_voter_no ?? ""
+  );
+  const [manualLookupBusy, setManualLookupBusy] = useState(false);
+  const [manualLookupError, setManualLookupError] = useState<string | null>(null);
+  const [manualCandidates, setManualCandidates] = useState<VoterMatchCandidate[]>([]);
+  const [selectedManualIdx, setSelectedManualIdx] = useState(0);
+  const [ecSyncBusy, setEcSyncBusy] = useState(false);
+  const [ecSyncFeedback, setEcSyncFeedback] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+
   const openCardModalForApp = (app: MembershipApplication) => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
@@ -235,7 +275,7 @@ export function MembershipManagerClient({
     async (targetApps: MembershipApplication[]) => {
       if (!isSuperAdmin || targetApps.length === 0) return;
       const prioritized = [...targetApps]
-        .filter((a) => !a.is_deleted)
+        .filter((a) => !a.is_deleted && !a.ec_verified)
         .sort((a, b) => {
           const rank = (s: MembershipStatus) =>
             s === "pending" ? 0 : s === "under_review" ? 1 : s === "approved" ? 2 : 3;
@@ -331,12 +371,21 @@ export function MembershipManagerClient({
         !showDeletedOnly &&
         voterMatchFilter !== "all"
       ) {
-        const vm = voterMatches[r.id];
-        if (!vm || vm.status !== voterMatchFilter) return false;
+        if (voterMatchFilter === "verified") {
+          const isVerified =
+            Boolean(r.ec_verified) || voterMatches[r.id]?.status === "verified";
+          if (!isVerified) return false;
+        } else {
+          if (r.ec_verified) return false;
+          const vm = voterMatches[r.id];
+          if (!vm || vm.status !== voterMatchFilter) return false;
+        }
       }
       if (!q) return true;
       return (
         r.full_name.toLowerCase().includes(q) ||
+        (r.full_name_en ?? "").toLowerCase().includes(q) ||
+        (r.ec_voter_no ?? "").toLowerCase().includes(q) ||
         r.mobile.toLowerCase().includes(q) ||
         r.mobile_normalized.toLowerCase().includes(q) ||
         r.application_id.toLowerCase().includes(q) ||
@@ -374,6 +423,133 @@ export function MembershipManagerClient({
     setDraftNotes(app.admin_notes ?? "");
     setRevealedIdentity(null);
     setFeedback(null);
+    setEcEnglishNameInput(
+      app.full_name_en ||
+        (/[A-Za-z]/.test(app.full_name) ? app.full_name : "")
+    );
+    setEcAlsoApprove(app.status !== "approved");
+    setManualVoterNoInput(app.ec_voter_no ?? "");
+    setManualLookupError(null);
+    setManualCandidates([]);
+    setSelectedManualIdx(0);
+    setEcSyncFeedback(null);
+  };
+
+  const handleLookupByVoterNo = async () => {
+    if (!isSuperAdmin || manualLookupBusy) return;
+    const raw = manualVoterNoInput.trim();
+    if (!raw) {
+      setManualLookupError("ভোটার নম্বর লিখুন (বাংলা বা ইংরেজি)।");
+      return;
+    }
+    setManualLookupBusy(true);
+    setManualLookupError(null);
+    setEcSyncFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/admin/voters/by-no?voterNo=${encodeURIComponent(raw)}`
+      );
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+        candidates?: VoterMatchCandidate[];
+      } | null;
+      if (!res.ok || !json?.ok) {
+        setManualLookupError(json?.message || "ভোটার নম্বর খুঁজে পাওয়া যায়নি।");
+        setManualCandidates([]);
+        return;
+      }
+      const list = json.candidates ?? [];
+      if (list.length === 0) {
+        setManualLookupError(
+          "এই ভোটার নম্বরে বাকলিয়া তালিকায় কোনো তথ্য পাওয়া যায়নি।"
+        );
+        setManualCandidates([]);
+        return;
+      }
+      setManualCandidates(list);
+      setSelectedManualIdx(0);
+    } catch {
+      setManualLookupError("সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।");
+      setManualCandidates([]);
+    } finally {
+      setManualLookupBusy(false);
+    }
+  };
+
+  const handleApplyVoterToMember = async (
+    app: MembershipApplication,
+    candidate: VoterMatchCandidate
+  ) => {
+    if (!isSuperAdmin || ecSyncBusy) return;
+    setEcSyncBusy(true);
+    setEcSyncFeedback(null);
+    try {
+      const res = await applyVoterDetailsToMembershipAction({
+        docId: app.id,
+        voterId: candidate.id,
+        voterNo: candidate.voterNo,
+        fullNameEn: ecEnglishNameInput,
+        alsoApprove: ecAlsoApprove,
+      });
+
+      if (!res.success || !res.updatedFields) {
+        setEcSyncFeedback({
+          ok: false,
+          msg: res.message || "ভোটার তথ্য যোগ করা যায়নি।",
+        });
+        return;
+      }
+
+      const patch = res.updatedFields;
+      const nowIso = new Date().toISOString();
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === app.id ? { ...item, ...patch } : item
+        )
+      );
+      if (patch.status) {
+        setDraftStatus(patch.status);
+      }
+      setManualVoterNoInput(candidate.voterNo);
+      setVoterMatches((prev) => ({
+        ...prev,
+        [app.id]: {
+          status: "verified",
+          confidence: 100,
+          candidateCount: 1,
+          nameMatched: true,
+          fatherMatched: true,
+          dobMatched: true,
+          wardMatched: true,
+          nonBengaliInput: false,
+          bestCandidate: candidate,
+        },
+      }));
+      setLogs((prev) => [
+        {
+          id: `local-${Date.now()}`,
+          application_doc_id: app.id,
+          application_id: app.application_id,
+          action: ecAlsoApprove ? "status_updated" : "ec_synced",
+          from_status: app.status,
+          to_status: patch.status ?? app.status,
+          details: `ইসি ভোটার (নং: ${candidate.voterNo}) থেকে সঠিক তথ্য যুক্ত হয়েছে${
+            ecEnglishNameInput.trim()
+              ? ` • ইংরেজি: ${ecEnglishNameInput.trim()}`
+              : ""
+          }`,
+          actor_id: "current",
+          actor_name: "সুপার এডমিন",
+          actor_role: "super_admin",
+          created_at: nowIso,
+        },
+        ...prev,
+      ]);
+      setEcSyncFeedback({ ok: true, msg: res.message });
+    } finally {
+      setEcSyncBusy(false);
+    }
   };
 
   const handleSaveReview = () => {
@@ -557,7 +733,9 @@ export function MembershipManagerClient({
 
     const headers = [
       "Application ID",
-      "Full Name",
+      "Full Name (BN)",
+      "Full Name (EN)",
+      "EC Voter No",
       "Father Name",
       "Mother Name",
       "Date of Birth",
@@ -582,6 +760,8 @@ export function MembershipManagerClient({
         [
           r.application_id,
           r.full_name,
+          r.full_name_en ?? "",
+          r.ec_voter_no ?? "",
           r.father_name ?? "",
           r.mother_name ?? "",
           r.date_of_birth,
@@ -896,7 +1076,12 @@ export function MembershipManagerClient({
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-200">
                         নিশ্চিত:{" "}
                         {toBengaliDigits(
-                          Object.values(voterMatches).filter((m) => m.status === "verified").length
+                          rows.filter(
+                            (r) =>
+                              !r.is_deleted &&
+                              (r.ec_verified ||
+                                voterMatches[r.id]?.status === "verified")
+                          ).length
                         )}
                       </span>
                       <span className="rounded-full bg-sky-50 px-2 py-0.5 font-bold text-sky-800 ring-1 ring-sky-200">
@@ -972,6 +1157,11 @@ export function MembershipManagerClient({
                                   <div className="font-bold text-[#0D1B16]">
                                     {app.full_name}
                                   </div>
+                                  {app.full_name_en && (
+                                    <div className="text-[10.5px] font-semibold text-slate-500 uppercase">
+                                      {app.full_name_en}
+                                    </div>
+                                  )}
                                   <div className="text-xs text-slate-500">
                                     বয়স: {toBengaliDigits(app.age_at_submission)} বছর
                                   </div>
@@ -1013,6 +1203,8 @@ export function MembershipManagerClient({
                                   <VoterMatchPill
                                     summary={voterMatches[app.id]}
                                     loading={voterMatchesLoading}
+                                    ecVerified={app.ec_verified}
+                                    ecVoterNo={app.ec_voter_no}
                                   />
                                 </button>
                               )}
@@ -1185,6 +1377,11 @@ export function MembershipManagerClient({
                             <div className="truncate text-base font-extrabold text-[#0D1B16]">
                               {app.full_name}
                             </div>
+                            {app.full_name_en && (
+                              <div className="truncate text-[10.5px] font-bold text-slate-500 uppercase">
+                                {app.full_name_en}
+                              </div>
+                            )}
                             <div className="text-xs text-slate-500">
                               {getWardLabelBn(app.ward)} • {app.area_name}
                             </div>
@@ -1218,6 +1415,8 @@ export function MembershipManagerClient({
                             <VoterMatchPill
                               summary={voterMatches[app.id]}
                               loading={voterMatchesLoading}
+                              ecVerified={app.ec_verified}
+                              ecVoterNo={app.ec_voter_no}
                             />
                           )}
                           <span className="text-slate-500">
@@ -1446,6 +1645,27 @@ export function MembershipManagerClient({
               {/* Applicant Info Grid */}
               <div className="grid gap-3 rounded-2xl border border-[#E6EFEA] bg-[#F9FCFA] p-4 text-xs sm:grid-cols-2 sm:text-sm">
                 <div>
+                  <span className="font-semibold text-slate-500">নাম (বাংলা): </span>
+                  <span className="font-bold text-[#0D1B16]">
+                    {selectedApp.full_name}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">নাম (ইংরেজি): </span>
+                  <span className="font-bold text-[#004D38] uppercase">
+                    {selectedApp.full_name_en || "যুক্ত করা হয়নি"}
+                  </span>
+                </div>
+                {selectedApp.ec_voter_no && (
+                  <div className="sm:col-span-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-800">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>ইসি ভোটার তথ্য যাচাইকৃত ও সংযুক্ত</span>
+                      <span className="font-mono">({selectedApp.ec_voter_no})</span>
+                    </span>
+                  </div>
+                )}
+                <div>
                   <span className="font-semibold text-slate-500">পিতার নাম: </span>
                   <span className="font-bold text-[#0D1B16]">
                     {selectedApp.father_name || "প্রদান করা হয়নি"}
@@ -1539,14 +1759,18 @@ export function MembershipManagerClient({
                 )}
               </div>
 
-              {/* Super Admin Automated Voter List Match Card */}
+              {/* Super Admin Automated Voter List Match + 1-Click / Manual Voter Sync Card */}
               {isSuperAdmin && !selectedApp.is_deleted && voterDbConfigured && (() => {
                 const vm = voterMatches[selectedApp.id];
-                const cand = vm?.bestCandidate ?? null;
+                const autoCand = vm?.bestCandidate ?? null;
+                const manualCand = manualCandidates[selectedManualIdx] ?? null;
+                const activeCand = manualCand || autoCand;
+                const isManualSource = Boolean(manualCand);
+
                 return (
                   <div
                     className={`rounded-2xl border p-4 text-xs ${
-                      vm?.status === "verified"
+                      selectedApp.ec_verified || vm?.status === "verified"
                         ? "border-emerald-300 bg-emerald-50/75"
                         : vm?.status === "probable"
                           ? "border-sky-200 bg-sky-50/70"
@@ -1556,18 +1780,20 @@ export function MembershipManagerClient({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-extrabold text-[#0D1B16] sm:text-sm">
-                          ইসি ভোটার তালিকা স্বয়ংক্রিয় যাচাই
+                          ইসি ভোটার তালিকা যাচাই ও অটো-পূরণ
                         </span>
                         <VoterMatchPill
                           summary={vm}
                           loading={voterMatchesLoading}
+                          ecVerified={selectedApp.ec_verified}
+                          ecVoterNo={selectedApp.ec_voter_no}
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {cand && (
+                        {activeCand && (
                           <Link
-                            href={`/admin/voter-print?id=${cand.id}&autoprint=1`}
+                            href={`/admin/voter-print?id=${activeCand.id}&autoprint=1`}
                             target="_blank"
                             className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-50"
                           >
@@ -1581,83 +1807,246 @@ export function MembershipManagerClient({
                           className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-800 transition hover:bg-blue-50"
                         >
                           <SearchCheck className="h-3 w-3" />
-                          <span>পূর্ণ তালিকা দেখুন</span>
+                          <span>পূর্ণ তালিকা</span>
                         </Link>
                       </div>
                     </div>
 
-                    {cand ? (
-                      <div className="mt-3 space-y-2 rounded-xl border border-black/5 bg-white/90 p-3">
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
-                            মিলের হার: {toBengaliDigits(cand.confidence)}%
+                    {/* Manual Voter Number Direct Lookup Input */}
+                    <div className="mt-3 rounded-xl border border-[#DBE7E1] bg-white/95 p-3">
+                      <label
+                        htmlFor="manual-voter-no-input"
+                        className="mb-1.5 block text-[11px] font-extrabold text-[#004D38]"
+                      >
+                        ভোটার নম্বর দিয়ে সরাসরি সঠিক তথ্য আনুন (সদস্য ভুল/অসম্পূর্ণ লিখলেও অটো সঠিক হবে):
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <input
+                          id="manual-voter-no-input"
+                          type="text"
+                          value={manualVoterNoInput}
+                          onChange={(e) => {
+                            setManualVoterNoInput(e.target.value);
+                            setManualLookupError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleLookupByVoterNo();
+                            }
+                          }}
+                          placeholder="ভোটার নম্বর লিখুন (বাংলা বা ইংরেজি, যেমন: 151663...)"
+                          className="min-w-0 flex-1 rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 font-mono text-xs font-bold text-[#0D1B16] focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                        />
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            disabled={manualLookupBusy}
+                            onClick={() => void handleLookupByVoterNo()}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#004D38] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#003627] disabled:opacity-60 sm:flex-none"
+                          >
+                            {manualLookupBusy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Search className="h-3.5 w-3.5" />
+                            )}
+                            <span>খুঁজে আনুন</span>
+                          </button>
+                          {isManualSource && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualCandidates([]);
+                                setManualLookupError(null);
+                              }}
+                              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                            >
+                              রিসেট
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {manualCandidates.length > 1 && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="font-bold text-slate-500">
+                            একাধিক মিল ({toBengaliDigits(manualCandidates.length)}টি):
                           </span>
-                          {vm.nameMatched && (
-                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
-                              নাম ✓
+                          {manualCandidates.map((mc, idx) => (
+                            <button
+                              key={mc.id}
+                              type="button"
+                              onClick={() => setSelectedManualIdx(idx)}
+                              className={`rounded-lg border px-2 py-0.5 font-semibold ${
+                                idx === selectedManualIdx
+                                  ? "border-[#006A4E] bg-[#006A4E] text-white"
+                                  : "border-slate-200 bg-slate-50 text-slate-700"
+                              }`}
+                            >
+                              {mc.nameBn} (W{toBengaliDigits(mc.ward)})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {manualLookupError && (
+                        <p className="mt-1.5 text-[11px] font-bold text-red-700">
+                          {manualLookupError}
+                        </p>
+                      )}
+                    </div>
+
+                    {activeCand ? (
+                      <div className="mt-3 space-y-3 rounded-xl border border-emerald-200/80 bg-white p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                            <span className="rounded-full bg-[#004D38]/10 px-2 py-0.5 font-extrabold text-[#004D38]">
+                              {isManualSource ? "ভোটার নম্বর থেকে প্রাপ্ত" : `অটো মিল (${toBengaliDigits(activeCand.confidence)}%)`}
                             </span>
-                          )}
-                          {vm.fatherMatched && (
-                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
-                              পিতা ✓
-                            </span>
-                          )}
-                          {vm.dobMatched && (
-                            <span className="rounded bg-emerald-600 px-2 py-0.5 text-white">
-                              জন্মতারিখ ✓
-                            </span>
-                          )}
-                          {vm.wardMatched && (
-                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
-                              ওয়ার্ড ✓
-                            </span>
-                          )}
+                            {!isManualSource && vm?.nameMatched && (
+                              <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                                নাম ✓
+                              </span>
+                            )}
+                            {!isManualSource && vm?.fatherMatched && (
+                              <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                                পিতা ✓
+                              </span>
+                            )}
+                            {!isManualSource && vm?.dobMatched && (
+                              <span className="rounded bg-emerald-600 px-2 py-0.5 text-white">
+                                জন্মতারিখ ✓
+                              </span>
+                            )}
+                            {!isManualSource && vm?.wardMatched && (
+                              <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                                ওয়ার্ড ✓
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="grid gap-1.5 text-xs sm:grid-cols-2">
                           <div>
-                            <span className="text-slate-400">ভোটার নাম: </span>
-                            <strong className="text-[#0D1B16]">{cand.nameBn}</strong>
+                            <span className="text-slate-400">ইসি নাম: </span>
+                            <strong className="text-[#0D1B16]">{activeCand.nameBn}</strong>
                           </div>
                           <div>
                             <span className="text-slate-400">ভোটার নং: </span>
                             <span className="font-mono font-bold text-[#004D38]">
-                              {cand.voterNo}
+                              {activeCand.voterNo}
                             </span>
                           </div>
                           <div>
                             <span className="text-slate-400">পিতা / স্বামী: </span>
                             <span className="font-semibold text-slate-800">
-                              {cand.fatherBn || "—"}
+                              {activeCand.fatherBn || "—"}
                             </span>
                           </div>
                           <div>
                             <span className="text-slate-400">মাতা: </span>
                             <span className="font-semibold text-slate-800">
-                              {cand.motherBn || "—"}
+                              {activeCand.motherBn || "—"}
                             </span>
                           </div>
                           <div>
                             <span className="text-slate-400">ইসি জন্মতারিখ: </span>
                             <span className="font-mono font-semibold text-slate-800">
-                              {cand.dob || "—"}
+                              {activeCand.dob || "—"}
                             </span>
                           </div>
                           <div>
                             <span className="text-slate-400">ওয়ার্ড ও এলাকা: </span>
                             <span className="font-bold text-[#006A4E]">
-                              ওয়ার্ড {toBengaliDigits(cand.ward)} • {cand.areaName}
+                              ওয়ার্ড {toBengaliDigits(activeCand.ward)} • {activeCand.areaName}
                             </span>
                           </div>
+                          {activeCand.occupationBn && (
+                            <div>
+                              <span className="text-slate-400">ইসি পেশা: </span>
+                              <span className="font-semibold text-slate-800">
+                                {activeCand.occupationBn}
+                              </span>
+                            </div>
+                          )}
+                          {activeCand.addressBn && (
+                            <div className="sm:col-span-2">
+                              <span className="text-slate-400">ইসি ঠিকানা: </span>
+                              <span className="text-slate-700">
+                                {activeCand.addressBn}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* 1-Click Apply EC Details + English Name Field */}
+                        <div className="space-y-2.5 border-t border-emerald-100 pt-3">
+                          <div className="grid gap-2.5 sm:grid-cols-12 sm:items-end">
+                            <div className="sm:col-span-7">
+                              <label
+                                htmlFor="ec-english-name-input"
+                                className="mb-1 block text-[11px] font-bold text-slate-700"
+                              >
+                                নাম (ইংরেজি) — শুধু এটি টাইপ করুন (বাকি সব অটো বসবে)
+                              </label>
+                              <input
+                                id="ec-english-name-input"
+                                type="text"
+                                value={ecEnglishNameInput}
+                                onChange={(e) => setEcEnglishNameInput(e.target.value)}
+                                placeholder="যেমন: MD ARIF MAINUDDIN"
+                                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-bold uppercase text-[#0D1B16] placeholder:normal-case placeholder:font-normal focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                              />
+                            </div>
+                            <div className="sm:col-span-5">
+                              <button
+                                type="button"
+                                disabled={ecSyncBusy}
+                                onClick={() =>
+                                  void handleApplyVoterToMember(selectedApp, activeCand)
+                                }
+                                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004D38] disabled:opacity-60"
+                              >
+                                {ecSyncBusy ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
+                                )}
+                                <span>১ ক্লিকে ভোটার তথ্য যোগ করুন</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-bold text-[#004D38]">
+                            <input
+                              type="checkbox"
+                              checked={ecAlsoApprove}
+                              onChange={(e) => setEcAlsoApprove(e.target.checked)}
+                              className="h-3.5 w-3.5 accent-[#006A4E]"
+                            />
+                            <span>সঠিক তথ্য বসানোর সাথে সাথে সদস্যপদ অনুমোদিত (Approved) করুন</span>
+                          </label>
+
+                          {ecSyncFeedback && (
+                            <div
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                                ecSyncFeedback.ok
+                                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                                  : "border-red-200 bg-red-50 text-red-900"
+                              }`}
+                            >
+                              {ecSyncFeedback.msg}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : vm && !voterMatchesLoading ? (
-                      <p className="mt-2 text-[11px] text-slate-600">
+                      <p className="mt-2.5 text-[11px] text-slate-600">
                         {vm.status === "under_18"
                           ? "আবেদনকারীর বয়স ১৮ বছরের কম হওয়ায় ভোটার তালিকায় থাকার কথা নয়।"
                           : vm.nonBengaliInput
-                            ? "আবেদনকারী নাম ইংরেজিতে লিখেছেন — 'পূর্ণ তালিকা দেখুন' থেকে বাংলায় নাম লিখে যাচাই করুন।"
-                            : "স্বয়ংক্রিয় সার্চে সরাসরি মিল পাওয়া যায়নি। নামের বানান পরিবর্তন করে 'পূর্ণ তালিকা দেখুন' থেকে যাচাই করতে পারেন।"}
+                            ? "আবেদনকারী নাম ইংরেজিতে লিখেছেন — উপরে ভোটার নম্বর লিখে 'খুঁজে আনুন' চাপুন অথবা 'পূর্ণ তালিকা' থেকে নম্বর সংগ্রহ করুন।"
+                            : "স্বয়ংক্রিয় সার্চে সরাসরি মিল পাওয়া যায়নি। উপরে সরাসরি ভোটার নম্বর লিখে 'খুঁজে আনুন' দিন।"}
                       </p>
                     ) : null}
                   </div>

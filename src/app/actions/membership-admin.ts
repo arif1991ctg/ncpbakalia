@@ -13,8 +13,26 @@ import {
   submitAuthorizationRequest,
 } from "@/lib/data/authorization-requests";
 import { decryptApplicantIdentity } from "@/lib/membership/security";
-import { MEMBERSHIP_STATUS_META } from "@/lib/membership/validation";
-import type { MembershipStatus } from "@/types/database";
+import {
+  calculateAgeFromDob,
+  MEMBERSHIP_STATUS_META,
+} from "@/lib/membership/validation";
+import {
+  ecDobToIsoDate,
+  ecOccupationToMembershipProfession,
+  ecWardToMembershipWard,
+  normalizeEcAreaName,
+} from "@/lib/membership/voter-match";
+import {
+  getVoterSupabaseClient,
+  getVoterSupabaseConfig,
+  normalizeVoterNoInput,
+  type VoterRecordRow,
+} from "@/lib/supabase/voters";
+import type {
+  MembershipApplication,
+  MembershipStatus,
+} from "@/types/database";
 
 export interface MembershipActionResult {
   success: boolean;
@@ -492,6 +510,161 @@ export async function restoreMembershipApplicationAction(
     return {
       success: false,
       message: `পুনরুদ্ধার করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}
+
+export async function applyVoterDetailsToMembershipAction(input: {
+  docId: string;
+  voterId?: number;
+  voterNo?: string;
+  fullNameEn?: string;
+  alsoApprove?: boolean;
+}): Promise<{
+  success: boolean;
+  message: string;
+  updatedFields?: Partial<MembershipApplication>;
+}> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন ভোটার তালিকা থেকে তথ্য যোগ করতে পারবেন।",
+    };
+  }
+
+  if (!input.docId) {
+    return { success: false, message: "আবেদন আইডি পাওয়া যায়নি।" };
+  }
+
+  if (!getVoterSupabaseConfig().isConfigured) {
+    return { success: false, message: "Supabase ভোটার ডাটাবেস সংযুক্ত হয়নি।" };
+  }
+  const supabase = getVoterSupabaseClient();
+  const db = getAdminFirestore();
+  if (!supabase || !db) {
+    return { success: false, message: "ডাটাবেস সংযোগ উপলব্ধ নয়।" };
+  }
+
+  const cleanVoterNo = input.voterNo ? normalizeVoterNoInput(input.voterNo) : "";
+  if (!input.voterId && cleanVoterNo.length < 6) {
+    return {
+      success: false,
+      message: "সঠিক ভোটার আইডি বা ভোটার নম্বর প্রদান করুন।",
+    };
+  }
+
+  // Fetch authoritative EC voter record directly on server
+  let voterQuery = supabase
+    .from("voters")
+    .select(
+      "id,ward,area_no,area_name,gender,serial_no,voter_no,name_bn,father_bn,mother_bn,occupation_bn,dob,address_bn"
+    );
+  if (input.voterId) {
+    voterQuery = voterQuery.eq("id", Number(input.voterId));
+  } else {
+    voterQuery = voterQuery.eq("voter_no", cleanVoterNo);
+  }
+  const { data: voterRow, error: voterErr } = await voterQuery.maybeSingle();
+
+  if (voterErr || !voterRow) {
+    return {
+      success: false,
+      message: "নির্বাচন কমিশনের ভোটার ডাটাবেসে এই ভোটারকে পাওয়া যায়নি।",
+    };
+  }
+
+  const voter = voterRow as VoterRecordRow;
+  const appRef = db.collection("membership_applications").doc(input.docId);
+  const appSnap = await appRef.get();
+  if (!appSnap.exists) {
+    return { success: false, message: "সদস্যপদ আবেদনটি খুঁজে পাওয়া যায়নি।" };
+  }
+
+  const existing = appSnap.data() as MembershipApplication;
+  const isoDob = ecDobToIsoDate(voter.dob) || existing.date_of_birth;
+  const computedAge =
+    (isoDob ? calculateAgeFromDob(isoDob) : null) ?? existing.age_at_submission;
+  const mappedWard = ecWardToMembershipWard(voter.ward) ?? existing.ward;
+  const cleanArea = normalizeEcAreaName(voter.area_name) || existing.area_name;
+  const cleanAddress = (voter.address_bn ?? "").trim() || existing.present_address;
+  const mappedProfession = voter.occupation_bn
+    ? ecOccupationToMembershipProfession(voter.occupation_bn)
+    : existing.profession;
+
+  const cleanEnglishName =
+    typeof input.fullNameEn === "string"
+      ? input.fullNameEn.trim().slice(0, 100) || null
+      : existing.full_name_en ?? null;
+
+  const nowIso = new Date().toISOString();
+  const nextStatus: MembershipStatus = input.alsoApprove
+    ? "approved"
+    : existing.status;
+
+  const patch: Partial<MembershipApplication> = {
+    full_name: voter.name_bn.trim(),
+    full_name_en: cleanEnglishName,
+    father_name: voter.father_bn?.trim() || existing.father_name,
+    mother_name: voter.mother_bn?.trim() || existing.mother_name,
+    date_of_birth: isoDob,
+    age_at_submission: computedAge,
+    ward: mappedWard,
+    area_name: cleanArea,
+    present_address: cleanAddress,
+    profession: mappedProfession,
+    ec_verified: true,
+    ec_voter_no: voter.voter_no,
+    ec_voter_id: voter.id,
+    ec_verified_at: nowIso,
+    ec_verified_by: session.profile.full_name,
+    status: nextStatus,
+    ...(input.alsoApprove
+      ? {
+          reviewed_by_id: session.userId,
+          reviewed_by_name: session.profile.full_name,
+          reviewed_by_role: session.profile.role,
+          reviewed_at: nowIso,
+        }
+      : {}),
+    updated_at: nowIso,
+  };
+
+  try {
+    await appRef.update(patch);
+
+    await db.collection("membership_audit_logs").add({
+      application_doc_id: input.docId,
+      application_id: existing.application_id,
+      action: input.alsoApprove ? "status_updated" : "ec_synced",
+      from_status: existing.status,
+      to_status: nextStatus,
+      details: `ইসি ভোটার তালিকা (নং: ${voter.voter_no}) থেকে সদস্যের নাম, পিতা, মাতা, জন্মতারিখ ও ঠিকানা অটো-আপডেট করা হয়েছে${
+        cleanEnglishName ? ` • ইংরেজি নাম: ${cleanEnglishName}` : ""
+      }${input.alsoApprove ? " এবং অনুমোদিত হয়েছে" : ""}`,
+      actor_id: session.userId,
+      actor_name: session.profile.full_name,
+      actor_role: session.profile.role,
+      created_at: nowIso,
+    });
+
+    updateTag("public-verify");
+    revalidatePath("/verify");
+    revalidatePath("/admin/membership");
+    revalidatePath(`/admin/membership-print/${input.docId}`);
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: input.alsoApprove
+        ? `ইসি ভোটার তথ্য (নং: ${voter.voter_no}) যুক্ত করে সদস্যপদ অনুমোদন করা হয়েছে!`
+        : `ইসি ভোটার তালিকা (নং: ${voter.voter_no}) থেকে সঠিক তথ্য সফলভাবে হালনাগাদ হয়েছে।`,
+      updatedFields: patch,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: `তথ্য সংরক্ষণ করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
     };
   }
 }

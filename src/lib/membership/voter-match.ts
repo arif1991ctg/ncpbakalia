@@ -1,6 +1,10 @@
 import { getWardLabelBn, normalizeBangladeshMobile } from "@/lib/membership/validation";
 import { foldBengaliText, type VoterRecordRow } from "@/lib/supabase/voters";
-import type { MembershipApplication } from "@/types/database";
+import type {
+  MembershipApplication,
+  MembershipProfession,
+  MembershipWard,
+} from "@/types/database";
 
 export type VoterMatchStatus = "verified" | "probable" | "none" | "under_18";
 
@@ -13,6 +17,8 @@ export interface VoterMatchCandidate {
   dob: string | null;
   ward: number;
   areaName: string;
+  addressBn: string | null;
+  occupationBn: string | null;
   confidence: number;
   nameMatched: boolean;
   fatherMatched: boolean;
@@ -163,6 +169,8 @@ export function evaluateApplicantVoterCandidates(input: {
       dob: row.dob,
       ward: row.ward,
       areaName: row.area_name,
+      addressBn: row.address_bn,
+      occupationBn: row.occupation_bn,
       confidence,
       nameMatched,
       fatherMatched,
@@ -279,4 +287,60 @@ export function buildMemberWhatsAppCongrats(
     verifyUrl,
     messageText,
   };
+}
+
+/** Converts EC voter DOB ("15/06/1991") to Firestore ISO format ("1991-06-15"). */
+export function ecDobToIsoDate(dob: string | null | undefined): string | null {
+  if (!dob) return null;
+  const trimmed = dob.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const m = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(trimmed);
+  if (!m) return null;
+  const day = Number(m[1]);
+  const month = Number(m[2]);
+  const year = Number(m[3]);
+  if (year < 1920 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+export function ecWardToMembershipWard(
+  ward: number | string | null | undefined
+): MembershipWard | null {
+  const num = Number(String(ward ?? "").replace(/\D/g, ""));
+  if (num === 17) return "Ward 17";
+  if (num === 18) return "Ward 18";
+  if (num === 19) return "Ward 19";
+  if (num === 35) return "Ward 35";
+  return null;
+}
+
+export function ecOccupationToMembershipProfession(
+  occupationBn: string | null | undefined
+): MembershipProfession {
+  const clean = (occupationBn ?? "").trim();
+  if (!clean) return "Other";
+  if (clean.includes("ছাত্র") || clean.includes("ছাত্রী")) return "Student";
+  if (clean.includes("ব্যবসা")) return "Business";
+  if (clean.includes("শিক্ষ")) return "Teacher";
+  if (
+    clean.includes("চাকু") ||
+    clean.includes("চাকরি") ||
+    clean.includes("বেসরকার") ||
+    clean.includes("সরকার")
+  ) {
+    return "Service Holder";
+  }
+  return "Other";
+}
+
+export function normalizeEcAreaName(areaName: string | null | undefined): string {
+  return (areaName ?? "")
+    .replace(/\u00F6/g, "জ্র")
+    .replace(/\u09AF\u09BC/g, "য়")
+    .replace(/\u09A1\u09BC/g, "ড়")
+    .replace(/\u09A2\u09BC/g, "ঢ়")
+    .trim();
 }

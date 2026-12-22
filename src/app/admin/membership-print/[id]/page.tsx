@@ -87,7 +87,12 @@ async function PrintableDossierContent({
                     আবেদনকারীর নাম
                   </th>
                   <td className="px-3 py-2 font-extrabold text-[#0D1B16]">
-                    {app.full_name}
+                    <div>{app.full_name}</div>
+                    {app.full_name_en && (
+                      <div className="mt-0.5 text-xs font-bold tracking-wide text-slate-600 uppercase">
+                        {app.full_name_en}
+                      </div>
+                    )}
                   </td>
                 </tr>
                 <tr className="border-b border-slate-200">
@@ -116,12 +121,19 @@ async function PrintableDossierContent({
                 </tr>
                 <tr>
                   <th className="bg-slate-50 px-3 py-2 text-left font-bold text-slate-700">
-                    পরিচয়পত্র (NID/BRC)
+                    পরিচয়পত্র / ভোটার নং
                   </th>
                   <td className="px-3 py-2 font-mono text-slate-800">
-                    {app.has_identity_number
-                      ? `${app.identity_type.toUpperCase()}: ${app.identity_masked || "সংরক্ষিত"}`
-                      : "প্রদান করা হয়নি"}
+                    <div>
+                      {app.has_identity_number
+                        ? `${app.identity_type.toUpperCase()}: ${app.identity_masked || "সংরক্ষিত"}`
+                        : "প্রদান করা হয়নি"}
+                    </div>
+                    {app.ec_voter_no && (
+                      <div className="mt-0.5 font-sans text-[11px] font-bold text-[#006A4E]">
+                        ইসি ভোটার যাচাইকৃত ✓ (নং: <span className="font-mono">{app.ec_voter_no}</span>)
+                      </div>
+                    )}
                   </td>
                 </tr>
               </tbody>

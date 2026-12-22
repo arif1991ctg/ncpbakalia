@@ -76,11 +76,11 @@ export function downloadMembershipDossierFile(app: MembershipApplication): void 
 
     <div class="top-grid">
       <table style="flex:1;margin-top:0;">
-        <tr><th>আবেদনকারীর নাম</th><td><strong>${escHtml(app.full_name)}</strong></td></tr>
+        <tr><th>আবেদনকারীর নাম</th><td><strong>${escHtml(app.full_name)}</strong>${app.full_name_en ? `<div style="font-size:11px;color:#475569;margin-top:2px;">${escHtml(app.full_name_en)}</div>` : ""}</td></tr>
         <tr><th>পিতার নাম</th><td>${escHtml(app.father_name || "—")}</td></tr>
         <tr><th>মাতার নাম</th><td>${escHtml(app.mother_name || "—")}</td></tr>
         <tr><th>জন্মতারিখ ও বয়স</th><td>${escHtml(app.date_of_birth)} (${escHtml(toBengaliDigits(app.age_at_submission))} বছর)</td></tr>
-        <tr><th>পরিচয়পত্র (NID/BRC)</th><td>${app.has_identity_number ? escHtml(`${app.identity_type.toUpperCase()}: ${app.identity_masked || "সংরক্ষিত"}`) : "প্রদান করা হয়নি"}</td></tr>
+        <tr><th>পরিচয়পত্র / ভোটার নং</th><td>${app.has_identity_number ? escHtml(`${app.identity_type.toUpperCase()}: ${app.identity_masked || "সংরক্ষিত"}`) : "প্রদান করা হয়নি"}${app.ec_voter_no ? `<div style="font-size:11px;color:#006A4E;font-weight:700;margin-top:2px;">ইসি ভোটার যাচাইকৃত ✓ (${escHtml(app.ec_voter_no)})</div>` : ""}</td></tr>
       </table>
       <div style="text-align:center;">
         ${photoHtml}
