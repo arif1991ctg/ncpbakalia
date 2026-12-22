@@ -811,6 +811,17 @@ export function MembershipManagerClient({
                             </td>
                             <td className="px-4 py-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
+                                {isSuperAdmin && (
+                                  <Link
+                                    href={`/admin/voter-lookup?name=${encodeURIComponent(app.full_name || "")}${app.father_name ? `&father=${encodeURIComponent(app.father_name)}` : ""}&ward=${encodeURIComponent((app.ward || "").replace(/\D/g, ""))}`}
+                                    target="_blank"
+                                    title="ভোটার তালিকায় যাচাই করুন"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-800 transition hover:bg-blue-100"
+                                  >
+                                    <SearchCheck className="h-3.5 w-3.5" />
+                                    <span>ভোটার যাচাই</span>
+                                  </Link>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => openCardModalForApp(app)}
@@ -956,6 +967,16 @@ export function MembershipManagerClient({
                           <Eye className="h-3.5 w-3.5" />
                           <span>দেখুন</span>
                         </button>
+                        {isSuperAdmin && (
+                          <Link
+                            href={`/admin/voter-lookup?name=${encodeURIComponent(app.full_name || "")}${app.father_name ? `&father=${encodeURIComponent(app.father_name)}` : ""}&ward=${encodeURIComponent((app.ward || "").replace(/\D/g, ""))}`}
+                            target="_blank"
+                            className="inline-flex items-center justify-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-bold text-blue-800"
+                          >
+                            <SearchCheck className="h-3.5 w-3.5" />
+                            <span>ভোটার যাচাই</span>
+                          </Link>
+                        )}
                         <button
                           type="button"
                           onClick={() => openCardModalForApp(app)}

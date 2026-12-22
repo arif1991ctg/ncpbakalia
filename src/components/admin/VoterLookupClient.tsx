@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Check,
@@ -9,6 +10,7 @@ import {
   Copy,
   Loader2,
   MapPin,
+  Printer,
   Search,
   SearchCheck,
   SlidersHorizontal,
@@ -228,6 +230,21 @@ export function VoterLookupClient({
 
   const totalPages = Math.min(20, Math.max(1, Math.ceil(total / pageSize)));
 
+  const printListUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (voterNo.trim()) params.set("voterNo", voterNo.trim());
+    if (name.trim()) params.set("name", name.trim());
+    if (father.trim()) params.set("father", father.trim());
+    if (mother.trim()) params.set("mother", mother.trim());
+    if (address.trim()) params.set("address", address.trim());
+    if (ward) params.set("ward", ward);
+    if (gender) params.set("gender", gender);
+    if (areaNo) params.set("areaNo", areaNo);
+    params.set("autoprint", "1");
+    return `/admin/voter-print?${params.toString()}`;
+  }, [q, voterNo, name, father, mother, address, ward, gender, areaNo]);
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -444,6 +461,19 @@ export function VoterLookupClient({
                 )}
               </span>
             </div>
+            {rows.length > 0 && (
+              <Link
+                href={printListUrl}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#004D38] px-3.5 py-2 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#003A2A]"
+              >
+                <Printer className="h-3.5 w-3.5 text-amber-300" />
+                <span>
+                  PDF / প্রিন্ট
+                  {total > 500 ? " (প্রথম ৫০০)" : ""}
+                </span>
+              </Link>
+            )}
           </div>
 
           {rows.length === 0 ? (
@@ -510,7 +540,15 @@ export function VoterLookupClient({
                             <div className="mt-0.5 text-slate-600">{r.area_name}</div>
                           </td>
                           <td className="max-w-[260px] py-3 pl-2 text-[11px] leading-relaxed text-slate-600">
-                            {r.address_bn || "—"}
+                            <div>{r.address_bn || "—"}</div>
+                            <Link
+                              href={`/admin/voter-print?id=${r.id}&autoprint=1`}
+                              target="_blank"
+                              className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
+                            >
+                              <Printer className="h-3 w-3" />
+                              <span>স্লিপ / PDF</span>
+                            </Link>
                           </td>
                         </tr>
                       );
@@ -572,11 +610,21 @@ export function VoterLookupClient({
                         </div>
                       </div>
 
-                      <div className="mt-2 flex items-start gap-1 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E63946]" />
-                        <span>
-                          <strong>{r.area_name}</strong> — {r.address_bn || "—"}
-                        </span>
+                      <div className="mt-2 flex items-start justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
+                        <div className="flex min-w-0 items-start gap-1">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E63946]" />
+                          <span>
+                            <strong>{r.area_name}</strong> — {r.address_bn || "—"}
+                          </span>
+                        </div>
+                        <Link
+                          href={`/admin/voter-print?id=${r.id}&autoprint=1`}
+                          target="_blank"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-[#004D38]"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>PDF</span>
+                        </Link>
                       </div>
                     </div>
                   );
