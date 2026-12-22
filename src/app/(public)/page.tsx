@@ -1,6 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { HeroSection } from "@/components/home/HeroSection";
+import { HomeVoterStatsStrip } from "@/components/home/HomeVoterStatsStrip";
 import {
   HomeCitizenIssuesSection,
   HomeGallerySection,
@@ -55,6 +56,11 @@ const PRIMARY_SITELINKS = [
     name: "জরুরি সেবা ও হেল্পলাইন",
     path: "/emergency",
     description: "৯৯৯, বাকলিয়া থানা, স্বাস্থ্য বাতায়ন, ফায়ার সার্ভিস, বিদ্যুৎ, গ্যাস, ওয়াসা ও সিটি কর্পোরেশন নম্বর।",
+  },
+  {
+    name: "বাকলিয়া ভোটার পরিসংখ্যান",
+    path: "/voters",
+    description: "ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫-এর মোট ভোটার, পুরুষ-নারী অনুপাত, বয়সভিত্তিক গ্রাফ ও পেশাগত পরিসংখ্যান।",
   },
   {
     name: "সাংগঠনিক নোটিশ বোর্ড",
@@ -206,6 +212,7 @@ export default function HomePage() {
       <HomeCitizenIssuesSection />
       <HomeNewsSection />
       <HomeNoticesAndProgramsSection />
+      <HomeVoterStatsStrip />
       <HomeGallerySection />
     </>
   );

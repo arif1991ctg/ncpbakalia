@@ -5,6 +5,7 @@ import {
   getPublishedNotices,
   getPublishedPrograms,
 } from "@/lib/data/public-queries";
+import { getPublicVoterDemographics } from "@/lib/data/voter-demographics";
 import { getSiteUrl } from "@/lib/seo/site";
 
 function safeDate(input?: string | null): Date | undefined {
@@ -29,6 +30,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/gallery", changeFrequency: "weekly", priority: 0.8 },
     { path: "/issues", changeFrequency: "daily", priority: 0.85 },
     { path: "/emergency", changeFrequency: "monthly", priority: 0.85 },
+    { path: "/voters", changeFrequency: "monthly", priority: 0.85 },
     { path: "/committee", changeFrequency: "weekly", priority: 0.8 },
     { path: "/ward/17", changeFrequency: "weekly", priority: 0.8 },
     { path: "/ward/18", changeFrequency: "weekly", priority: 0.8 },
@@ -42,11 +44,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
   ];
 
-  const [newsRes, noticesRes, programsRes, galleryRes] = await Promise.all([
+  const [newsRes, noticesRes, programsRes, galleryRes, voterStats] = await Promise.all([
     getPublishedNews(),
     getPublishedNotices(),
     getPublishedPrograms(),
     getGalleryImages(),
+    getPublicVoterDemographics(),
   ]);
 
   const latestNewsDate = safeDate(
@@ -69,12 +72,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     .filter((d): d is Date => Boolean(d))
     .sort((a, b) => b.getTime() - a.getTime())[0];
 
+  const voterPublishedDate = safeDate(voterStats?.published_date);
+
   const lastModByPath: Record<string, Date | undefined> = {
     "": freshestHomeDate,
     "/news": latestNewsDate,
     "/notices": latestNoticeDate,
     "/programs": latestProgramDate,
     "/gallery": latestGalleryDate,
+    "/voters": voterPublishedDate,
+    "/ward/17": voterPublishedDate,
+    "/ward/18": voterPublishedDate,
+    "/ward/19": voterPublishedDate,
+    "/ward/35": voterPublishedDate,
   };
 
   const entries: MetadataRoute.Sitemap = staticRoutes.map((route) => ({

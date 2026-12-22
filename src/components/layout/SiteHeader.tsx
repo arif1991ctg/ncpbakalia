@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   Bell,
   CalendarDays,
   FileSearch,
@@ -566,6 +567,28 @@ function MobileBarShell({
                 />
                 <span className="truncate">
                   {lang === "en" ? "Verify ID Card (QR)" : "কার্ড যাচাই (QR)"}
+                </span>
+              </Link>
+              <Link
+                href="/voters"
+                prefetch={false}
+                onClick={onCloseMenu}
+                className={`col-span-2 flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 ${
+                  activeHref("/voters")
+                    ? "border-white bg-white text-[#033F2D] shadow-sm"
+                    : "border-amber-300/35 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25"
+                }`}
+              >
+                <BarChart3
+                  className={`h-4 w-4 shrink-0 ${
+                    activeHref("/voters")
+                      ? "text-[#05513A]"
+                      : "text-amber-300"
+                  }`}
+                  strokeWidth={2.1}
+                />
+                <span className="truncate">
+                  {lang === "en" ? "Voter Statistics" : "ভোটার পরিসংখ্যান"}
                 </span>
               </Link>
               <Link

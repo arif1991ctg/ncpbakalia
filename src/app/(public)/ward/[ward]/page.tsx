@@ -17,9 +17,15 @@ import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
 import { BAKALIA_WARDS, getBakaliaWardBySlug } from "@/lib/seo/wards";
 import { CITIZEN_ISSUE_STATUS_META } from "@/lib/issues/constants";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { getPublicVoterDemographics } from "@/lib/data/voter-demographics";
+import {
+  aggregateDemographics,
+  formatIsoDateBnEn,
+} from "@/lib/voters/demographics";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { WardLinksStrip } from "@/components/seo/WardLinksStrip";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { WardVoterStatsCard } from "@/components/voters/WardVoterStatsCard";
 
 export function generateStaticParams() {
   return BAKALIA_WARDS.map((w) => ({ ward: w.slug }));
@@ -32,7 +38,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { ward: slug } = await params;
   const ward = getBakaliaWardBySlug(slug);
-  const heroImg = await getActiveHeroOgImage();
+  const [heroImg, voterStats] = await Promise.all([
+    getActiveHeroOgImage(),
+    getPublicVoterDemographics(),
+  ]);
   if (!ward) {
     return buildPageMetadata({
       title: "ওয়ার্ড তথ্য",
@@ -43,13 +52,30 @@ export async function generateMetadata({
     });
   }
 
+  let voterSnippet = "";
+  if (voterStats) {
+    const agg = aggregateDemographics(voterStats, {
+      ward: Number(ward.slug),
+      gender: "all",
+    });
+    if (agg.officialTotal > 0) {
+      voterSnippet = ` মোট ভোটার: ${toBengaliDigits(
+        agg.officialTotal.toLocaleString("en-IN")
+      )} (পুরুষ ${toBengaliDigits(
+        agg.officialMale.toLocaleString("en-IN")
+      )}, নারী ${toBengaliDigits(
+        agg.officialFemale.toLocaleString("en-IN")
+      )}) — হালনাগাদ ${formatIsoDateBnEn(voterStats.published_date, "bn")}।`;
+    }
+  }
+
   return buildPageMetadata({
-    title: `${ward.nameBn} — নাগরিক সেবা ও এনসিপি`,
-    description: `${ward.nameBn}, বাকলিয়া থানা, চট্টগ্রাম — নাগরিক সমস্যা জানানো, জরুরি হেল্পলাইন, নোটিশ এবং এনসিপি সদস্যপদ আবেদন।`,
+    title: `${ward.nameBn} — নাগরিক সেবা ও ভোটার তথ্য`,
+    description: `${ward.nameBn}, বাকলিয়া থানা, চট্টগ্রাম — নাগরিক সমস্যা, জরুরি হেল্পলাইন, এনসিপি সদস্যপদ ও ভোটার পরিসংখ্যান।${voterSnippet}`,
     path: `/ward/${ward.slug}`,
     image: heroImg,
     imageAlt: `${ward.nameBn} — এনসিপি বাকলিয়া থানা কমিটি`,
-    keywords: ward.keywords,
+    keywords: [...ward.keywords, `${ward.shortNameBn} ভোটার সংখ্যা`],
   });
 }
 
@@ -247,6 +273,11 @@ export default async function WardDetailPage({
             </Link>
           </div>
         </section>
+
+        <WardVoterStatsCard
+          wardNumber={Number(ward.slug)}
+          wardNameBn={ward.nameBn}
+        />
 
         <WardPublicIssues
           issueValue={ward.issueValue}

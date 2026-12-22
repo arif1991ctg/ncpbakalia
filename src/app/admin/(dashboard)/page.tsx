@@ -24,6 +24,7 @@ import {
   Activity,
   UserPlus,
   FileImage,
+  SearchCheck,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -38,6 +39,7 @@ import {
   canManageSiteConfig,
   canManageUsers,
   getRoleLabelBn,
+  isSuperAdmin,
   requireAdmin,
 } from "@/lib/data/admin-auth";
 import {
@@ -193,6 +195,14 @@ async function DashboardOverviewContent({
       icon: UserPlus,
       tone: "bg-emerald-50 text-[#006A4E]",
       allowed: canManageMembership(profile),
+    },
+    {
+      title: "ভোটার তালিকা যাচাই",
+      desc: "স্মার্ট সার্চ ও প্রিন্ট",
+      href: "/admin/voter-lookup",
+      icon: SearchCheck,
+      tone: "bg-amber-50 text-[#004D38]",
+      allowed: isSuperAdmin(profile),
     },
     {
       title: "কমিটি ও নেতৃবৃন্দ",

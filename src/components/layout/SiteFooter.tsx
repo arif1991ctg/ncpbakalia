@@ -121,7 +121,14 @@ export async function SiteFooter() {
                   <span className="truncate">{email}</span>
                 </a>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Link
+                  href="/voters"
+                  prefetch={false}
+                  className="rounded-md border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 font-bold text-amber-100"
+                >
+                  <T bn="ভোটার পরিসংখ্যান" en="Voter Stats" />
+                </Link>
                 <Link
                   href="/emergency"
                   prefetch={false}
@@ -212,6 +219,16 @@ export async function SiteFooter() {
                     </Link>
                   </li>
                 ))}
+                <li className="col-span-2">
+                  <Link
+                    href="/voters"
+                    prefetch={false}
+                    className="flex items-center justify-between rounded-lg border border-amber-300/30 bg-amber-400/10 px-2.5 py-1.5 font-bold text-amber-100 transition hover:border-amber-300/60 hover:bg-amber-400/20"
+                  >
+                    <T bn="ভোটার পরিসংখ্যান" en="Voter Statistics" />
+                    <ArrowUpRight className="h-3.5 w-3.5 text-amber-300" />
+                  </Link>
+                </li>
               </ul>
             </div>
 

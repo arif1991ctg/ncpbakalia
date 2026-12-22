@@ -589,7 +589,7 @@ export function VoterLookupClient({
           <div
             role="group"
             aria-label="ম্যাচ মোড"
-            className="inline-flex rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-1"
+            className="grid w-full grid-cols-2 gap-1 rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-1 sm:inline-flex sm:w-auto"
           >
             <button
               type="button"
@@ -599,13 +599,13 @@ export function VoterLookupClient({
                   void runSearch(1, { mode: "smart" });
                 }
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                 mode === "smart"
                   ? "bg-[#004D38] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#004D38]"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
               <span>স্মার্ট মিল (যেকোনোটি)</span>
             </button>
             <button
@@ -616,13 +616,13 @@ export function VoterLookupClient({
                   void runSearch(1, { mode: "strict" });
                 }
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+              className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-extrabold whitespace-nowrap transition sm:gap-1.5 sm:px-3 sm:text-xs ${
                 mode === "strict"
                   ? "bg-[#004D38] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#004D38]"
               }`}
             >
-              <Check className="h-3.5 w-3.5" />
+              <Check className="h-3.5 w-3.5 shrink-0" />
               <span>সব মিল (নির্ভুল)</span>
             </button>
           </div>
