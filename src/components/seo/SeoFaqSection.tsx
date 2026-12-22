@@ -16,7 +16,7 @@ export function SeoFaqSection({
   return (
     <section
       aria-labelledby="seo-faq-heading"
-      className="rounded-3xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-7"
+      className="rounded-3xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-7 print:hidden"
     >
       <div className="mb-4 flex items-start gap-2.5">
         <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#006A4E]/10 text-[#006A4E]">

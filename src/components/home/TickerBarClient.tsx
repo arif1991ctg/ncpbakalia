@@ -78,7 +78,7 @@ export function TickerBarClient({
       role="region"
       aria-label="চলমান ঘোষণা"
       data-paused={paused ? "true" : "false"}
-      className="ticker-wrapper relative max-w-full overflow-hidden border-b border-emerald-950/60 bg-gradient-to-r from-[#003325] via-[#004D38] to-[#003B2A] text-white shadow-xs"
+      className="ticker-wrapper relative max-w-full overflow-hidden border-b border-emerald-950/60 bg-gradient-to-r from-[#003325] via-[#004D38] to-[#003B2A] text-white shadow-xs print:hidden"
     >
       <div className="mx-auto flex min-w-0 max-w-7xl items-stretch">
         {/* Compact Smart Label Badge */}

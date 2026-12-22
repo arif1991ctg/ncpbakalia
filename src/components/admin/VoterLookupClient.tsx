@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   Check,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Copy,
   Loader2,
   MapPin,
@@ -14,25 +15,142 @@ import {
   Search,
   SearchCheck,
   SlidersHorizontal,
+  Sparkles,
   UserCheck,
   Users,
   X,
+  Zap,
 } from "lucide-react";
-import type { VoterAreaRow, VoterRecordRow } from "@/lib/supabase/voters";
+import {
+  getFoldedHighlightSegments,
+  type VoterAreaRow,
+  type VoterMatchTier,
+  type VoterRecordRow,
+  type VoterSearchMode,
+} from "@/lib/supabase/voters";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 
-const WARD_LABELS: Record<number, string> = {
-  17: "১৭নং পশ্চিম বাকলিয়া",
-  18: "১৮নং পূর্ব বাকলিয়া",
-  19: "১৯নং দক্ষিণ বাকলিয়া",
-  35: "৩৫নং বক্সিরহাট",
+const WARD_META: Record<number, { label: string; short: string }> = {
+  17: { label: "১৭নং পশ্চিম বাকলিয়া", short: "পশ্চিম বাকলিয়া" },
+  18: { label: "১৮নং পূর্ব বাকলিয়া", short: "পূর্ব বাকলিয়া" },
+  19: { label: "১৯নং দক্ষিণ বাকলিয়া", short: "দক্ষিণ বাকলিয়া" },
+  35: { label: "৩৫নং বক্সিরহাট", short: "বক্সিরহাট" },
 };
 
 const GENDER_LABELS: Record<string, { bn: string; cls: string }> = {
-  male: { bn: "পুরুষ", cls: "bg-blue-50 text-blue-700 border-blue-200" },
-  female: { bn: "নারী", cls: "bg-pink-50 text-pink-700 border-pink-200" },
-  hijra: { bn: "হিজড়া", cls: "bg-purple-50 text-purple-700 border-purple-200" },
+  male: { bn: "পুরুষ", cls: "border-sky-200 bg-sky-50 text-sky-700" },
+  female: { bn: "নারী", cls: "border-rose-200 bg-rose-50 text-rose-700" },
+  hijra: { bn: "হিজড়া", cls: "border-purple-200 bg-purple-50 text-purple-700" },
 };
+
+const FIELD_BADGE_LABELS: Record<string, string> = {
+  voter_no: "ভোটার নং",
+  name: "নাম",
+  father: "পিতা",
+  mother: "মাতা",
+  address: "ঠিকানা",
+  search: "সাধারণ মিল",
+  fuzzy: "বানান সাদৃশ্য",
+};
+
+interface ParsedSummary {
+  nameTokens: string[];
+  fatherTokens: string[];
+  motherTokens: string[];
+  addressTokens: string[];
+  qTokens: string[];
+  voterNo: string;
+  ignoredHonorifics: string[];
+}
+
+function HighlightedText({
+  text,
+  tokens,
+  fallback = "—",
+}: {
+  text: string | null | undefined;
+  tokens?: string[];
+  fallback?: string;
+}) {
+  if (!text) return <span>{fallback}</span>;
+  const segments = getFoldedHighlightSegments(text, tokens);
+  return (
+    <>
+      {segments.map((seg, i) =>
+        seg.hit ? (
+          <mark
+            key={i}
+            className="rounded-[4px] bg-amber-200/85 px-0.5 font-bold text-[#0D1B16]"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <React.Fragment key={i}>{seg.text}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
+
+function MatchTierBadge({
+  tier,
+  matchedCount,
+  totalTerms,
+}: {
+  tier?: VoterMatchTier;
+  matchedCount?: number;
+  totalTerms?: number;
+}) {
+  if (!tier || tier === "filter") return null;
+
+  const ratio =
+    totalTerms && totalTerms > 0 && matchedCount !== undefined
+      ? ` ${toBengaliDigits(matchedCount)}/${toBengaliDigits(totalTerms)}`
+      : "";
+
+  if (tier === "exact") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">
+        <Check className="h-2.5 w-2.5 stroke-[3]" />
+        <span>সম্পূর্ণ মিল</span>
+      </span>
+    );
+  }
+  if (tier === "strong") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">
+        <Zap className="h-2.5 w-2.5" />
+        <span>ভালো মিল{ratio}</span>
+      </span>
+    );
+  }
+  if (tier === "fuzzy") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+        <Sparkles className="h-2.5 w-2.5" />
+        <span>বানান সাদৃশ্য</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+      <span>আংশিক মিল{ratio}</span>
+    </span>
+  );
+}
+
+function formatVoterSummaryText(r: VoterRecordRow): string {
+  const g = GENDER_LABELS[r.gender]?.bn ?? r.gender;
+  return [
+    `নাম: ${r.name_bn}`,
+    `ভোটার নং: ${r.voter_no} (${g})`,
+    `পিতা/স্বামী: ${r.father_bn || "—"}`,
+    `মাতা: ${r.mother_bn || "—"}`,
+    `জন্মতারিখ: ${r.dob || "—"} | পেশা: ${r.occupation_bn || "—"}`,
+    `ওয়ার্ড: ${toBengaliDigits(r.ward)} | ক্রমিক: ${toBengaliDigits(r.serial_no)} | এলাকা: ${r.area_name}`,
+    `ঠিকানা: ${r.address_bn || "—"}`,
+  ].join("\n");
+}
 
 export function VoterLookupClient({
   isConfigured,
@@ -60,6 +178,7 @@ export function VoterLookupClient({
   const [ward, setWard] = useState(initialParams?.ward ?? "");
   const [gender, setGender] = useState("");
   const [areaNo, setAreaNo] = useState("");
+  const [mode, setMode] = useState<VoterSearchMode>("smart");
   const [showAdvanced, setShowAdvanced] = useState(
     Boolean(
       initialParams?.voterNo ||
@@ -76,26 +195,72 @@ export function VoterLookupClient({
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [elapsedMs, setElapsedMs] = useState<number | null>(null);
+  const [parsedSummary, setParsedSummary] = useState<ParsedSummary | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const wardTotals = useMemo(() => {
-    const map: Record<number, number> = { 17: 0, 18: 0, 19: 0, 35: 0 };
+  const omniInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Keyboard shortcut: "/" focuses main search input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      e.preventDefault();
+      omniInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const stats = useMemo(() => {
+    const wardTotals: Record<number, { voters: number; areas: number }> = {
+      17: { voters: 0, areas: 0 },
+      18: { voters: 0, areas: 0 },
+      19: { voters: 0, areas: 0 },
+      35: { voters: 0, areas: 0 },
+    };
+    let male = 0;
+    let female = 0;
+    let hijra = 0;
     for (const a of areas) {
-      map[a.ward] = (map[a.ward] ?? 0) + (a.total_voters ?? 0);
+      if (!wardTotals[a.ward]) wardTotals[a.ward] = { voters: 0, areas: 0 };
+      wardTotals[a.ward].voters += a.total_voters ?? 0;
+      wardTotals[a.ward].areas += 1;
+      male += a.male_voters ?? 0;
+      female += a.female_voters ?? 0;
+      hijra += a.hijra_voters ?? 0;
     }
-    return map;
+    const grandTotal = Object.values(wardTotals).reduce((s, x) => s + x.voters, 0);
+    const maxWard = Math.max(1, ...Object.values(wardTotals).map((x) => x.voters));
+    return { wardTotals, grandTotal, maxWard, male, female, hijra };
   }, [areas]);
-
-  const grandTotal = useMemo(
-    () => Object.values(wardTotals).reduce((s, n) => s + n, 0),
-    [wardTotals]
-  );
 
   const filteredAreas = useMemo(() => {
     if (!ward) return areas;
     return areas.filter((a) => String(a.ward) === ward);
   }, [areas, ward]);
+
+  const advancedActiveCount = useMemo(
+    () =>
+      [voterNo, name, father, mother, address, gender, areaNo].filter((v) =>
+        v.trim()
+      ).length,
+    [voterNo, name, father, mother, address, gender, areaNo]
+  );
+
+  const pageTierStats = useMemo(() => {
+    const counts = { exact: 0, strong: 0, partial: 0, fuzzy: 0 };
+    for (const r of rows) {
+      if (r.match_tier === "exact") counts.exact += 1;
+      else if (r.match_tier === "strong") counts.strong += 1;
+      else if (r.match_tier === "partial") counts.partial += 1;
+      else if (r.match_tier === "fuzzy") counts.fuzzy += 1;
+    }
+    return counts;
+  }, [rows]);
 
   const runSearch = useCallback(
     async (
@@ -110,6 +275,7 @@ export function VoterLookupClient({
         ward: string;
         gender: string;
         areaNo: string;
+        mode: VoterSearchMode;
       }>
     ) => {
       const vals = {
@@ -122,6 +288,7 @@ export function VoterLookupClient({
         ward: overrides?.ward ?? ward,
         gender: overrides?.gender ?? gender,
         areaNo: overrides?.areaNo ?? areaNo,
+        mode: overrides?.mode ?? mode,
       };
 
       const params = new URLSearchParams();
@@ -134,6 +301,7 @@ export function VoterLookupClient({
       if (vals.ward) params.set("ward", vals.ward);
       if (vals.gender) params.set("gender", vals.gender);
       if (vals.areaNo) params.set("areaNo", vals.areaNo);
+      params.set("mode", vals.mode);
       params.set("page", String(targetPage));
 
       if (
@@ -163,26 +331,34 @@ export function VoterLookupClient({
           total?: number;
           page?: number;
           pageSize?: number;
+          elapsedMs?: number;
+          parsedSummary?: ParsedSummary;
         };
         if (!res.ok || !json.ok) {
           setError(json.message || "অনুসন্ধানে ত্রুটি হয়েছে।");
           setRows([]);
           setTotal(0);
+          setParsedSummary(null);
+          setElapsedMs(null);
           return;
         }
         setRows(json.rows ?? []);
         setTotal(json.total ?? 0);
         setPage(json.page ?? targetPage);
         setPageSize(json.pageSize ?? 25);
+        setElapsedMs(typeof json.elapsedMs === "number" ? json.elapsedMs : null);
+        setParsedSummary(json.parsedSummary ?? null);
       } catch {
         setError("সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।");
         setRows([]);
         setTotal(0);
+        setParsedSummary(null);
+        setElapsedMs(null);
       } finally {
         setLoading(false);
       }
     },
-    [q, voterNo, name, father, mother, address, ward, gender, areaNo]
+    [q, voterNo, name, father, mother, address, ward, gender, areaNo, mode]
   );
 
   // Auto-run search if launched from /admin/membership "ভোটার যাচাই" button
@@ -196,7 +372,7 @@ export function VoterLookupClient({
       initialParams?.mother ||
       initialParams?.address
     ) {
-      void Promise.resolve().then(() => runSearch(1));
+      void Promise.resolve().then(() => runSearch(1, { mode: "smart" }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -214,15 +390,17 @@ export function VoterLookupClient({
     setRows([]);
     setTotal(0);
     setPage(1);
+    setElapsedMs(null);
+    setParsedSummary(null);
     setError(null);
     setHasSearched(false);
   };
 
-  const handleCopy = async (text: string) => {
+  const handleCopy = async (text: string, key: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedId(text);
-      window.setTimeout(() => setCopiedId(null), 1500);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1600);
     } catch {
       // Clipboard blocked
     }
@@ -241,29 +419,75 @@ export function VoterLookupClient({
     if (ward) params.set("ward", ward);
     if (gender) params.set("gender", gender);
     if (areaNo) params.set("areaNo", areaNo);
+    params.set("mode", mode);
     params.set("autoprint", "1");
     return `/admin/voter-print?${params.toString()}`;
-  }, [q, voterNo, name, father, mother, address, ward, gender, areaNo]);
+  }, [q, voterNo, name, father, mother, address, ward, gender, areaNo, mode]);
+
+  const hasAnyInput = Boolean(
+    hasSearched ||
+      q ||
+      voterNo ||
+      name ||
+      father ||
+      mother ||
+      address ||
+      ward ||
+      gender ||
+      areaNo
+  );
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#004D38] text-amber-300 shadow-sm">
-            <SearchCheck className="h-5 w-5" />
-          </span>
-          <div>
-            <h1 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-              ভোটার তালিকা যাচাই (স্মার্ট সার্চ)
-            </h1>
-            <p className="text-xs text-slate-600">
-              বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ • মোট{" "}
-              <strong>{toBengaliDigits(grandTotal || 155292)}</strong> ভোটার (শুধু সুপার এডমিন)
-            </p>
+      {/* Modern Hero Banner */}
+      <section className="relative overflow-hidden rounded-3xl bg-[linear-gradient(125deg,#023224_0%,#05553C_52%,#033E2C_100%)] p-5 text-white shadow-md shadow-emerald-950/15 sm:p-6">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-emerald-400/15 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-14 left-1/3 h-40 w-40 rounded-full bg-amber-300/10 blur-2xl"
+        />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 text-amber-300 ring-1 ring-white/20 backdrop-blur-xs">
+              <SearchCheck className="h-6 w-6" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">
+                  ভোটার তালিকা যাচাই
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-amber-300/30">
+                  <Sparkles className="h-3 w-3" />
+                  <span>স্মার্ট সার্চ</span>
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-emerald-100/90 sm:text-[13px]">
+                বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ • যেকোনো একটা শব্দ বা বানান-সাদৃশ্য মিললেই ফলাফল দেখাবে
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            <div className="rounded-2xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur-xs">
+              <div className="text-[10px] font-semibold text-emerald-200">মোট ভোটার</div>
+              <div className="text-base font-black tabular-nums">
+                {toBengaliDigits(stats.grandTotal || 153365)}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur-xs">
+              <div className="text-[10px] font-semibold text-emerald-200">পুরুষ / নারী</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-xs font-extrabold tabular-nums">
+                <span className="text-sky-200">{toBengaliDigits(stats.male)}</span>
+                <span className="opacity-40">/</span>
+                <span className="text-rose-200">{toBengaliDigits(stats.female)}</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {!isConfigured && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 sm:text-sm">
@@ -284,10 +508,12 @@ export function VoterLookupClient({
         </div>
       )}
 
-      {/* Ward Summary Pills */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* Interactive Ward Filter Cards with Share Bars */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {([17, 18, 19, 35] as const).map((w) => {
           const active = ward === String(w);
+          const info = stats.wardTotals[w] ?? { voters: 0, areas: 0 };
+          const pct = Math.max(8, Math.round((info.voters / stats.maxWard) * 100));
           return (
             <button
               key={w}
@@ -300,25 +526,57 @@ export function VoterLookupClient({
                   void runSearch(1, { ward: next, areaNo: "" });
                 }
               }}
-              className={`rounded-2xl border px-3 py-2.5 text-left transition ${
+              className={`group relative overflow-hidden rounded-2xl border p-3 text-left transition ${
                 active
-                  ? "border-[#004D38] bg-[#004D38] text-white shadow-sm"
-                  : "border-[#DBE7E1] bg-white text-[#0D1B16] hover:border-[#006A4E]"
+                  ? "border-[#004D38] bg-[#004D38] text-white shadow-md shadow-emerald-950/15 ring-2 ring-emerald-400/40"
+                  : "border-[#DBE7E1] bg-white text-[#0D1B16] shadow-2xs hover:border-[#006A4E] hover:shadow-xs"
               }`}
             >
-              <div className={`text-[11px] font-bold ${active ? "text-emerald-200" : "text-[#006A4E]"}`}>
-                {WARD_LABELS[w]}
+              <div className="flex items-start justify-between gap-1">
+                <div
+                  className={`text-[11px] font-bold ${
+                    active ? "text-emerald-200" : "text-[#006A4E]"
+                  }`}
+                >
+                  {WARD_META[w].label}
+                </div>
+                {active && (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-300 text-[#033628]">
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                )}
               </div>
-              <div className="mt-0.5 flex items-center gap-1 text-base font-extrabold tabular-nums">
-                <Users className="h-3.5 w-3.5 opacity-75" />
-                <span>{toBengaliDigits(wardTotals[w] || 0)}</span>
+              <div className="mt-1 flex items-baseline justify-between gap-1">
+                <span className="inline-flex items-center gap-1 text-base font-black tabular-nums sm:text-lg">
+                  <Users className="h-3.5 w-3.5 opacity-70" />
+                  {toBengaliDigits(info.voters)}
+                </span>
+                <span
+                  className={`text-[10px] font-semibold ${
+                    active ? "text-emerald-200/80" : "text-slate-400"
+                  }`}
+                >
+                  {toBengaliDigits(info.areas)} এলাকা
+                </span>
+              </div>
+              <div
+                className={`mt-2 h-1.5 w-full overflow-hidden rounded-full ${
+                  active ? "bg-white/15" : "bg-emerald-50"
+                }`}
+              >
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    active ? "bg-amber-300" : "bg-[#006A4E]"
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Search Card */}
+      {/* Unified Smart Search Studio */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -326,44 +584,105 @@ export function VoterLookupClient({
         }}
         className="space-y-3 rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-5"
       >
+        {/* Top Mode Toggle + Shortcut Hint */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="ম্যাচ মোড"
+            className="inline-flex rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] p-1"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setMode("smart");
+                if (hasSearched && mode !== "smart") {
+                  void runSearch(1, { mode: "smart" });
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                mode === "smart"
+                  ? "bg-[#004D38] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-[#004D38]"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>স্মার্ট মিল (যেকোনোটি)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("strict");
+                if (hasSearched && mode !== "strict") {
+                  void runSearch(1, { mode: "strict" });
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
+                mode === "strict"
+                  ? "bg-[#004D38] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-[#004D38]"
+              }`}
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>সব মিল (নির্ভুল)</span>
+            </button>
+          </div>
+
+          <span className="hidden text-[11px] font-medium text-slate-500 sm:inline">
+            টিপ: <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">/</code> চেপে দ্রুত সার্চ •{" "}
+            <strong className="text-[#004D38]">মোঃ / মো: / ঈ / ী / ণ</strong> স্বয়ংক্রিয়ভাবে মিলে যায়
+          </span>
+        </div>
+
+        {/* Main Omni Search Row */}
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#006A4E]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#006A4E]" />
             <input
+              ref={omniInputRef}
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="ভোটার আইডি (বাংলা/ইংরেজি), নাম, পিতা, মাতা বা ঠিকানার যেকোনো শব্দ..."
-              className="w-full rounded-2xl border border-[#DBE7E1] bg-[#F8FBFA] py-3 pl-10 pr-4 text-sm focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+              placeholder="নাম, father/পিতা, মাতা, ভোটার নং বা ঠিকানা একসাথে লিখুন..."
+              className="w-full rounded-2xl border-2 border-[#DBE7E1] bg-[#F8FBFA] py-3 pl-11 pr-4 text-sm font-medium text-[#0D1B16] transition placeholder:text-slate-400 focus:border-[#006A4E] focus:bg-white focus:outline-hidden focus:ring-4 focus:ring-emerald-500/10"
             />
           </div>
           <div className="flex gap-2">
             <button
               type="submit"
               disabled={loading || !isConfigured}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#006A4E] px-5 py-3 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60 sm:flex-none"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#006A4E] px-5 py-3 text-sm font-extrabold text-white shadow-sm shadow-emerald-900/15 transition hover:bg-[#004D38] active:scale-[0.98] disabled:opacity-60 sm:flex-none"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
               <span>খুঁজুন</span>
             </button>
             <button
               type="button"
               onClick={() => setShowAdvanced((s) => !s)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3.5 py-3 text-xs font-bold transition ${
-                showAdvanced
+              className={`relative inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3.5 py-3 text-xs font-extrabold transition ${
+                showAdvanced || advancedActiveCount > 0
                   ? "border-[#004D38] bg-[#004D38]/10 text-[#004D38]"
                   : "border-[#DBE7E1] bg-[#F4F8F6] text-slate-700 hover:border-[#006A4E]"
               }`}
             >
               <SlidersHorizontal className="h-4 w-4" />
-              <span className="hidden sm:inline">বিস্তারিত</span>
+              <span className="hidden sm:inline">ফিল্ড ফিল্টার</span>
+              {advancedActiveCount > 0 && (
+                <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#E63946] px-1 text-[10px] font-black text-white">
+                  {toBengaliDigits(advancedActiveCount)}
+                </span>
+              )}
             </button>
-            {(hasSearched || q || voterNo || name || father || mother || address || ward || gender || areaNo) && (
+            {hasAnyInput && (
               <button
                 type="button"
                 onClick={handleClear}
                 aria-label="রিসেট"
-                className="inline-flex items-center justify-center rounded-2xl border border-red-200 bg-red-50 px-3 py-3 text-xs font-bold text-[#C81E2B]"
+                title="সব রিসেট করুন"
+                className="inline-flex items-center justify-center rounded-2xl border border-red-200 bg-red-50 px-3 py-3 text-xs font-bold text-[#C81E2B] transition hover:bg-red-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -371,68 +690,183 @@ export function VoterLookupClient({
           </div>
         </div>
 
-        {/* Advanced Multi-Field Search */}
-        {showAdvanced && (
-          <div className="grid gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-4">
-            <input
-              type="text"
-              value={voterNo}
-              onChange={(e) => setVoterNo(e.target.value)}
-              placeholder="ভোটার নং (যেমন: ১৫১৬৪৪... বা 151644...)"
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-            />
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="নাম (পূর্ণ বা আংশিক)"
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-            />
-            <input
-              type="text"
-              value={father}
-              onChange={(e) => setFather(e.target.value)}
-              placeholder="পিতার / স্বামীর নাম"
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-            />
-            <input
-              type="text"
-              value={mother}
-              onChange={(e) => setMother(e.target.value)}
-              placeholder="মাতার নাম"
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-            />
-            <input
-              type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="ঠিকানার পূর্ণ বা যেকোনো শব্দ"
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:col-span-2"
-            />
-            <select
-              value={gender}
-              onChange={(e) => setGender(e.target.value)}
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+        {/* Helpful Inline Format Example Strip */}
+        {!hasSearched && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+            <span className="font-bold text-slate-600">উদাহরণ:</span>
+            <button
+              type="button"
+              onClick={() => {
+                const ex = "মোঃ আরিফ মাঈনুদ্দীন father মোঃ আকবর আলী";
+                setQ(ex);
+                if (isConfigured) void runSearch(1, { q: ex, mode: "smart" });
+              }}
+              className="rounded-full border border-[#DBE7E1] bg-[#F7FAF8] px-2.5 py-0.5 font-medium text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
             >
-              <option value="">সব লিঙ্গ</option>
-              <option value="male">পুরুষ</option>
-              <option value="female">নারী</option>
-              <option value="hijra">হিজড়া</option>
-            </select>
-            <select
-              value={areaNo}
-              onChange={(e) => setAreaNo(e.target.value)}
-              className="rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+              নাম + father পিতার নাম
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAdvanced(true);
+              }}
+              className="rounded-full border border-[#DBE7E1] bg-[#F7FAF8] px-2.5 py-0.5 font-medium text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
             >
-              <option value="">সব ভোটার এলাকা ({toBengaliDigits(filteredAreas.length)})</option>
-              {filteredAreas.map((a) => (
-                <option key={a.area_no} value={a.area_no}>
-                  W{toBengaliDigits(a.ward)} • {a.area_name} ({toBengaliDigits(a.total_voters)})
-                </option>
-              ))}
-            </select>
+              আলাদা ফিল্ডে লিখুন
+            </button>
           </div>
         )}
+
+        {/* Collapsible Structured Multi-Field Drawer */}
+        {showAdvanced && (
+          <div className="grid gap-2.5 rounded-2xl border border-[#E4EEE9] bg-[#F8FBFA] p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-4">
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">
+                ভোটার নম্বর (বাংলা/ইংরেজি)
+              </span>
+              <input
+                type="text"
+                value={voterNo}
+                onChange={(e) => setVoterNo(e.target.value)}
+                placeholder="১৫১৬৪৪... বা 151644..."
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">
+                ভোটারের নাম
+              </span>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="পূর্ণ বা আংশিক নাম"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">
+                পিতা / স্বামীর নাম
+              </span>
+              <input
+                type="text"
+                value={father}
+                onChange={(e) => setFather(e.target.value)}
+                placeholder="পিতা বা স্বামীর নাম"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">
+                মাতার নাম
+              </span>
+              <input
+                type="text"
+                value={mother}
+                onChange={(e) => setMother(e.target.value)}
+                placeholder="মাতার নাম"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              />
+            </label>
+            <label className="space-y-1 sm:col-span-2">
+              <span className="block text-[10px] font-bold text-slate-500">
+                ঠিকানা / এলাকার শব্দ
+              </span>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="রাস্তার নাম, বাড়ি, মহল্লা বা এলাকার যেকোনো শব্দ"
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">লিঙ্গ</span>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              >
+                <option value="">সব লিঙ্গ</option>
+                <option value="male">পুরুষ</option>
+                <option value="female">নারী</option>
+                <option value="hijra">হিজড়া</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-bold text-slate-500">
+                ভোটার এলাকা
+              </span>
+              <select
+                value={areaNo}
+                onChange={(e) => setAreaNo(e.target.value)}
+                className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-xs font-medium focus:border-[#006A4E] focus:outline-hidden"
+              >
+                <option value="">
+                  সব এলাকা ({toBengaliDigits(filteredAreas.length)})
+                </option>
+                {filteredAreas.map((a) => (
+                  <option key={a.area_no} value={a.area_no}>
+                    W{toBengaliDigits(a.ward)} • {a.area_name} (
+                    {toBengaliDigits(a.total_voters)})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {/* Active Parsed Terms Transparency Bar */}
+        {parsedSummary &&
+          (parsedSummary.voterNo ||
+            parsedSummary.nameTokens.length > 0 ||
+            parsedSummary.fatherTokens.length > 0 ||
+            parsedSummary.motherTokens.length > 0 ||
+            parsedSummary.addressTokens.length > 0 ||
+            parsedSummary.qTokens.length > 0 ||
+            parsedSummary.ignoredHonorifics.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px]">
+              <span className="font-bold text-slate-500">যা খোঁজা হচ্ছে:</span>
+              {parsedSummary.voterNo && (
+                <span className="rounded-full bg-[#004D38]/10 px-2 py-0.5 font-mono font-bold text-[#004D38]">
+                  আইডি: {parsedSummary.voterNo}
+                </span>
+              )}
+              {parsedSummary.nameTokens.length > 0 && (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-[#004D38] ring-1 ring-emerald-200">
+                  নাম: {parsedSummary.nameTokens.join(", ")}
+                </span>
+              )}
+              {parsedSummary.fatherTokens.length > 0 && (
+                <span className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-800 ring-1 ring-sky-200">
+                  পিতা: {parsedSummary.fatherTokens.join(", ")}
+                </span>
+              )}
+              {parsedSummary.motherTokens.length > 0 && (
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 font-semibold text-rose-800 ring-1 ring-rose-200">
+                  মাতা: {parsedSummary.motherTokens.join(", ")}
+                </span>
+              )}
+              {parsedSummary.addressTokens.length > 0 && (
+                <span className="rounded-full bg-violet-50 px-2 py-0.5 font-semibold text-violet-800 ring-1 ring-violet-200">
+                  ঠিকানা: {parsedSummary.addressTokens.join(", ")}
+                </span>
+              )}
+              {parsedSummary.qTokens.length > 0 && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                  শব্দ: {parsedSummary.qTokens.join(", ")}
+                </span>
+              )}
+              {parsedSummary.ignoredHonorifics.length > 0 && (
+                <span
+                  title="ভোটার তালিকায় ভিন্ন ভিন্ন বানানে থাকায় এই উপসর্গগুলো বাদ দিয়ে স্মার্ট ম্যাচ করা হয়েছে"
+                  className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200"
+                >
+                  নমনীয় উপসর্গ: {parsedSummary.ignoredHonorifics.join(", ")}
+                </span>
+              )}
+            </div>
+          )}
 
         {error && (
           <div
@@ -445,22 +879,56 @@ export function VoterLookupClient({
         )}
       </form>
 
-      {/* Results */}
+      {/* Smooth Skeleton Loading State */}
+      {loading && (
+        <div className="space-y-2.5 rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-5">
+          <div className="h-5 w-48 animate-pulse rounded-lg bg-slate-100" />
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-18 w-full animate-pulse rounded-2xl bg-slate-100/80"
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Results Panel */}
       {hasSearched && !loading && (
         <div className="rounded-3xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-[#003B2A] sm:text-sm">
-              <UserCheck className="h-4 w-4 text-[#006A4E]" />
-              <span>
-                ফলাফল পাওয়া গেছে:{" "}
-                <strong className="text-[#006A4E]">{toBengaliDigits(total)}</strong> জন
-                {total > pageSize && (
-                  <span className="ml-1 font-normal text-slate-500">
-                    (পৃষ্ঠা {toBengaliDigits(page)}/{toBengaliDigits(totalPages)})
-                  </span>
-                )}
-              </span>
+          {/* Summary & Tier Breakdown Header */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#003B2A] sm:text-sm">
+                <UserCheck className="h-4 w-4 text-[#006A4E]" />
+                <span>
+                  মোট ফলাফল:{" "}
+                  <strong className="text-[#006A4E]">{toBengaliDigits(total)}</strong> জন
+                </span>
+              </div>
+
+              {elapsedMs !== null && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 tabular-nums">
+                  {toBengaliDigits(elapsedMs)} মি.সে.
+                </span>
+              )}
+
+              {pageTierStats.exact > 0 && (
+                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 ring-1 ring-emerald-200">
+                  সম্পূর্ণ: {toBengaliDigits(pageTierStats.exact)}
+                </span>
+              )}
+              {pageTierStats.strong > 0 && (
+                <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800 ring-1 ring-teal-200">
+                  ভালো মিল: {toBengaliDigits(pageTierStats.strong)}
+                </span>
+              )}
+              {pageTierStats.partial > 0 && (
+                <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800 ring-1 ring-sky-200">
+                  আংশিক: {toBengaliDigits(pageTierStats.partial)}
+                </span>
+              )}
             </div>
+
             {rows.length > 0 && (
               <Link
                 href={printListUrl}
@@ -476,79 +944,187 @@ export function VoterLookupClient({
             )}
           </div>
 
+          {/* Fuzzy Notice Banner */}
+          {pageTierStats.fuzzy > 0 && (
+            <div className="mb-3 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950">
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>
+                হুবহু বানানে মেলেনি — বানান সাদৃশ্য অনুযায়ী কাছাকাছি ভোটারদের তালিকা দেখানো হচ্ছে।
+              </span>
+            </div>
+          )}
+
           {rows.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500 sm:text-sm">
-              কোনো ভোটার তথ্য মেলেনি — বানান কিছুটা কমিয়ে বা শুধু একটি শব্দ/ভোটার নম্বর দিয়ে চেষ্টা করুন।
+            <div className="space-y-3 py-10 text-center">
+              <p className="text-xs font-semibold text-slate-600 sm:text-sm">
+                কোনো ভোটার তথ্য মেলেনি।
+              </p>
+              {mode === "strict" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("smart");
+                    void runSearch(1, { mode: "smart" });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-[#006A4E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004D38]"
+                >
+                  <Sparkles className="h-4 w-4 text-amber-300" />
+                  <span>যেকোনো মিলসহ স্মার্ট সার্চ করুন</span>
+                </button>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  আরও কম শব্দ, শুধু নাম বা শুধু ভোটার নম্বরের অংশ দিয়ে চেষ্টা করুন।
+                </p>
+              )}
             </div>
           ) : (
             <>
+              {/* Desktop High-Clarity Table */}
               <div className="hidden overflow-x-auto lg:block">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
-                      <th className="py-2 pr-3">নাম ও ভোটার নং</th>
-                      <th className="px-2 py-2">পিতা / স্বামী ও মাতা</th>
-                      <th className="px-2 py-2">জন্মতারিখ / পেশা</th>
-                      <th className="px-2 py-2">ওয়ার্ড ও এলাকা</th>
-                      <th className="py-2 pl-2">ঠিকানা</th>
+                      <th className="py-2.5 pr-3">মিল ও ভোটার তথ্য</th>
+                      <th className="px-2 py-2.5">পিতা / স্বামী ও মাতা</th>
+                      <th className="px-2 py-2.5">জন্মতারিখ / পেশা</th>
+                      <th className="px-2 py-2.5">ওয়ার্ড ও এলাকা</th>
+                      <th className="py-2.5 pl-2">ঠিকানা ও অ্যাকশন</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {rows.map((r) => {
                       const g = GENDER_LABELS[r.gender] ?? GENDER_LABELS.male;
+                      const fieldChips = (r.matched_fields ?? []).filter(
+                        (f) => f in FIELD_BADGE_LABELS
+                      );
                       return (
-                        <tr key={r.id} className="align-top transition hover:bg-[#F4F8F6]">
+                        <tr
+                          key={r.id}
+                          className={`align-top transition hover:bg-[#F3F8F5] ${
+                            r.match_tier === "exact" ? "bg-emerald-50/40" : ""
+                          }`}
+                        >
                           <td className="py-3 pr-3">
-                            <div className="font-extrabold text-[#0D1B16]">{r.name_bn}</div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <MatchTierBadge
+                                tier={r.match_tier}
+                                matchedCount={r.matched_count}
+                                totalTerms={r.total_terms}
+                              />
+                              {fieldChips.slice(0, 4).map((f) => (
+                                <span
+                                  key={f}
+                                  className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600"
+                                >
+                                  {FIELD_BADGE_LABELS[f]} ✓
+                                </span>
+                              ))}
+                            </div>
+                            <div className="mt-1.5 text-[13px] font-extrabold text-[#0D1B16]">
+                              <HighlightedText
+                                text={r.name_bn}
+                                tokens={r.matched_tokens}
+                              />
+                            </div>
                             <div className="mt-1 flex items-center gap-1.5">
                               <span className="rounded bg-[#004D38]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#004D38]">
-                                {r.voter_no}
+                                <HighlightedText
+                                  text={r.voter_no}
+                                  tokens={r.matched_tokens}
+                                />
                               </span>
                               <button
                                 type="button"
-                                onClick={() => void handleCopy(r.voter_no)}
+                                onClick={() => void handleCopy(r.voter_no, `id-${r.id}`)}
                                 title="ভোটার নং কপি"
                                 className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-[#004D38]"
                               >
-                                {copiedId === r.voter_no ? (
-                                  <Check className="h-3 w-3 text-emerald-600" />
+                                {copiedKey === `id-${r.id}` ? (
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
                                 ) : (
-                                  <Copy className="h-3 w-3" />
+                                  <Copy className="h-3.5 w-3.5" />
                                 )}
                               </button>
-                              <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${g.cls}`}>
+                              <span
+                                className={`rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${g.cls}`}
+                              >
                                 {g.bn}
                               </span>
                             </div>
                           </td>
                           <td className="px-2 py-3 text-[11px] text-slate-700">
                             <div>
-                              <span className="text-slate-400">পিতা:</span> {r.father_bn || "—"}
+                              <span className="text-slate-400">পিতা: </span>
+                              <HighlightedText
+                                text={r.father_bn}
+                                tokens={r.matched_tokens}
+                              />
                             </div>
-                            <div className="mt-0.5">
-                              <span className="text-slate-400">মাতা:</span> {r.mother_bn || "—"}
+                            <div className="mt-1">
+                              <span className="text-slate-400">মাতা: </span>
+                              <HighlightedText
+                                text={r.mother_bn}
+                                tokens={r.matched_tokens}
+                              />
                             </div>
                           </td>
                           <td className="px-2 py-3 text-[11px] text-slate-700">
                             <div className="font-mono font-semibold">{r.dob || "—"}</div>
-                            <div className="mt-0.5 text-slate-500">{r.occupation_bn || "—"}</div>
+                            <div className="mt-1 text-slate-500">
+                              {r.occupation_bn || "—"}
+                            </div>
                           </td>
                           <td className="px-2 py-3 text-[11px]">
                             <div className="font-bold text-[#006A4E]">
-                              ওয়ার্ড {toBengaliDigits(r.ward)} • ক্রমিক {toBengaliDigits(r.serial_no)}
+                              ওয়ার্ড {toBengaliDigits(r.ward)} • ক্রমিক{" "}
+                              {toBengaliDigits(r.serial_no)}
                             </div>
-                            <div className="mt-0.5 text-slate-600">{r.area_name}</div>
+                            <div className="mt-1 text-slate-600">
+                              <HighlightedText
+                                text={r.area_name}
+                                tokens={r.matched_tokens}
+                              />
+                            </div>
                           </td>
-                          <td className="max-w-[260px] py-3 pl-2 text-[11px] leading-relaxed text-slate-600">
-                            <div>{r.address_bn || "—"}</div>
-                            <Link
-                              href={`/admin/voter-print?id=${r.id}&autoprint=1`}
-                              target="_blank"
-                              className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
-                            >
-                              <Printer className="h-3 w-3" />
-                              <span>স্লিপ / PDF</span>
-                            </Link>
+                          <td className="max-w-[270px] py-3 pl-2 text-[11px] leading-relaxed text-slate-600">
+                            <div>
+                              <HighlightedText
+                                text={r.address_bn}
+                                tokens={r.matched_tokens}
+                              />
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleCopy(
+                                    formatVoterSummaryText(r),
+                                    `full-${r.id}`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-slate-700 transition hover:border-[#006A4E] hover:text-[#004D38]"
+                              >
+                                {copiedKey === `full-${r.id}` ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                    <span>কপি হয়েছে</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <ClipboardList className="h-3 w-3" />
+                                    <span>তথ্য কপি</span>
+                                  </>
+                                )}
+                              </button>
+                              <Link
+                                href={`/admin/voter-print?id=${r.id}&autoprint=1`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-[#004D38] transition hover:border-[#006A4E] hover:bg-emerald-50"
+                              >
+                                <Printer className="h-3 w-3" />
+                                <span>স্লিপ / PDF</span>
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -557,48 +1133,91 @@ export function VoterLookupClient({
                 </table>
               </div>
 
-              {/* Mobile Cards */}
+              {/* Mobile Modern Stacked Cards */}
               <div className="space-y-2.5 lg:hidden">
                 {rows.map((r) => {
                   const g = GENDER_LABELS[r.gender] ?? GENDER_LABELS.male;
+                  const fieldChips = (r.matched_fields ?? []).filter(
+                    (f) => f in FIELD_BADGE_LABELS
+                  );
                   return (
                     <div
                       key={r.id}
-                      className="rounded-2xl border border-[#DBE7E1] bg-[#FAFDFB] p-3.5 text-xs"
+                      className={`rounded-2xl border p-3.5 text-xs shadow-2xs ${
+                        r.match_tier === "exact"
+                          ? "border-emerald-300 bg-emerald-50/45"
+                          : "border-[#DBE7E1] bg-[#FAFDFB]"
+                      }`}
                     >
+                      <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                        <MatchTierBadge
+                          tier={r.match_tier}
+                          matchedCount={r.matched_count}
+                          totalTerms={r.total_terms}
+                        />
+                        {fieldChips.slice(0, 3).map((f) => (
+                          <span
+                            key={f}
+                            className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-600 ring-1 ring-slate-200"
+                          >
+                            {FIELD_BADGE_LABELS[f]} ✓
+                          </span>
+                        ))}
+                      </div>
+
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="font-extrabold text-[#0D1B16]">{r.name_bn}</div>
+                          <div className="text-[13px] font-extrabold text-[#0D1B16]">
+                            <HighlightedText
+                              text={r.name_bn}
+                              tokens={r.matched_tokens}
+                            />
+                          </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5">
                             <span className="rounded bg-[#004D38]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#004D38]">
-                              {r.voter_no}
+                              <HighlightedText
+                                text={r.voter_no}
+                                tokens={r.matched_tokens}
+                              />
                             </span>
                             <button
                               type="button"
-                              onClick={() => void handleCopy(r.voter_no)}
+                              onClick={() => void handleCopy(r.voter_no, `id-${r.id}`)}
                               className="inline-flex items-center gap-0.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#004D38] ring-1 ring-slate-200"
                             >
-                              {copiedId === r.voter_no ? <Check className="h-2.5 w-2.5" /> : <Copy className="h-2.5 w-2.5" />}
+                              {copiedKey === `id-${r.id}` ? (
+                                <Check className="h-2.5 w-2.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-2.5 w-2.5" />
+                              )}
                               <span>কপি</span>
                             </button>
-                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${g.cls}`}>
+                            <span
+                              className={`rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${g.cls}`}
+                            >
                               {g.bn}
                             </span>
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-[#004D38]">
+                        <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-[#004D38]">
                           W{toBengaliDigits(r.ward)}
                         </span>
                       </div>
 
-                      <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+                      <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
                         <div>
                           <span className="text-slate-400">পিতা: </span>
-                          {r.father_bn || "—"}
+                          <HighlightedText
+                            text={r.father_bn}
+                            tokens={r.matched_tokens}
+                          />
                         </div>
                         <div>
                           <span className="text-slate-400">মাতা: </span>
-                          {r.mother_bn || "—"}
+                          <HighlightedText
+                            text={r.mother_bn}
+                            tokens={r.matched_tokens}
+                          />
                         </div>
                         <div>
                           <span className="text-slate-400">জন্ম: </span>
@@ -610,20 +1229,50 @@ export function VoterLookupClient({
                         </div>
                       </div>
 
-                      <div className="mt-2 flex items-start justify-between gap-2 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
-                        <div className="flex min-w-0 items-start gap-1">
-                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E63946]" />
-                          <span>
-                            <strong>{r.area_name}</strong> — {r.address_bn || "—"}
-                          </span>
-                        </div>
+                      <div className="mt-2.5 flex items-start gap-1.5 border-t border-slate-200/70 pt-2 text-[11px] text-slate-600">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E63946]" />
+                        <span className="min-w-0 flex-1">
+                          <strong className="text-slate-800">
+                            <HighlightedText
+                              text={r.area_name}
+                              tokens={r.matched_tokens}
+                            />
+                          </strong>{" "}
+                          —{" "}
+                          <HighlightedText
+                            text={r.address_bn}
+                            tokens={r.matched_tokens}
+                          />
+                        </span>
+                      </div>
+
+                      <div className="mt-2.5 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopy(formatVoterSummaryText(r), `full-${r.id}`)
+                          }
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700"
+                        >
+                          {copiedKey === `full-${r.id}` ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-600" />
+                              <span>কপি হয়েছে</span>
+                            </>
+                          ) : (
+                            <>
+                              <ClipboardList className="h-3 w-3" />
+                              <span>তথ্য কপি</span>
+                            </>
+                          )}
+                        </button>
                         <Link
                           href={`/admin/voter-print?id=${r.id}&autoprint=1`}
                           target="_blank"
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2 py-1 text-[10px] font-bold text-[#004D38]"
+                          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#004D38] px-2.5 py-1.5 text-[11px] font-extrabold text-white"
                         >
-                          <Printer className="h-3 w-3" />
-                          <span>PDF</span>
+                          <Printer className="h-3 w-3 text-amber-300" />
+                          <span>স্লিপ / PDF</span>
                         </Link>
                       </div>
                     </div>
@@ -638,19 +1287,19 @@ export function VoterLookupClient({
                     type="button"
                     disabled={page <= 1 || loading}
                     onClick={() => void runSearch(page - 1)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] px-3 py-1.5 font-bold text-[#004D38] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] px-3 py-1.5 font-bold text-[#004D38] transition hover:bg-emerald-50 disabled:opacity-40"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     <span>আগের পাতা</span>
                   </button>
                   <span className="font-bold text-slate-600">
-                    {toBengaliDigits(page)} / {toBengaliDigits(totalPages)}
+                    পৃষ্ঠা {toBengaliDigits(page)} / {toBengaliDigits(totalPages)}
                   </span>
                   <button
                     type="button"
                     disabled={page >= totalPages || loading}
                     onClick={() => void runSearch(page + 1)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] px-3 py-1.5 font-bold text-[#004D38] disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] px-3 py-1.5 font-bold text-[#004D38] transition hover:bg-emerald-50 disabled:opacity-40"
                   >
                     <span>পরের পাতা</span>
                     <ChevronRight className="h-4 w-4" />

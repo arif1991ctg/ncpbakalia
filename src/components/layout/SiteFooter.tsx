@@ -61,7 +61,7 @@ export async function SiteFooter() {
 
   return (
     <>
-      <footer className="mt-auto border-t-2 border-emerald-400/25 bg-[linear-gradient(160deg,#022E21_0%,#033B2B_60%,#022A1E_100%)] text-emerald-50">
+      <footer className="mt-auto border-t-2 border-emerald-400/25 bg-[linear-gradient(160deg,#022E21_0%,#033B2B_60%,#022A1E_100%)] text-emerald-50 print:hidden">
         <div className="mx-auto max-w-7xl px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8">
           {/* ================= MOBILE-SPECIFIC COMPACT FOOTER (< md) ================= */}
           <div className="space-y-3 md:hidden">

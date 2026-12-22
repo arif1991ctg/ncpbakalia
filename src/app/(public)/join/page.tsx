@@ -57,8 +57,8 @@ export default function JoinNcpPage() {
         breadcrumbLabel="Join NCP"
       />
 
-      <section className="bg-[#F5F9F7] py-5 sm:py-9">
-        <div className="mx-auto max-w-4xl space-y-6 px-3.5 sm:px-6 lg:px-8">
+      <section className="bg-[#F5F9F7] py-5 sm:py-9 print:bg-white print:py-0">
+        <div className="mx-auto max-w-4xl space-y-6 px-3.5 sm:px-6 lg:px-8 print:max-w-none print:space-y-0 print:px-0">
           <MembershipFormClient />
           <SeoFaqSection
             title="সদস্যপদ সংক্রান্ত সাধারণ জিজ্ঞাসা"

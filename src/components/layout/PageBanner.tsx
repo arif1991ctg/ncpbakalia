@@ -14,7 +14,7 @@ export function PageBanner({
   breadcrumbLabel: string;
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-[#004D38] bg-gradient-to-br from-[#003325] via-[#006A4E] to-[#004D38] text-white">
+    <section className="relative overflow-hidden border-b border-[#004D38] bg-gradient-to-br from-[#003325] via-[#006A4E] to-[#004D38] text-white print:hidden">
       <div className="ncp-civic-pattern absolute inset-0 opacity-75" />
       <div
         aria-hidden="true"

@@ -24,6 +24,8 @@ import { toBengaliDigits, formatBengaliDate } from "@/lib/utils/bengali";
 import { prepareImageBlob } from "@/lib/cloudinary/client-upload";
 import {
   calculateAgeFromDob,
+  getInterestLabelBn,
+  getProfessionLabelBn,
   getWardLabelBn,
   MEMBERSHIP_INTEREST_OPTIONS,
   MEMBERSHIP_PROFESSION_OPTIONS,
@@ -88,6 +90,7 @@ interface SubmissionReceipt {
   ward: string;
   submittedAt: string;
   message: string;
+  trackingUrl: string;
 }
 
 const INPUT_BASE =
@@ -215,6 +218,10 @@ export function MembershipFormClient() {
         return;
       }
 
+      const origin =
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "https://ncpbakalia.vercel.app";
       setReceipt({
         applicationId: json.applicationId,
         fullName: json.fullName || form.full_name,
@@ -223,6 +230,9 @@ export function MembershipFormClient() {
         message:
           json.message ||
           "আপনার আবেদনটি সফলভাবে জমা হয়েছে। যাচাই-বাছাই শেষে আপনাকে জানানো হবে।",
+        trackingUrl: `${origin}/join/track?id=${encodeURIComponent(
+          json.applicationId
+        )}`,
       });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -241,126 +251,329 @@ export function MembershipFormClient() {
     } catch {}
   };
 
-  const handleDownloadReceipt = () => {
-    if (!receipt) return;
-    const text = [
-      "এনসিপি — বাকলিয়া থানা কমিটি",
-      "সদস্যপদ আবেদন রসিদ",
-      "========================",
-      `আবেদন আইডি: ${receipt.applicationId}`,
-      `নাম: ${receipt.fullName}`,
-      `ওয়ার্ড: ${getWardLabelBn(receipt.ward)}`,
-      `তারিখ: ${formatBengaliDate(receipt.submittedAt)}`,
-      "অবস্থা: অপেক্ষমাণ (Pending)",
-      "",
-      "ট্র্যাক করুন: /join/track",
-    ].join("\n");
-
-    const blob = new Blob(["\uFEFF" + text], {
-      type: "text/plain;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${receipt.applicationId}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+  const handlePrintPdf = () => {
+    if (!receipt || typeof window === "undefined") return;
+    const previousTitle = document.title;
+    let timerId: number | null = null;
+    const restore = () => {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restore);
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+    document.title = receipt.applicationId;
+    window.addEventListener("afterprint", restore);
+    timerId = window.setTimeout(restore, 15000);
+    window.print();
   };
 
   if (receipt) {
+    const addressDisplay = [form.area_name.trim(), form.present_address.trim()]
+      .filter(Boolean)
+      .join(", ");
+    const identityDisplay =
+      form.identity_type !== "none" && form.identity_number.trim()
+        ? `${form.identity_type.toUpperCase()} (সংরক্ষিত)`
+        : "প্রদান করা হয়নি";
+
     return (
-      <div
-        data-testid="membership-success-card"
-        className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-lg"
-      >
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#05513A] via-emerald-400 to-[#C82834]" />
-        <div className="space-y-5 p-6 text-center sm:p-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-[#05513A]">
-            <CheckCircle2 className="h-8 w-8" />
-          </div>
-
-          <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-[#044532]">
-              <ClipboardCheck className="h-3.5 w-3.5" />
-              <span>আবেদন সম্পন্ন</span>
-            </span>
-            <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-              {receipt.message}
-            </h2>
-          </div>
-
-          <div className="rounded-2xl border border-dashed border-[#05513A]/35 bg-[#F4F9F6] p-4">
-            <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-              আবেদন আইডি
-            </div>
-            <div
-              data-testid="submitted-application-id"
-              className="mt-1 select-all font-mono text-2xl font-black tracking-wider text-[#033F2D]"
-            >
-              {receipt.applicationId}
-            </div>
-            <div className="mt-1.5 text-xs font-semibold text-slate-600">
-              {receipt.fullName} • {getWardLabelBn(receipt.ward)}
+      <>
+        <div
+          data-testid="membership-success-card"
+          className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-lg print:hidden"
+        >
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#05513A] via-emerald-400 to-[#C82834]" />
+          <div className="space-y-5 p-6 text-center sm:p-8">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-[#05513A]">
+              <CheckCircle2 className="h-8 w-8" />
             </div>
 
-            <div className="mt-4 flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopyId}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#05513A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#033F2D]"
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-[#044532]">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>আবেদন সম্পন্ন</span>
+              </span>
+              <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
+                {receipt.message}
+              </h2>
+            </div>
+
+            <div className="rounded-2xl border border-dashed border-[#05513A]/35 bg-[#F4F9F6] p-4">
+              <div className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                আবেদন আইডি
+              </div>
+              <div
+                data-testid="submitted-application-id"
+                className="mt-1 select-all font-mono text-2xl font-black tracking-wider text-[#033F2D]"
               >
-                {copiedId ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    <span>কপি হয়েছে</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>আইডি কপি</span>
-                  </>
-                )}
-              </button>
+                {receipt.applicationId}
+              </div>
+              <div className="mt-1.5 text-xs font-semibold text-slate-600">
+                {receipt.fullName} • {getWardLabelBn(receipt.ward)}
+              </div>
 
-              <button
-                type="button"
-                onClick={handleDownloadReceipt}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D7E4DE] bg-white px-4 py-2 text-xs font-bold text-[#044532] transition hover:bg-emerald-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>রসিদ ডাউনলোড</span>
-              </button>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyId}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#05513A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#033F2D]"
+                >
+                  {copiedId ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>কপি হয়েছে</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>আইডি কপি</span>
+                    </>
+                  )}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>প্রিন্ট</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handlePrintPdf}
+                  title="Save as PDF নির্বাচন করে PDF হিসেবে সংরক্ষণ করুন"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#D7E4DE] bg-white px-4 py-2 text-xs font-bold text-[#044532] transition hover:bg-emerald-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>আবেদন কপি (PDF)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrintPdf}
+                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>প্রিন্ট</span>
+                </button>
+              </div>
+              <p className="mt-2.5 text-[11px] text-slate-500">
+                PDF হিসেবে সংরক্ষণ করতে প্রিন্ট ডায়ালগে &ldquo;Save as PDF&rdquo; বেছে নিন।
+              </p>
             </div>
-          </div>
 
-          <div className="flex flex-col justify-center gap-2.5 sm:flex-row">
-            <Link
-              href={`/join/track?id=${encodeURIComponent(receipt.applicationId)}`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C82834] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#B21F2A] sm:text-sm"
-            >
-              <Search className="h-4 w-4" />
-              <span>আবেদন ট্র্যাক করুন</span>
-            </Link>
-            <Link
-              href="/"
-              className="inline-flex items-center justify-center rounded-xl border border-[#D7E4DE] bg-white px-5 py-2.5 text-xs font-bold text-[#044532] transition hover:bg-[#F5F9F7] sm:text-sm"
-            >
-              হোমপেজ
-            </Link>
+            <div className="flex flex-col justify-center gap-2.5 sm:flex-row">
+              <Link
+                href={`/join/track?id=${encodeURIComponent(receipt.applicationId)}`}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C82834] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#B21F2A] sm:text-sm"
+              >
+                <Search className="h-4 w-4" />
+                <span>আবেদন ট্র্যাক করুন</span>
+              </Link>
+              <Link
+                href="/"
+                className="inline-flex items-center justify-center rounded-xl border border-[#D7E4DE] bg-white px-5 py-2.5 text-xs font-bold text-[#044532] transition hover:bg-[#F5F9F7] sm:text-sm"
+              >
+                হোমপেজ
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+
+        {/* Clean Official A4 Printable / Save-as-PDF Confirmation Slip */}
+        <article
+          aria-label="সদস্যপদ আবেদন নিশ্চিতকরণ কপি"
+          className="hidden bg-white text-[#0D1B16] print:block"
+        >
+          <div className="h-1.5 w-full bg-gradient-to-r from-[#006A4E] via-[#006A4E] to-[#E63946]" />
+
+          {/* Official Letterhead */}
+          <header className="flex items-center justify-between gap-4 border-b-2 border-[#006A4E] py-4">
+            <div className="flex items-center gap-3.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/ncp-logo.png"
+                alt="জাতীয় নাগরিক পার্টি (এনসিপি) লোগো"
+                className="h-16 w-16 shrink-0 object-contain"
+              />
+              <div>
+                <h1 className="text-xl font-extrabold text-[#004D38]">
+                  জাতীয় নাগরিক পার্টি (এনসিপি)
+                </h1>
+                <p className="text-sm font-bold text-[#E63946]">
+                  বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর, বাংলাদেশ
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-slate-600">
+                  সদস্যপদ আবেদন নিশ্চিতকরণ কপি
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border-2 border-[#006A4E] bg-[#F4F9F6] px-3.5 py-2 text-right">
+              <div className="text-[10px] font-bold tracking-wider text-slate-500">
+                আবেদন আইডি
+              </div>
+              <div className="font-mono text-lg font-black tracking-wider text-[#003F2D]">
+                {receipt.applicationId}
+              </div>
+              <div className="mt-0.5 text-[11px] font-semibold text-slate-600">
+                জমা: {formatBengaliDate(receipt.submittedAt, { includeTime: true })}
+              </div>
+            </div>
+          </header>
+
+          {/* Status Banner */}
+          <div className="mt-4 flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-slate-700">আবেদনের অবস্থা:</span>
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 font-extrabold text-amber-800">
+                যাচাই-বাছাই চলমান (Pending)
+              </span>
+            </div>
+            <div className="font-semibold text-slate-600">
+              তারিখ: {formatBengaliDate(receipt.submittedAt)}
+            </div>
+          </div>
+
+          {/* Applicant Summary Table + Photo */}
+          <section className="mt-5 flex items-start gap-5">
+            <div className="flex-1 overflow-hidden rounded-lg border border-slate-300">
+              <table className="w-full border-collapse text-[13px]">
+                <tbody>
+                  <tr className="border-b border-slate-200">
+                    <th className="w-40 bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      আবেদনকারীর নাম
+                    </th>
+                    <td className="px-3.5 py-2 font-extrabold text-[#0D1B16]">
+                      {receipt.fullName}
+                    </td>
+                  </tr>
+                  {form.father_name.trim() && (
+                    <tr className="border-b border-slate-200">
+                      <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                        পিতার নাম
+                      </th>
+                      <td className="px-3.5 py-2 text-slate-800">
+                        {form.father_name.trim()}
+                      </td>
+                    </tr>
+                  )}
+                  {form.mother_name.trim() && (
+                    <tr className="border-b border-slate-200">
+                      <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                        মাতার নাম
+                      </th>
+                      <td className="px-3.5 py-2 text-slate-800">
+                        {form.mother_name.trim()}
+                      </td>
+                    </tr>
+                  )}
+                  {form.date_of_birth && computedAge !== null && (
+                    <tr className="border-b border-slate-200">
+                      <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                        জন্মতারিখ ও বয়স
+                      </th>
+                      <td className="px-3.5 py-2 text-slate-800">
+                        {form.date_of_birth} ({toBengaliDigits(computedAge)} বছর)
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="border-b border-slate-200">
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      মোবাইল নম্বর
+                    </th>
+                    <td className="px-3.5 py-2 font-mono font-semibold text-slate-800">
+                      {form.mobile.trim() || "—"}
+                    </td>
+                  </tr>
+                  <tr className="border-b border-slate-200">
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      ওয়ার্ড
+                    </th>
+                    <td className="px-3.5 py-2 font-bold text-[#004D38]">
+                      {getWardLabelBn(receipt.ward)}
+                    </td>
+                  </tr>
+                  {addressDisplay && (
+                    <tr className="border-b border-slate-200">
+                      <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                        এলাকা / ঠিকানা
+                      </th>
+                      <td className="px-3.5 py-2 text-slate-800">
+                        {addressDisplay}
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="border-b border-slate-200">
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      পেশা
+                    </th>
+                    <td className="px-3.5 py-2 text-slate-800">
+                      {form.profession ? getProfessionLabelBn(form.profession) : "—"}
+                    </td>
+                  </tr>
+                  <tr className="border-b border-slate-200">
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      আগ্রহের ক্ষেত্র
+                    </th>
+                    <td className="px-3.5 py-2 text-slate-800">
+                      {form.interested_in
+                        ? getInterestLabelBn(form.interested_in)
+                        : "—"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      পরিচয়পত্র (NID/BRC)
+                    </th>
+                    <td className="px-3.5 py-2 text-slate-800">
+                      {identityDisplay}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {form.photo_url && (
+              <div className="flex shrink-0 flex-col items-center">
+                <div className="h-36 w-32 overflow-hidden rounded-lg border-2 border-[#006A4E]/60 bg-slate-50 p-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.photo_url}
+                    alt={receipt.fullName}
+                    className="h-full w-full rounded object-cover"
+                  />
+                </div>
+                <span className="mt-1 text-[10px] font-bold text-slate-500">
+                  আবেদনকারীর ছবি
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Tracking Box */}
+          <section className="mt-5 rounded-lg border border-dashed border-[#006A4E]/50 bg-[#F4F9F6] px-4 py-3.5 text-xs">
+            <div className="font-extrabold text-[#004D38]">
+              আবেদন যাচাই ও ট্র্যাকিং লিংক
+            </div>
+            <p className="mt-1 text-slate-700">
+              নিচের লিংকে প্রবেশ করে আপনার আবেদন আইডি{" "}
+              <span className="font-mono font-black text-[#003F2D]">
+                {receipt.applicationId}
+              </span>{" "}
+              দিয়ে যেকোনো সময় আবেদনের সর্বশেষ অবস্থা দেখতে পারবেন:
+            </p>
+            <div className="mt-1.5 break-all rounded border border-[#D7E4DE] bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-[#004D38]">
+              {receipt.trackingUrl}
+            </div>
+          </section>
+
+          {/* Privacy & Official Footer */}
+          <footer className="mt-8 border-t border-slate-300 pt-3 text-center text-[11px] leading-relaxed text-slate-600">
+            <p className="font-semibold text-slate-700">
+              যাচাই-বাছাই শেষে আপনাকে জানানো হবে। • ব্যক্তিগত তথ্য সুরক্ষিত।
+            </p>
+            <p className="mt-1 text-[10px] text-slate-500">
+              ডিজিটালভাবে প্রস্তুতকৃত নিশ্চিতকরণ কপি — কোনো স্বাক্ষরের প্রয়োজন নেই। • © ২০২৬ জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি।
+            </p>
+          </footer>
+        </article>
+      </>
     );
   }
 

@@ -3,12 +3,10 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { requireAdmin } from "@/lib/data/admin-auth";
 import {
+  buildSmartVoterQuery,
   getVoterSupabaseClient,
   getVoterSupabaseConfig,
-  normalizeGenderFilter,
-  normalizeVoterNoInput,
-  normalizeWardFilter,
-  sanitizeSearchText,
+  runSmartVoterSearch,
   type VoterRecordRow,
 } from "@/lib/supabase/voters";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
@@ -218,88 +216,58 @@ async function PrintableVoterContent({
     );
   }
 
-  // Filtered List Print / PDF Mode (up to 500 rows)
-  const qRaw = sanitizeSearchText(getStr("q"));
-  const voterNo = normalizeVoterNoInput(getStr("voterNo"));
-  const name = sanitizeSearchText(getStr("name"));
-  const father = sanitizeSearchText(getStr("father"));
-  const mother = sanitizeSearchText(getStr("mother"));
-  const address = sanitizeSearchText(getStr("address"));
-  const areaNo = getStr("areaNo").replace(/\D/g, "").slice(0, 12);
-  const ward = normalizeWardFilter(getStr("ward"));
-  const gender = normalizeGenderFilter(getStr("gender"));
+  // Filtered List Print / PDF Mode (up to 500 rows, shares exact smart search logic!)
+  const parsed = buildSmartVoterQuery({
+    q: getStr("q"),
+    voterNo: getStr("voterNo"),
+    name: getStr("name"),
+    father: getStr("father"),
+    mother: getStr("mother"),
+    address: getStr("address"),
+    areaNo: getStr("areaNo"),
+    ward: getStr("ward"),
+    gender: getStr("gender"),
+    mode: getStr("mode"),
+  });
 
-  let query = supabase
-    .from("voters")
-    .select(
-      "id,ward,area_no,area_name,gender,serial_no,voter_no,name_bn,father_bn,mother_bn,occupation_bn,dob,address_bn",
-      { count: "exact" }
-    );
+  let rows: VoterRecordRow[] = [];
+  let totalCount = 0;
 
-  if (ward !== null) query = query.eq("ward", ward);
-  if (gender) query = query.eq("gender", gender);
-  if (areaNo) query = query.eq("area_no", areaNo);
-  if (voterNo) {
-    query =
-      voterNo.length >= 10
-        ? query.eq("voter_no", voterNo)
-        : query.ilike("voter_no", `%${voterNo}%`);
+  if (parsed.hasAnyCriteria) {
+    const result = await runSmartVoterSearch(supabase, parsed, {
+      limit: MAX_PRINT_ROWS,
+      offset: 0,
+    });
+    rows = result.rows;
+    totalCount = result.total;
+  } else {
+    const { data, count } = await supabase
+      .from("voters")
+      .select(
+        "id,ward,area_no,area_name,gender,serial_no,voter_no,name_bn,father_bn,mother_bn,occupation_bn,dob,address_bn",
+        { count: "exact" }
+      )
+      .order("ward", { ascending: true })
+      .order("area_no", { ascending: true })
+      .order("serial_no", { ascending: true })
+      .range(0, MAX_PRINT_ROWS - 1);
+    rows = (data ?? []) as VoterRecordRow[];
+    totalCount = count ?? rows.length;
   }
-  if (name) {
-    for (const token of name.split(" ").filter(Boolean).slice(0, 4)) {
-      query = query.ilike("name_bn", `%${token}%`);
-    }
-  }
-  if (father) {
-    for (const token of father.split(" ").filter(Boolean).slice(0, 4)) {
-      query = query.ilike("father_bn", `%${token}%`);
-    }
-  }
-  if (mother) {
-    for (const token of mother.split(" ").filter(Boolean).slice(0, 4)) {
-      query = query.ilike("mother_bn", `%${token}%`);
-    }
-  }
-  if (address) {
-    for (const token of address.split(" ").filter(Boolean).slice(0, 5)) {
-      query = query.ilike("address_bn", `%${token}%`);
-    }
-  }
-  if (qRaw) {
-    const qDigitsOnly = qRaw.replace(/\D/g, "");
-    if (/^\d{4,20}$/.test(qRaw)) {
-      query =
-        qRaw.length >= 10
-          ? query.eq("voter_no", qRaw)
-          : query.ilike("voter_no", `%${qRaw}%`);
-    } else if (qDigitsOnly.length >= 10 && qRaw.length <= 24) {
-      query = query.eq("voter_no", qDigitsOnly);
-    } else {
-      for (const token of qRaw.split(" ").filter(Boolean).slice(0, 5)) {
-        query = query.ilike("search_text", `%${token}%`);
-      }
-    }
-  }
-
-  const { data, count } = await query
-    .order("ward", { ascending: true })
-    .order("area_no", { ascending: true })
-    .order("serial_no", { ascending: true })
-    .range(0, MAX_PRINT_ROWS - 1);
-
-  const rows = (data ?? []) as VoterRecordRow[];
-  const totalCount = count ?? rows.length;
 
   const filterSummary = [
-    ward !== null ? (WARD_NAMES[ward] ?? `ওয়ার্ড ${toBengaliDigits(ward)}`) : "সব ওয়ার্ড (১৭, ১৮, ১৯, ৩৫)",
-    gender ? GENDER_BN[gender] : null,
-    areaNo ? `এলাকা: ${areaNo}` : null,
-    qRaw ? `সার্চ: ${qRaw}` : null,
-    voterNo ? `ভোটার নং: ${voterNo}` : null,
-    name ? `নাম: ${name}` : null,
-    father ? `পিতা: ${father}` : null,
-    mother ? `মাতা: ${mother}` : null,
-    address ? `ঠিকানা: ${address}` : null,
+    parsed.ward !== null
+      ? (WARD_NAMES[parsed.ward] ?? `ওয়ার্ড ${toBengaliDigits(parsed.ward)}`)
+      : "সব ওয়ার্ড (১৭, ১৮, ১৯, ৩৫)",
+    parsed.mode === "strict" ? "সব মিল (নির্ভুল)" : "স্মার্ট মিল (যেকোনোটি)",
+    parsed.gender ? GENDER_BN[parsed.gender] : null,
+    parsed.areaNo ? `এলাকা: ${parsed.areaNo}` : null,
+    getStr("q") ? `সার্চ: ${getStr("q")}` : null,
+    parsed.voterNo ? `ভোটার নং: ${parsed.voterNo}` : null,
+    getStr("name") ? `নাম: ${getStr("name")}` : null,
+    getStr("father") ? `পিতা: ${getStr("father")}` : null,
+    getStr("mother") ? `মাতা: ${getStr("mother")}` : null,
+    getStr("address") ? `ঠিকানা: ${getStr("address")}` : null,
   ]
     .filter(Boolean)
     .join(" • ");

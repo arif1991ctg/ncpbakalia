@@ -644,7 +644,7 @@ export function SiteHeader({
   currentUser?: HeaderUserSummary | null;
 }) {
   return (
-    <header className="sticky top-0 z-40 w-full shadow-md shadow-emerald-950/15">
+    <header className="sticky top-0 z-40 w-full shadow-md shadow-emerald-950/15 print:hidden">
       {/* Subtle Calm Top Hairline Accent */}
       <div
         aria-hidden="true"
