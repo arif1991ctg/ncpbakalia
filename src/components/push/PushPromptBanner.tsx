@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bell, CheckCircle2, Loader2, X } from "lucide-react";
+import { Bell, CheckCircle2, Loader2 } from "lucide-react";
 
 const DISMISS_KEY = "ncp_push_prompt_dismissed_at_v1";
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -47,7 +47,6 @@ export function PushPromptBanner() {
 
   useEffect(() => {
     let cancelled = false;
-    let showTimer: number | undefined;
 
     const checkEligibility = async () => {
       if (typeof window === "undefined") return;
@@ -56,9 +55,7 @@ export function PushPromptBanner() {
       if (isIosSafariWithoutPwa()) {
         if (!cancelled) {
           setIosHint(true);
-          showTimer = window.setTimeout(() => {
-            if (!cancelled) setVisible(true);
-          }, 2500);
+          setVisible(true);
         }
         return;
       }
@@ -82,16 +79,13 @@ export function PushPromptBanner() {
       }
 
       if (!cancelled) {
-        showTimer = window.setTimeout(() => {
-          if (!cancelled) setVisible(true);
-        }, 2000);
+        setVisible(true);
       }
     };
 
     void Promise.resolve().then(checkEligibility);
     return () => {
       cancelled = true;
-      if (showTimer !== undefined) window.clearTimeout(showTimer);
     };
   }, []);
 
@@ -192,55 +186,51 @@ export function PushPromptBanner() {
     <div
       role="region"
       aria-label="নোটিফিকেশন সাবস্ক্রিপশন"
-      className="fixed bottom-4 left-3 right-16 z-40 max-w-sm rounded-2xl border border-emerald-700/20 bg-white/98 p-3 shadow-2xl shadow-emerald-950/20 backdrop-blur-sm sm:bottom-6 sm:left-6 sm:right-auto sm:p-3.5 print:hidden"
+      className="border-b border-emerald-400/25 bg-gradient-to-r from-[#002E21] via-[#004D38] to-[#003A2A] text-white print:hidden"
     >
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#004D38] text-amber-300 shadow-xs">
-          {message?.ok ? (
-            <CheckCircle2 className="h-5 w-5 text-emerald-300" />
-          ) : (
-            <Bell className="h-4.5 w-4.5" />
-          )}
-        </span>
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-300/20 text-amber-300">
+            {message?.ok ? (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+            ) : (
+              <Bell className="h-3.5 w-3.5" />
+            )}
+          </span>
+          <p className="text-[11px] font-bold leading-snug text-white sm:text-xs">
+            {message ? (
+              message.text
+            ) : (
+              <>
+                <span className="sm:hidden">ঘোষণার নোটিফিকেশন চালু করবেন?</span>
+                <span className="hidden sm:inline">
+                  জরুরি ঘোষণা ও নতুন সংবাদ সরাসরি ফোনে/ব্রাউজারে পেতে চান?
+                </span>
+              </>
+            )}
+          </p>
+        </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-extrabold leading-snug text-[#0D1B16] sm:text-[13px]">
-              {message
-                ? message.text
-                : "জরুরি ঘোষণা ও সংবাদ সরাসরি ফোনে পেতে চান?"}
-            </p>
+        {!message && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleSubscribe()}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-3 py-1 text-[11px] font-extrabold text-[#042A1E] shadow-xs transition hover:bg-amber-200 disabled:opacity-60"
+            >
+              {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+              <span>{iosHint ? "কীভাবে" : "হ্যাঁ, চালু করুন"}</span>
+            </button>
             <button
               type="button"
               onClick={handleDismiss}
-              aria-label="বন্ধ করুন"
-              className="shrink-0 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 transition hover:bg-white/20"
             >
-              <X className="h-3.5 w-3.5" />
+              না
             </button>
           </div>
-
-          {!message && (
-            <div className="mt-2 flex items-center gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSubscribe()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E] px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60"
-              >
-                {busy && <Loader2 className="h-3 w-3 animate-spin" />}
-                <span>{iosHint ? "কীভাবে চালু করবেন" : "নোটিফিকেশন চালু করুন"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-100"
-              >
-                পরে
-              </button>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
