@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Undo2,
   User,
   X,
 } from "lucide-react";
@@ -38,11 +39,13 @@ import {
   logMembershipExportAction,
   restoreMembershipApplicationAction,
   revealApplicantIdentityAction,
+  rollbackVoterSyncAction,
   updateMembershipApplicationAction,
 } from "@/app/actions/membership-admin";
 import { downloadMembershipDossierFile } from "@/lib/membership/export-file";
 import {
   buildMemberWhatsAppCongrats,
+  ecDobToIsoDate,
   type ApplicantVoterMatchSummary,
   type VoterMatchCandidate,
 } from "@/lib/membership/voter-match";
@@ -234,6 +237,11 @@ export function MembershipManagerClient({
   const [manualCandidates, setManualCandidates] = useState<VoterMatchCandidate[]>([]);
   const [selectedManualIdx, setSelectedManualIdx] = useState(0);
   const [ecSyncBusy, setEcSyncBusy] = useState(false);
+  const [ecRollbackBusyId, setEcRollbackBusyId] = useState<string | null>(null);
+  const [confirmEcSync, setConfirmEcSync] = useState<{
+    appId: string;
+    candidate: VoterMatchCandidate;
+  } | null>(null);
   const [ecSyncFeedback, setEcSyncFeedback] = useState<{
     ok: boolean;
     msg: string;
@@ -432,6 +440,7 @@ export function MembershipManagerClient({
     setManualLookupError(null);
     setManualCandidates([]);
     setSelectedManualIdx(0);
+    setConfirmEcSync(null);
     setEcSyncFeedback(null);
   };
 
@@ -547,8 +556,66 @@ export function MembershipManagerClient({
         ...prev,
       ]);
       setEcSyncFeedback({ ok: true, msg: res.message });
+      setConfirmEcSync(null);
     } finally {
       setEcSyncBusy(false);
+    }
+  };
+
+  const handleRollbackVoterSync = async (app: MembershipApplication) => {
+    if (!isSuperAdmin || ecRollbackBusyId) return;
+    setEcRollbackBusyId(app.id);
+    setEcSyncFeedback(null);
+    setFeedback(null);
+    setConfirmEcSync(null);
+    try {
+      const res = await rollbackVoterSyncAction(app.id);
+      if (!res.success || !res.restoredFields) {
+        const errMsg = res.message || "রোলব্যাক করা যায়নি।";
+        setEcSyncFeedback({ ok: false, msg: errMsg });
+        setFeedback({ ok: false, msg: errMsg });
+        return;
+      }
+
+      const restored = res.restoredFields;
+      const nowIso = new Date().toISOString();
+      const updatedApp = { ...app, ...restored };
+      setRows((prev) =>
+        prev.map((item) => (item.id === app.id ? updatedApp : item))
+      );
+      if (selectedId === app.id) {
+        if (restored.status) setDraftStatus(restored.status);
+        setEcEnglishNameInput(
+          restored.full_name_en ||
+            (restored.full_name && /[A-Za-z]/.test(restored.full_name)
+              ? restored.full_name
+              : "")
+        );
+        setEcAlsoApprove(restored.status !== "approved");
+        setManualVoterNoInput("");
+        setManualCandidates([]);
+      }
+      setLogs((prev) => [
+        {
+          id: `local-${Date.now()}`,
+          application_doc_id: app.id,
+          application_id: app.application_id,
+          action: "ec_rollback",
+          from_status: app.status,
+          to_status: restored.status ?? app.status,
+          details: `ইসি ভোটার তথ্য রোলব্যাক করে পূর্বের আবেদন তথ্য ফিরিয়ে আনা হয়েছে`,
+          actor_id: "current",
+          actor_name: "সুপার এডমিন",
+          actor_role: "super_admin",
+          created_at: nowIso,
+        },
+        ...prev,
+      ]);
+      setEcSyncFeedback({ ok: true, msg: res.message });
+      setFeedback({ ok: true, msg: `${app.application_id}: ${res.message}` });
+      void fetchVoterMatches([updatedApp]);
+    } finally {
+      setEcRollbackBusyId(null);
     }
   };
 
@@ -1195,18 +1262,36 @@ export function MembershipManagerClient({
                                 {app.area_name}
                               </div>
                               {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
-                                <button
-                                  type="button"
-                                  onClick={() => openDetailModal(app)}
-                                  className="mt-1 inline-block text-left transition hover:opacity-85"
-                                >
-                                  <VoterMatchPill
-                                    summary={voterMatches[app.id]}
-                                    loading={voterMatchesLoading}
-                                    ecVerified={app.ec_verified}
-                                    ecVoterNo={app.ec_voter_no}
-                                  />
-                                </button>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDetailModal(app)}
+                                    className="inline-block text-left transition hover:opacity-85"
+                                  >
+                                    <VoterMatchPill
+                                      summary={voterMatches[app.id]}
+                                      loading={voterMatchesLoading}
+                                      ecVerified={app.ec_verified}
+                                      ecVoterNo={app.ec_voter_no}
+                                    />
+                                  </button>
+                                  {app.ec_verified && app.ec_sync_backup && (
+                                    <button
+                                      type="button"
+                                      disabled={ecRollbackBusyId === app.id}
+                                      onClick={() => void handleRollbackVoterSync(app)}
+                                      title="ভুল হলে ১ ক্লিকে পূর্বের তথ্য ফিরিয়ে আনুন"
+                                      className="inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs transition hover:bg-[#B91C1C] disabled:opacity-60"
+                                    >
+                                      {ecRollbackBusyId === app.id ? (
+                                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                      ) : (
+                                        <Undo2 className="h-2.5 w-2.5" />
+                                      )}
+                                      <span>রোলব্যাক</span>
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </td>
                             <td className="px-4 py-3 text-xs text-slate-600">
@@ -1410,14 +1495,31 @@ export function MembershipManagerClient({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
-                            <VoterMatchPill
-                              summary={voterMatches[app.id]}
-                              loading={voterMatchesLoading}
-                              ecVerified={app.ec_verified}
-                              ecVoterNo={app.ec_voter_no}
-                            />
+                            <>
+                              <VoterMatchPill
+                                summary={voterMatches[app.id]}
+                                loading={voterMatchesLoading}
+                                ecVerified={app.ec_verified}
+                                ecVoterNo={app.ec_voter_no}
+                              />
+                              {app.ec_verified && app.ec_sync_backup && (
+                                <button
+                                  type="button"
+                                  disabled={ecRollbackBusyId === app.id}
+                                  onClick={() => void handleRollbackVoterSync(app)}
+                                  className="inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs transition hover:bg-[#B91C1C] disabled:opacity-60"
+                                >
+                                  {ecRollbackBusyId === app.id ? (
+                                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                  ) : (
+                                    <Undo2 className="h-2.5 w-2.5" />
+                                  )}
+                                  <span>রোলব্যাক</span>
+                                </button>
+                              )}
+                            </>
                           )}
                           <span className="text-slate-500">
                             বয়স {toBengaliDigits(app.age_at_submission)} বছর
@@ -1657,12 +1759,27 @@ export function MembershipManagerClient({
                   </span>
                 </div>
                 {selectedApp.ec_voter_no && (
-                  <div className="sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-0.5 text-xs font-extrabold text-emerald-800">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                       <span>ইসি ভোটার তথ্য যাচাইকৃত ও সংযুক্ত</span>
                       <span className="font-mono">({selectedApp.ec_voter_no})</span>
                     </span>
+                    {isSuperAdmin && selectedApp.ec_verified && selectedApp.ec_sync_backup && (
+                      <button
+                        type="button"
+                        disabled={ecRollbackBusyId === selectedApp.id}
+                        onClick={() => void handleRollbackVoterSync(selectedApp)}
+                        className="inline-flex items-center gap-1 rounded-full bg-[#DC2626] px-3 py-1 text-[11px] font-extrabold text-white shadow-xs transition hover:bg-[#B91C1C] disabled:opacity-60"
+                      >
+                        {ecRollbackBusyId === selectedApp.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Undo2 className="h-3 w-3" />
+                        )}
+                        <span>১-ক্লিক রোলব্যাক</span>
+                      </button>
+                    )}
                   </div>
                 )}
                 <div>
@@ -1979,7 +2096,7 @@ export function MembershipManagerClient({
                           )}
                         </div>
 
-                        {/* 1-Click Apply EC Details + English Name Field */}
+                        {/* 1-Click Apply EC Details + English Name Field + Confirmation Step */}
                         <div className="space-y-2.5 border-t border-emerald-100 pt-3">
                           <div className="grid gap-2.5 sm:grid-cols-12 sm:items-end">
                             <div className="sm:col-span-7">
@@ -2003,15 +2120,14 @@ export function MembershipManagerClient({
                                 type="button"
                                 disabled={ecSyncBusy}
                                 onClick={() =>
-                                  void handleApplyVoterToMember(selectedApp, activeCand)
+                                  setConfirmEcSync({
+                                    appId: selectedApp.id,
+                                    candidate: activeCand,
+                                  })
                                 }
                                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#004D38] disabled:opacity-60"
                               >
-                                {ecSyncBusy ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="h-4 w-4 text-amber-300" />
-                                )}
+                                <CheckCircle2 className="h-4 w-4 text-amber-300" />
                                 <span>১ ক্লিকে ভোটার তথ্য যোগ করুন</span>
                               </button>
                             </div>
@@ -2027,17 +2143,79 @@ export function MembershipManagerClient({
                             <span>সঠিক তথ্য বসানোর সাথে সাথে সদস্যপদ অনুমোদিত (Approved) করুন</span>
                           </label>
 
-                          {ecSyncFeedback && (
-                            <div
-                              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
-                                ecSyncFeedback.ok
-                                  ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                                  : "border-red-200 bg-red-50 text-red-900"
-                              }`}
-                            >
-                              {ecSyncFeedback.msg}
-                            </div>
-                          )}
+                          {/* Second Confirmation Step Before Overwriting Applicant Details */}
+                          {confirmEcSync &&
+                            confirmEcSync.appId === selectedApp.id &&
+                            confirmEcSync.candidate.id === activeCand.id && (
+                              <div className="space-y-2.5 rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 text-xs text-amber-950 shadow-xs">
+                                <div className="font-extrabold">
+                                  নিশ্চিত করুন — নিচের ইসি ভোটার তথ্যগুলো সদস্যের প্রোফাইলে বসানো হবে:
+                                </div>
+                                <div className="grid gap-1 rounded-lg border border-amber-200 bg-white/90 p-2.5 text-[11px] sm:grid-cols-2">
+                                  <div>
+                                    <span className="text-slate-500">নাম: </span>
+                                    <span className="line-through opacity-60">{selectedApp.full_name}</span>{" "}
+                                    → <strong className="text-[#004D38]">{activeCand.nameBn}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">ভোটার নং: </span>
+                                    <strong className="font-mono text-[#004D38]">{activeCand.voterNo}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">পিতা: </span>
+                                    <strong>{activeCand.fatherBn || "—"}</strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">জন্মতারিখ: </span>
+                                    <strong className="font-mono">
+                                      {ecDobToIsoDate(activeCand.dob) || selectedApp.date_of_birth}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="text-slate-500">ওয়ার্ড ও এলাকা: </span>
+                                    <strong>
+                                      ওয়ার্ড {toBengaliDigits(activeCand.ward)} • {activeCand.areaName}
+                                    </strong>
+                                  </div>
+                                  {ecEnglishNameInput.trim() && (
+                                    <div>
+                                      <span className="text-slate-500">ইংরেজি নাম: </span>
+                                      <strong className="uppercase">{ecEnglishNameInput.trim()}</strong>
+                                    </div>
+                                  )}
+                                  {ecAlsoApprove && (
+                                    <div className="font-extrabold text-emerald-700 sm:col-span-2">
+                                      অবস্থা: অনুমোদিত (Approved) হিসেবে সংরক্ষিত হবে
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={ecSyncBusy}
+                                    onClick={() => setConfirmEcSync(null)}
+                                    className="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                                  >
+                                    বাতিল
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={ecSyncBusy}
+                                    onClick={() =>
+                                      void handleApplyVoterToMember(selectedApp, activeCand)
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006A4E] px-4 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60"
+                                  >
+                                    {ecSyncBusy ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Check className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>হ্যাঁ, নিশ্চিত যোগ করুন</span>
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                         </div>
                       </div>
                     ) : vm && !voterMatchesLoading ? (
@@ -2049,6 +2227,45 @@ export function MembershipManagerClient({
                             : "স্বয়ংক্রিয় সার্চে সরাসরি মিল পাওয়া যায়নি। উপরে সরাসরি ভোটার নম্বর লিখে 'খুঁজে আনুন' দিন।"}
                       </p>
                     ) : null}
+
+                    {/* Persistent Red 1-Click Rollback Bar (Visible whenever an EC sync backup exists) */}
+                    {selectedApp.ec_verified && selectedApp.ec_sync_backup && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50/90 px-3.5 py-2.5 text-xs">
+                        <div className="space-y-0.5 text-red-950">
+                          <div className="font-extrabold">
+                            ভুল ভোটার তথ্য যুক্ত হয়ে গেছে? ১ ক্লিকেই আগের অবস্থায় ফিরিয়ে আনুন
+                          </div>
+                          <div className="text-[11px] text-red-800">
+                            পূর্বের আবেদনকারী নাম: <strong>{selectedApp.ec_sync_backup.full_name}</strong>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={ecRollbackBusyId === selectedApp.id}
+                          onClick={() => void handleRollbackVoterSync(selectedApp)}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#DC2626] px-4 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#B91C1C] active:scale-95 disabled:opacity-60"
+                        >
+                          {ecRollbackBusyId === selectedApp.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Undo2 className="h-3.5 w-3.5" />
+                          )}
+                          <span>১-ক্লিক রোলব্যাক</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {ecSyncFeedback && (
+                      <div
+                        className={`mt-3 rounded-xl border px-3 py-2 text-xs font-bold ${
+                          ecSyncFeedback.ok
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                            : "border-red-200 bg-red-50 text-red-900"
+                        }`}
+                      >
+                        {ecSyncFeedback.msg}
+                      </div>
+                    )}
                   </div>
                 );
               })()}

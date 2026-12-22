@@ -255,6 +255,26 @@ export type MembershipStatus =
 
 export type MembershipIdentityType = "none" | "nid" | "brc";
 
+export interface MembershipEcSyncBackup {
+  full_name: string;
+  full_name_en: string | null;
+  father_name: string | null;
+  mother_name: string | null;
+  date_of_birth: string;
+  age_at_submission: number;
+  ward: MembershipWard;
+  area_name: string;
+  present_address: string;
+  profession: MembershipProfession;
+  status: MembershipStatus;
+  reviewed_by_id: string | null;
+  reviewed_by_name: string | null;
+  reviewed_by_role: AdminRole | null;
+  reviewed_at: string | null;
+  saved_at: string;
+  saved_by: string;
+}
+
 export interface MembershipApplication {
   id: string;
   application_id: string;
@@ -285,6 +305,7 @@ export interface MembershipApplication {
   ec_voter_id?: number | null;
   ec_verified_at?: string | null;
   ec_verified_by?: string | null;
+  ec_sync_backup?: MembershipEcSyncBackup | null;
   consent_accepted: boolean;
   consent_at: string;
   status: MembershipStatus;
@@ -309,6 +330,7 @@ export type MembershipAuditAction =
   | "status_updated"
   | "note_updated"
   | "ec_synced"
+  | "ec_rollback"
   | "identity_viewed"
   | "exported_csv"
   | "deleted"

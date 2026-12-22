@@ -31,6 +31,7 @@ import {
 } from "@/lib/supabase/voters";
 import type {
   MembershipApplication,
+  MembershipEcSyncBackup,
   MembershipStatus,
 } from "@/types/database";
 
@@ -602,6 +603,27 @@ export async function applyVoterDetailsToMembershipAction(input: {
     ? "approved"
     : existing.status;
 
+  // Preserve original applicant details before overwriting so Super Admin can always 1-click rollback
+  const backupSnapshot: MembershipEcSyncBackup = existing.ec_sync_backup ?? {
+    full_name: existing.full_name,
+    full_name_en: existing.full_name_en ?? null,
+    father_name: existing.father_name ?? null,
+    mother_name: existing.mother_name ?? null,
+    date_of_birth: existing.date_of_birth,
+    age_at_submission: existing.age_at_submission,
+    ward: existing.ward,
+    area_name: existing.area_name,
+    present_address: existing.present_address,
+    profession: existing.profession,
+    status: existing.status,
+    reviewed_by_id: existing.reviewed_by_id ?? null,
+    reviewed_by_name: existing.reviewed_by_name ?? null,
+    reviewed_by_role: existing.reviewed_by_role ?? null,
+    reviewed_at: existing.reviewed_at ?? null,
+    saved_at: nowIso,
+    saved_by: session.profile.full_name,
+  };
+
   const patch: Partial<MembershipApplication> = {
     full_name: voter.name_bn.trim(),
     full_name_en: cleanEnglishName,
@@ -618,6 +640,7 @@ export async function applyVoterDetailsToMembershipAction(input: {
     ec_voter_id: voter.id,
     ec_verified_at: nowIso,
     ec_verified_by: session.profile.full_name,
+    ec_sync_backup: backupSnapshot,
     status: nextStatus,
     ...(input.alsoApprove
       ? {
@@ -665,6 +688,104 @@ export async function applyVoterDetailsToMembershipAction(input: {
     return {
       success: false,
       message: `তথ্য সংরক্ষণ করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
+    };
+  }
+}
+
+export async function rollbackVoterSyncAction(docId: string): Promise<{
+  success: boolean;
+  message: string;
+  restoredFields?: Partial<MembershipApplication>;
+}> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন ভোটার তথ্য রোলব্যাক করতে পারবেন।",
+    };
+  }
+
+  if (!docId) {
+    return { success: false, message: "আবেদন আইডি পাওয়া যায়নি।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return { success: false, message: "ডাটাবেস সংযোগ উপলব্ধ নয়।" };
+  }
+
+  try {
+    const appRef = db.collection("membership_applications").doc(docId);
+    const snap = await appRef.get();
+    if (!snap.exists) {
+      return { success: false, message: "আবেদনটি খুঁজে পাওয়া যায়নি।" };
+    }
+
+    const existing = snap.data() as MembershipApplication;
+    const backup = existing.ec_sync_backup;
+    if (!backup) {
+      return {
+        success: false,
+        message: "রোলব্যাক করার মতো পূর্বের সংরক্ষিত তথ্য পাওয়া যায়নি।",
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    const restorePatch: Partial<MembershipApplication> = {
+      full_name: backup.full_name,
+      full_name_en: backup.full_name_en ?? null,
+      father_name: backup.father_name ?? null,
+      mother_name: backup.mother_name ?? null,
+      date_of_birth: backup.date_of_birth,
+      age_at_submission: backup.age_at_submission,
+      ward: backup.ward,
+      area_name: backup.area_name,
+      present_address: backup.present_address,
+      profession: backup.profession,
+      status: backup.status,
+      reviewed_by_id: backup.reviewed_by_id ?? null,
+      reviewed_by_name: backup.reviewed_by_name ?? null,
+      reviewed_by_role: backup.reviewed_by_role ?? null,
+      reviewed_at: backup.reviewed_at ?? null,
+      ec_verified: false,
+      ec_voter_no: null,
+      ec_voter_id: null,
+      ec_verified_at: null,
+      ec_verified_by: null,
+      ec_sync_backup: null,
+      updated_at: nowIso,
+    };
+
+    await appRef.update(restorePatch);
+
+    await db.collection("membership_audit_logs").add({
+      application_doc_id: docId,
+      application_id: existing.application_id,
+      action: "ec_rollback",
+      from_status: existing.status,
+      to_status: backup.status,
+      details: `ইসি ভোটার তথ্য সিঙ্ক রোলব্যাক করে আবেদনকারীর পূর্বের তথ্য ফিরিয়ে আনা হয়েছে (পূর্বের ভোটার নং: ${existing.ec_voter_no || "—"})`,
+      actor_id: session.userId,
+      actor_name: session.profile.full_name,
+      actor_role: session.profile.role,
+      created_at: nowIso,
+    });
+
+    updateTag("public-verify");
+    revalidatePath("/verify");
+    revalidatePath("/admin/membership");
+    revalidatePath(`/admin/membership-print/${docId}`);
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message: "রোলব্যাক সম্পন্ন! আবেদনকারীর পূর্বের সকল তথ্য ফিরিয়ে আনা হয়েছে।",
+      restoredFields: restorePatch,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      message: `রোলব্যাক করতে সমস্যা হয়েছে: ${getErrorText(err, "ত্রুটি")}`,
     };
   }
 }

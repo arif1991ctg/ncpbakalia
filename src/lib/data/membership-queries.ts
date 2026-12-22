@@ -46,6 +46,7 @@ function mapDocToSafeApplication(
     ec_voter_id: raw.ec_voter_id ?? null,
     ec_verified_at: raw.ec_verified_at ?? null,
     ec_verified_by: raw.ec_verified_by ?? null,
+    ec_sync_backup: raw.ec_sync_backup ?? null,
     consent_accepted: Boolean(raw.consent_accepted),
     consent_at: raw.consent_at ?? raw.created_at,
     status: raw.status ?? "pending",
