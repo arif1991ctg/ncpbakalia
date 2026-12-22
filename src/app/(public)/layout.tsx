@@ -2,6 +2,7 @@ import React from "react";
 import { HeaderWithSettings } from "@/components/layout/HeaderWithSettings";
 import { AnnouncementTicker } from "@/components/layout/AnnouncementTicker";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { PushPromptBanner } from "@/components/push/PushPromptBanner";
 
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
@@ -10,6 +11,7 @@ export default function PublicLayout({ children }: LayoutProps<"/">) {
       <AnnouncementTicker />
       <main className="flex-1">{children}</main>
       <SiteFooter />
+      <PushPromptBanner />
     </div>
   );
 }
