@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bell, CheckCircle2, Loader2 } from "lucide-react";
+import { Bell, CheckCircle2, Loader2, X } from "lucide-react";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 const DISMISS_KEY = "ncp_push_prompt_dismissed_at_v1";
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -40,6 +41,9 @@ function wasRecentlyDismissed(): boolean {
 }
 
 export function PushPromptBanner() {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+
   const [visible, setVisible] = useState(false);
   const [iosHint, setIosHint] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +51,7 @@ export function PushPromptBanner() {
 
   useEffect(() => {
     let cancelled = false;
+    let showTimer: number | null = null;
 
     const checkEligibility = async () => {
       if (typeof window === "undefined") return;
@@ -55,7 +60,9 @@ export function PushPromptBanner() {
       if (isIosSafariWithoutPwa()) {
         if (!cancelled) {
           setIosHint(true);
-          setVisible(true);
+          showTimer = window.setTimeout(() => {
+            if (!cancelled) setVisible(true);
+          }, 500);
         }
         return;
       }
@@ -79,13 +86,16 @@ export function PushPromptBanner() {
       }
 
       if (!cancelled) {
-        setVisible(true);
+        showTimer = window.setTimeout(() => {
+          if (!cancelled) setVisible(true);
+        }, 500);
       }
     };
 
     void Promise.resolve().then(checkEligibility);
     return () => {
       cancelled = true;
+      if (showTimer !== null) window.clearTimeout(showTimer);
     };
   }, []);
 
@@ -98,6 +108,15 @@ export function PushPromptBanner() {
     }
   };
 
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") handleDismiss();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [visible]);
+
   const handleSubscribe = async () => {
     if (busy) return;
     setMessage(null);
@@ -105,7 +124,9 @@ export function PushPromptBanner() {
     if (iosHint) {
       setMessage({
         ok: true,
-        text: "Safari-এর Share বাটনে ট্যাপ করে 'Add to Home Screen' করুন, তারপর অ্যাপ থেকে বেল আইকনে ক্লিক করুন।",
+        text: isEn
+          ? "Tap Share in Safari → 'Add to Home Screen', then tap the bell inside the app."
+          : "Safari-এর Share বাটনে ট্যাপ করে 'Add to Home Screen' করুন, তারপর অ্যাপ থেকে বেল আইকনে ক্লিক করুন।",
       });
       return;
     }
@@ -123,7 +144,9 @@ export function PushPromptBanner() {
       if (!keyData.configured || !keyData.publicKey) {
         setMessage({
           ok: false,
-          text: "নোটিফিকেশন সার্ভার এখনো কনফিগার হয়নি।",
+          text: isEn
+            ? "Notification server is not configured yet."
+            : "নোটিফিকেশন সার্ভার এখনো কনফিগার হয়নি।",
         });
         return;
       }
@@ -134,8 +157,12 @@ export function PushPromptBanner() {
           ok: false,
           text:
             perm === "denied"
-              ? "নোটিফিকেশন ব্লক করা হয়েছে। ব্রাউজার সেটিংস থেকে Allow করুন।"
-              : "অনুমতি দেওয়া হয়নি।",
+              ? isEn
+                ? "Notifications blocked. Please allow in browser settings."
+                : "নোটিফিকেশন ব্লক করা হয়েছে। ব্রাউজার সেটিংস থেকে Allow করুন।"
+              : isEn
+                ? "Permission was not granted."
+                : "অনুমতি দেওয়া হয়নি।",
         });
         if (perm === "denied") {
           window.setTimeout(handleDismiss, 2500);
@@ -160,20 +187,24 @@ export function PushPromptBanner() {
       if (!saveRes.ok) {
         setMessage({
           ok: false,
-          text: "সাবস্ক্রাইব করা যায়নি। পরে আবার চেষ্টা করুন।",
+          text: isEn
+            ? "Could not subscribe. Please try again later."
+            : "সাবস্ক্রাইব করা যায়নি। পরে আবার চেষ্টা করুন।",
         });
         return;
       }
 
       setMessage({
         ok: true,
-        text: "নোটিফিকেশন চালু হয়েছে! নতুন ঘোষণা সাথে সাথেই পাবেন।",
+        text: isEn
+          ? "Notifications enabled! You'll get new alerts instantly."
+          : "নোটিফিকেশন চালু হয়েছে! নতুন ঘোষণা সাথে সাথেই পাবেন।",
       });
       window.setTimeout(() => setVisible(false), 2200);
     } catch {
       setMessage({
         ok: false,
-        text: "চালু করতে সমস্যা হয়েছে।",
+        text: isEn ? "Failed to enable notifications." : "চালু করতে সমস্যা হয়েছে।",
       });
     } finally {
       setBusy(false);
@@ -183,54 +214,83 @@ export function PushPromptBanner() {
   if (!visible) return null;
 
   return (
-    <div
-      role="region"
-      aria-label="নোটিফিকেশন সাবস্ক্রিপশন"
-      className="border-b border-emerald-400/25 bg-gradient-to-r from-[#002E21] via-[#004D38] to-[#003A2A] text-white print:hidden"
-    >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-300/20 text-amber-300">
+    <div className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center px-3 sm:top-4 print:hidden">
+      <div
+        role="dialog"
+        aria-label="নোটিফিকেশন সাবস্ক্রিপশন"
+        className="pointer-events-auto animate-fade-up w-full max-w-md overflow-hidden rounded-2xl border border-emerald-300/30 bg-[linear-gradient(135deg,rgba(2,44,32,0.97)_0%,rgba(5,78,57,0.97)_100%)] text-white shadow-2xl shadow-emerald-950/45 ring-1 ring-white/15 backdrop-blur-md"
+      >
+        <div
+          aria-hidden="true"
+          className="h-[2px] w-full bg-gradient-to-r from-emerald-400 via-amber-300 to-[#E63946]"
+        />
+
+        <div className="flex items-start gap-3 p-3.5 sm:p-4">
+          <div className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-300/18 text-amber-300 ring-1 ring-amber-300/30">
             {message?.ok ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-            ) : (
-              <Bell className="h-3.5 w-3.5" />
-            )}
-          </span>
-          <p className="text-[11px] font-bold leading-snug text-white sm:text-xs">
-            {message ? (
-              message.text
+              <CheckCircle2 className="h-4.5 w-4.5 text-emerald-300" />
             ) : (
               <>
-                <span className="sm:hidden">ঘোষণার নোটিফিকেশন চালু করবেন?</span>
-                <span className="hidden sm:inline">
-                  জরুরি ঘোষণা ও নতুন সংবাদ সরাসরি ফোনে/ব্রাউজারে পেতে চান?
-                </span>
+                <Bell className="h-4.5 w-4.5" />
+                {!message && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-75" />
+                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-300" />
+                  </span>
+                )}
               </>
             )}
-          </p>
-        </div>
-
-        {!message && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void handleSubscribe()}
-              className="inline-flex items-center gap-1 rounded-full bg-amber-300 px-3 py-1 text-[11px] font-extrabold text-[#042A1E] shadow-xs transition hover:bg-amber-200 disabled:opacity-60"
-            >
-              {busy && <Loader2 className="h-3 w-3 animate-spin" />}
-              <span>{iosHint ? "কীভাবে" : "হ্যাঁ, চালু করুন"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className="rounded-full border border-white/25 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 transition hover:bg-white/20"
-            >
-              না
-            </button>
           </div>
-        )}
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-extrabold leading-snug text-white sm:text-[13px]">
+                {message
+                  ? message.text
+                  : isEn
+                    ? "Enable instant notice & news alerts?"
+                    : "জরুরি ঘোষণা ও নতুন সংবাদের নোটিফিকেশন পাবেন?"}
+              </p>
+              <button
+                type="button"
+                onClick={handleDismiss}
+                aria-label={isEn ? "Close" : "বন্ধ করুন"}
+                className="-mr-1 -mt-1 shrink-0 rounded-lg p-1 text-emerald-100/75 transition hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {!message && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleSubscribe()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-3.5 py-1.5 text-[11.5px] font-black text-[#032D21] shadow-sm transition hover:bg-amber-200 active:scale-95 disabled:opacity-60"
+                >
+                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>
+                    {iosHint
+                      ? isEn
+                        ? "How to enable"
+                        : "কীভাবে"
+                      : isEn
+                        ? "Yes, Allow"
+                        : "হ্যাঁ, চালু করুন"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismiss}
+                  className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[11.5px] font-bold text-emerald-50/90 transition hover:bg-white/20 active:scale-95"
+                >
+                  {isEn ? "Not now" : "না"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
