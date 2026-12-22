@@ -28,6 +28,7 @@ import {
   Wrench,
   FileImage,
   QrCode,
+  SearchCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -213,6 +214,13 @@ export function AdminShell({
           label: "পুশ নোটিফিকেশন",
           shortLabel: "পুশ",
           icon: BellRing,
+          allowed: isSuperAdmin,
+        },
+        {
+          href: "/admin/voter-lookup",
+          label: "ভোটার তালিকা যাচাই",
+          shortLabel: "ভোটার",
+          icon: SearchCheck,
           allowed: isSuperAdmin,
         },
         {

@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local voter list archives & scratch databases (never commit)
+/Voter List/
+*.rar
+*.sqlite*
+.tmp.driveupload/

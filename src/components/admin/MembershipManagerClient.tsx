@@ -19,6 +19,7 @@ import {
   Printer,
   RotateCcw,
   Search,
+  SearchCheck,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -1061,6 +1062,16 @@ export function MembershipManagerClient({
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {isSuperAdmin && (
+                  <Link
+                    href={`/admin/voter-lookup?name=${encodeURIComponent(selectedApp.full_name || "")}${selectedApp.father_name ? `&father=${encodeURIComponent(selectedApp.father_name)}` : ""}&ward=${encodeURIComponent((selectedApp.ward || "").replace(/\D/g, ""))}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100"
+                  >
+                    <SearchCheck className="h-3.5 w-3.5" />
+                    <span>ভোটার যাচাই</span>
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={() => openCardModalForApp(selectedApp)}
