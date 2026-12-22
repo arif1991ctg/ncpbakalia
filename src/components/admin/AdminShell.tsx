@@ -209,6 +209,13 @@ export function AdminShell({
           allowed: isSuperAdmin,
         },
         {
+          href: "/admin/push",
+          label: "পুশ নোটিফিকেশন",
+          shortLabel: "পুশ",
+          icon: BellRing,
+          allowed: isSuperAdmin,
+        },
+        {
           href: "/admin/settings",
           label: "সাইট সেটিংস ও পরিচিতি",
           shortLabel: "সেটিংস",

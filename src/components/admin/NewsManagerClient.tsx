@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
+  BellRing,
 } from "lucide-react";
 import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
 import {
@@ -315,6 +316,16 @@ export function NewsManagerClient({
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>ফটোকার্ড</span>
                   </button>
+
+                  {canPublishDirectly && (
+                    <Link
+                      href={`/admin/push?tag=${encodeURIComponent("সংবাদ")}&title=${encodeURIComponent(article.title.slice(0, 90))}&body=${encodeURIComponent((article.excerpt || article.title).slice(0, 200))}&url=${encodeURIComponent(`/news/${article.slug}`)}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      <span>Push</span>
+                    </Link>
+                  )}
 
                   <button
                     type="button"

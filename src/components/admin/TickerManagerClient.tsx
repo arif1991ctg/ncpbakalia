@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import {
   Plus,
   Pencil,
@@ -10,6 +11,7 @@ import {
   Megaphone,
   CheckCircle2,
   Clock,
+  BellRing,
 } from "lucide-react";
 import type { TickerMessage } from "@/types/database";
 import {
@@ -197,6 +199,15 @@ export function TickerManagerClient({
                     >
                       {item.is_active ? "বন্ধ করুন" : "চালু করুন"}
                     </button>
+                  )}
+                  {canPublishDirectly && (
+                    <Link
+                      href={`/admin/push?tag=${encodeURIComponent("ঘোষণা")}&title=${encodeURIComponent(item.tag || "সাংগঠনিক ঘোষণা")}&body=${encodeURIComponent(item.text.slice(0, 200))}&url=${encodeURIComponent(item.link_url || "/")}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                    >
+                      <BellRing className="h-3.5 w-3.5" />
+                      <span>Push</span>
+                    </Link>
                   )}
                   <button
                     type="button"

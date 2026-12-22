@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import Link from "next/link";
 import {
   Plus,
   Pencil,
@@ -8,6 +9,7 @@ import {
   X,
   Loader2,
   Bell,
+  BellRing,
   Calendar,
   CheckCircle2,
   Clock,
@@ -325,6 +327,15 @@ export function NoticesProgramsManagerClient({
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>ফটোকার্ড</span>
                       </button>
+                      {canPublishDirectly && (
+                        <Link
+                          href={`/admin/push?tag=${encodeURIComponent("নোটিশ")}&title=${encodeURIComponent(n.title.slice(0, 90))}&body=${encodeURIComponent((n.summary || n.content || n.title).slice(0, 200))}&url=${encodeURIComponent(`/notices/${n.id}`)}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                        >
+                          <BellRing className="h-3.5 w-3.5" />
+                          <span>Push</span>
+                        </Link>
+                      )}
                       <button
                         type="button"
                         onClick={() => openNoticeEdit(n)}
@@ -455,6 +466,15 @@ export function NoticesProgramsManagerClient({
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>ফটোকার্ড</span>
                       </button>
+                      {canPublishDirectly && (
+                        <Link
+                          href={`/admin/push?tag=${encodeURIComponent("কর্মসূচি")}&title=${encodeURIComponent(p.title.slice(0, 90))}&body=${encodeURIComponent((p.description || p.title).slice(0, 200))}&url=${encodeURIComponent(`/programs/${p.id}`)}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                        >
+                          <BellRing className="h-3.5 w-3.5" />
+                          <span>Push</span>
+                        </Link>
+                      )}
                       <button
                         type="button"
                         onClick={() => openProgramEdit(p)}
