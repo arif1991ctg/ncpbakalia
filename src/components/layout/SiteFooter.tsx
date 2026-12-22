@@ -16,6 +16,7 @@ import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries"
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { PushSubscribeButton } from "@/components/push/PushSubscribeButton";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { T } from "@/components/i18n/LanguageProvider";
 
 const FOOTER_LINKS = [
@@ -283,6 +284,7 @@ export async function SiteFooter() {
               />
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
+              <InstallAppButton />
               <PushSubscribeButton variant="footer" />
               <Link
                 href="/privacy"

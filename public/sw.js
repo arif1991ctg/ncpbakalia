@@ -1,11 +1,55 @@
-/* Push-only Service Worker — intentionally no fetch interceptor so Next.js caching stays untouched */
+/* Service Worker: Web Push + offline page fallback (no asset caching to keep Next.js fast & fresh) */
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const OFFLINE_CACHE = "ncp-offline-v1";
+const OFFLINE_URL = "/offline";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(OFFLINE_CACHE)
+      .then((cache) => cache.add(OFFLINE_URL))
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== OFFLINE_CACHE)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET" || req.mode !== "navigate") return;
+  try {
+    const url = new URL(req.url);
+    if (
+      url.origin !== self.location.origin ||
+      url.pathname.startsWith("/admin") ||
+      url.pathname.startsWith("/api")
+    ) {
+      return;
+    }
+  } catch {
+    return;
+  }
+
+  event.respondWith(
+    fetch(req).catch(async () => {
+      const cached = await caches.match(OFFLINE_URL);
+      return cached || Response.error();
+    })
+  );
 });
 
 function sanitizeUrl(raw) {
