@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useMemo, useState, useTransition } from "react";
+import React, { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   Clock,
+  Copy,
   Download,
+  ExternalLink,
   Eye,
   FileSpreadsheet,
   Filter,
@@ -17,11 +20,14 @@ import {
   MessageCircle,
   Phone,
   Printer,
+  RefreshCw,
   RotateCcw,
   Search,
   SearchCheck,
+  Send,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   User,
   X,
@@ -34,6 +40,10 @@ import {
   updateMembershipApplicationAction,
 } from "@/app/actions/membership-admin";
 import { downloadMembershipDossierFile } from "@/lib/membership/export-file";
+import {
+  buildMemberWhatsAppCongrats,
+  type ApplicantVoterMatchSummary,
+} from "@/lib/membership/voter-match";
 import {
   getInterestLabelBn,
   getProfessionLabelBn,
@@ -59,6 +69,69 @@ const STATUS_KEYS: ReadonlyArray<MembershipStatus> = [
   "approved",
   "rejected",
 ];
+
+function VoterMatchPill({
+  summary,
+  loading,
+}: {
+  summary?: ApplicantVoterMatchSummary;
+  loading: boolean;
+}) {
+  if (loading && !summary) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+        <span>ভোটার যাচাই...</span>
+      </span>
+    );
+  }
+  if (!summary) return null;
+
+  if (summary.status === "verified") {
+    return (
+      <span
+        title={`ইসি তালিকায় নিশ্চিত মিল (${toBengaliDigits(summary.confidence)}%)`}
+        className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800"
+      >
+        <ShieldCheck className="h-3 w-3 text-emerald-600" />
+        <span>ভোটার নিশ্চিত</span>
+        {summary.dobMatched && (
+          <span className="rounded bg-emerald-600 px-1 text-[9px] text-white">
+            DOB ✓
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  if (summary.status === "probable") {
+    return (
+      <span
+        title={`সম্ভাব্য ${toBengaliDigits(summary.candidateCount)}টি মিল (${toBengaliDigits(summary.confidence)}%)`}
+        className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800"
+      >
+        <Sparkles className="h-2.5 w-2.5 text-sky-600" />
+        <span>
+          সম্ভাব্য মিল ({toBengaliDigits(summary.confidence)}%)
+        </span>
+      </span>
+    );
+  }
+
+  if (summary.status === "under_18") {
+    return (
+      <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+        ১৮ বছরের নিচে
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+      {summary.nonBengaliInput ? "বাংলা নাম নেই" : "তালিকায় মেলেনি"}
+    </span>
+  );
+}
 
 export function MembershipManagerClient({
   applications,
@@ -93,6 +166,21 @@ export function MembershipManagerClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [wardFilter, setWardFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter || "all");
+  const [voterMatchFilter, setVoterMatchFilter] = useState<string>("all");
+
+  const [voterMatches, setVoterMatches] = useState<
+    Record<string, ApplicantVoterMatchSummary>
+  >({});
+  const [voterMatchesLoading, setVoterMatchesLoading] = useState(false);
+  const [voterDbConfigured, setVoterDbConfigured] = useState(true);
+  const [copiedWaKey, setCopiedWaKey] = useState<string | null>(null);
+  const [siteOrigin, setSiteOrigin] = useState("https://ncpbakalia.vercel.app");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      void Promise.resolve().then(() => setSiteOrigin(window.location.origin));
+    }
+  }, []);
 
   const [selectedId, setSelectedId] = useState<string | null>(
     initialSelectedApp ? initialSelectedApp.id : null
@@ -143,6 +231,72 @@ export function MembershipManagerClient({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const fetchVoterMatches = useCallback(
+    async (targetApps: MembershipApplication[]) => {
+      if (!isSuperAdmin || targetApps.length === 0) return;
+      const prioritized = [...targetApps]
+        .filter((a) => !a.is_deleted)
+        .sort((a, b) => {
+          const rank = (s: MembershipStatus) =>
+            s === "pending" ? 0 : s === "under_review" ? 1 : s === "approved" ? 2 : 3;
+          return rank(a.status) - rank(b.status);
+        })
+        .slice(0, 60)
+        .map((a) => a.id);
+
+      if (prioritized.length === 0) return;
+      setVoterMatchesLoading(true);
+      try {
+        const res = await fetch("/api/admin/membership/voter-matches", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ docIds: prioritized }),
+        });
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          configured?: boolean;
+          matches?: Record<string, ApplicantVoterMatchSummary>;
+        } | null;
+        if (res.ok && json?.ok) {
+          if (json.configured === false) {
+            setVoterDbConfigured(false);
+          } else if (json.matches) {
+            setVoterMatches(json.matches);
+          }
+        }
+      } catch {
+        // Silent fail so membership table always remains responsive
+      } finally {
+        setVoterMatchesLoading(false);
+      }
+    },
+    [isSuperAdmin]
+  );
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        void fetchVoterMatches(applications);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin]);
+
+  const handleCopyWhatsAppMsg = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedWaKey(key);
+      window.setTimeout(() => setCopiedWaKey(null), 2000);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
   const stats = useMemo(() => {
     const counts: Record<MembershipStatus | "total" | "deleted", number> = {
       total: 0,
@@ -172,6 +326,14 @@ export function MembershipManagerClient({
       if (!showDeletedOnly && statusFilter !== "all" && r.status !== statusFilter) {
         return false;
       }
+      if (
+        isSuperAdmin &&
+        !showDeletedOnly &&
+        voterMatchFilter !== "all"
+      ) {
+        const vm = voterMatches[r.id];
+        if (!vm || vm.status !== voterMatchFilter) return false;
+      }
       if (!q) return true;
       return (
         r.full_name.toLowerCase().includes(q) ||
@@ -181,7 +343,16 @@ export function MembershipManagerClient({
         r.area_name.toLowerCase().includes(q)
       );
     });
-  }, [rows, activeTab, isSuperAdmin, searchQuery, wardFilter, statusFilter]);
+  }, [
+    rows,
+    activeTab,
+    isSuperAdmin,
+    searchQuery,
+    wardFilter,
+    statusFilter,
+    voterMatchFilter,
+    voterMatches,
+  ]);
 
   const selectedApp = useMemo(
     () => rows.find((r) => r.id === selectedId) ?? null,
@@ -644,50 +815,111 @@ export function MembershipManagerClient({
       ) : (
         <>
           {/* Search & Filters */}
-          <div className="grid gap-3 rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:grid-cols-12 sm:p-4">
-            <div className="relative sm:col-span-6">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="নাম, মোবাইল নম্বর, আবেদন আইডি বা এলাকা দিয়ে খুঁজুন..."
-                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] py-2 pl-9 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:text-sm"
-              />
+          <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs sm:p-4">
+            <div className="grid gap-3 sm:grid-cols-12">
+              <div className={`relative ${isSuperAdmin ? "sm:col-span-5" : "sm:col-span-6"}`}>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="নাম, মোবাইল নম্বর, আবেদন আইডি বা এলাকা দিয়ে খুঁজুন..."
+                  className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] py-2 pl-9 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:text-sm"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 sm:col-span-3">
+                <Filter className="h-4 w-4 shrink-0 text-[#006A4E]" />
+                <select
+                  value={wardFilter}
+                  onChange={(e) => setWardFilter(e.target.value)}
+                  aria-label="ওয়ার্ড ফিল্টার"
+                  className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                >
+                  <option value="all">সকল ওয়ার্ড</option>
+                  {MEMBERSHIP_WARD_OPTIONS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className={isSuperAdmin ? "sm:col-span-2" : "sm:col-span-3"}>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  aria-label="স্ট্যাটাস ফিল্টার"
+                  className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                >
+                  <option value="all">সকল স্ট্যাটাস</option>
+                  {STATUS_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {MEMBERSHIP_STATUS_META[key].labelBn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {isSuperAdmin && (
+                <div className="sm:col-span-2">
+                  <select
+                    value={voterMatchFilter}
+                    onChange={(e) => setVoterMatchFilter(e.target.value)}
+                    aria-label="ভোটার যাচাই ফিল্টার"
+                    className="w-full rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs font-bold text-[#004D38] focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                  >
+                    <option value="all">ভোটার মিল: সব</option>
+                    <option value="verified">ভোটার নিশ্চিত</option>
+                    <option value="probable">সম্ভাব্য মিল</option>
+                    <option value="under_18">১৮ বছরের নিচে</option>
+                    <option value="none">তালিকায় মেলেনি</option>
+                  </select>
+                </div>
+              )}
             </div>
 
-            <div className="flex items-center gap-2 sm:col-span-3">
-              <Filter className="h-4 w-4 shrink-0 text-[#006A4E]" />
-              <select
-                value={wardFilter}
-                onChange={(e) => setWardFilter(e.target.value)}
-                aria-label="ওয়ার্ড ফিল্টার"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-              >
-                <option value="all">সকল ওয়ার্ড</option>
-                {MEMBERSHIP_WARD_OPTIONS.map((w) => (
-                  <option key={w.value} value={w.value}>
-                    {w.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {isSuperAdmin && voterDbConfigured && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-bold text-[#004D38]">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    স্বয়ংক্রিয় ভোটার তালিকা যাচাই:
+                  </span>
+                  {voterMatchesLoading ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-500">
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                      মিল খোঁজা হচ্ছে...
+                    </span>
+                  ) : (
+                    <>
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-800 ring-1 ring-emerald-200">
+                        নিশ্চিত:{" "}
+                        {toBengaliDigits(
+                          Object.values(voterMatches).filter((m) => m.status === "verified").length
+                        )}
+                      </span>
+                      <span className="rounded-full bg-sky-50 px-2 py-0.5 font-bold text-sky-800 ring-1 ring-sky-200">
+                        সম্ভাব্য:{" "}
+                        {toBengaliDigits(
+                          Object.values(voterMatches).filter((m) => m.status === "probable").length
+                        )}
+                      </span>
+                    </>
+                  )}
+                </div>
 
-            <div className="sm:col-span-3">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                aria-label="স্ট্যাটাস ফিল্টার"
-                className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] px-3 py-2 text-xs font-semibold focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-              >
-                <option value="all">সকল স্ট্যাটাস</option>
-                {STATUS_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {MEMBERSHIP_STATUS_META[key].labelBn}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <button
+                  type="button"
+                  disabled={voterMatchesLoading}
+                  onClick={() => void fetchVoterMatches(rows)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-[#F8FBFA] px-2.5 py-1 font-bold text-[#004D38] transition hover:bg-emerald-50 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${voterMatchesLoading ? "animate-spin" : ""}`} />
+                  <span>পুনরায় যাচাই</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Responsive List (Desktop Table + Mobile Cards) */}
@@ -772,6 +1004,18 @@ export function MembershipManagerClient({
                               <div className="text-slate-500">
                                 {app.area_name}
                               </div>
+                              {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDetailModal(app)}
+                                  className="mt-1 inline-block text-left transition hover:opacity-85"
+                                >
+                                  <VoterMatchPill
+                                    summary={voterMatches[app.id]}
+                                    loading={voterMatchesLoading}
+                                  />
+                                </button>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-xs text-slate-600">
                               <div className="font-semibold">
@@ -810,7 +1054,23 @@ export function MembershipManagerClient({
                               )}
                             </td>
                             <td className="px-4 py-3 text-right">
-                              <div className="inline-flex items-center gap-1.5">
+                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                {app.status === "approved" && !app.is_deleted && (() => {
+                                  const wa = buildMemberWhatsAppCongrats(app, siteOrigin);
+                                  if (!wa.waUrl) return null;
+                                  return (
+                                    <a
+                                      href={wa.waUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title="WhatsApp-এ অভিনন্দন ও ডিজিটাল কার্ড লিংক পাঠান"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-xs font-extrabold text-white shadow-2xs transition hover:bg-[#15803D]"
+                                    >
+                                      <MessageCircle className="h-3.5 w-3.5" />
+                                      <span>অভিনন্দন</span>
+                                    </a>
+                                  );
+                                })()}
                                 {isSuperAdmin && (
                                   <Link
                                     href={`/admin/voter-lookup?name=${encodeURIComponent(app.full_name || "")}${app.father_name ? `&father=${encodeURIComponent(app.father_name)}` : ""}&ward=${encodeURIComponent((app.ward || "").replace(/\D/g, ""))}`}
@@ -953,12 +1213,35 @@ export function MembershipManagerClient({
                             </span>
                           )}
                         </div>
-                        <span className="text-slate-500">
-                          বয়স {toBengaliDigits(app.age_at_submission)} বছর
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {isSuperAdmin && !app.is_deleted && voterDbConfigured && (
+                            <VoterMatchPill
+                              summary={voterMatches[app.id]}
+                              loading={voterMatchesLoading}
+                            />
+                          )}
+                          <span className="text-slate-500">
+                            বয়স {toBengaliDigits(app.age_at_submission)} বছর
+                          </span>
+                        </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
+                        {app.status === "approved" && !app.is_deleted && (() => {
+                          const wa = buildMemberWhatsAppCongrats(app, siteOrigin);
+                          if (!wa.waUrl) return null;
+                          return (
+                            <a
+                              href={wa.waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#16A34A] px-3 py-2 text-xs font-extrabold text-white shadow-2xs"
+                            >
+                              <MessageCircle className="h-3.5 w-3.5" />
+                              <span>অভিনন্দন (WhatsApp)</span>
+                            </a>
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() => openDetailModal(app)}
@@ -1256,6 +1539,191 @@ export function MembershipManagerClient({
                 )}
               </div>
 
+              {/* Super Admin Automated Voter List Match Card */}
+              {isSuperAdmin && !selectedApp.is_deleted && voterDbConfigured && (() => {
+                const vm = voterMatches[selectedApp.id];
+                const cand = vm?.bestCandidate ?? null;
+                return (
+                  <div
+                    className={`rounded-2xl border p-4 text-xs ${
+                      vm?.status === "verified"
+                        ? "border-emerald-300 bg-emerald-50/75"
+                        : vm?.status === "probable"
+                          ? "border-sky-200 bg-sky-50/70"
+                          : "border-slate-200 bg-slate-50/80"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-[#0D1B16] sm:text-sm">
+                          ইসি ভোটার তালিকা স্বয়ংক্রিয় যাচাই
+                        </span>
+                        <VoterMatchPill
+                          summary={vm}
+                          loading={voterMatchesLoading}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {cand && (
+                          <Link
+                            href={`/admin/voter-print?id=${cand.id}&autoprint=1`}
+                            target="_blank"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-50"
+                          >
+                            <Printer className="h-3 w-3" />
+                            <span>ভোটার স্লিপ / PDF</span>
+                          </Link>
+                        )}
+                        <Link
+                          href={`/admin/voter-lookup?name=${encodeURIComponent(selectedApp.full_name || "")}${selectedApp.father_name ? `&father=${encodeURIComponent(selectedApp.father_name)}` : ""}&ward=${encodeURIComponent((selectedApp.ward || "").replace(/\D/g, ""))}`}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-800 transition hover:bg-blue-50"
+                        >
+                          <SearchCheck className="h-3 w-3" />
+                          <span>পূর্ণ তালিকা দেখুন</span>
+                        </Link>
+                      </div>
+                    </div>
+
+                    {cand ? (
+                      <div className="mt-3 space-y-2 rounded-xl border border-black/5 bg-white/90 p-3">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                          <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-700">
+                            মিলের হার: {toBengaliDigits(cand.confidence)}%
+                          </span>
+                          {vm.nameMatched && (
+                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                              নাম ✓
+                            </span>
+                          )}
+                          {vm.fatherMatched && (
+                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                              পিতা ✓
+                            </span>
+                          )}
+                          {vm.dobMatched && (
+                            <span className="rounded bg-emerald-600 px-2 py-0.5 text-white">
+                              জন্মতারিখ ✓
+                            </span>
+                          )}
+                          {vm.wardMatched && (
+                            <span className="rounded bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                              ওয়ার্ড ✓
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid gap-1.5 text-xs sm:grid-cols-2">
+                          <div>
+                            <span className="text-slate-400">ভোটার নাম: </span>
+                            <strong className="text-[#0D1B16]">{cand.nameBn}</strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">ভোটার নং: </span>
+                            <span className="font-mono font-bold text-[#004D38]">
+                              {cand.voterNo}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">পিতা / স্বামী: </span>
+                            <span className="font-semibold text-slate-800">
+                              {cand.fatherBn || "—"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">মাতা: </span>
+                            <span className="font-semibold text-slate-800">
+                              {cand.motherBn || "—"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">ইসি জন্মতারিখ: </span>
+                            <span className="font-mono font-semibold text-slate-800">
+                              {cand.dob || "—"}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400">ওয়ার্ড ও এলাকা: </span>
+                            <span className="font-bold text-[#006A4E]">
+                              ওয়ার্ড {toBengaliDigits(cand.ward)} • {cand.areaName}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ) : vm && !voterMatchesLoading ? (
+                      <p className="mt-2 text-[11px] text-slate-600">
+                        {vm.status === "under_18"
+                          ? "আবেদনকারীর বয়স ১৮ বছরের কম হওয়ায় ভোটার তালিকায় থাকার কথা নয়।"
+                          : vm.nonBengaliInput
+                            ? "আবেদনকারী নাম ইংরেজিতে লিখেছেন — 'পূর্ণ তালিকা দেখুন' থেকে বাংলায় নাম লিখে যাচাই করুন।"
+                            : "স্বয়ংক্রিয় সার্চে সরাসরি মিল পাওয়া যায়নি। নামের বানান পরিবর্তন করে 'পূর্ণ তালিকা দেখুন' থেকে যাচাই করতে পারেন।"}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })()}
+
+              {/* 1-Click WhatsApp Congratulations & Digital Card Link (for Approved Members) */}
+              {selectedApp.status === "approved" && !selectedApp.is_deleted && (() => {
+                const wa = buildMemberWhatsAppCongrats(selectedApp, siteOrigin);
+                const copyKey = `modal-${selectedApp.id}`;
+                return (
+                  <div className="rounded-2xl border border-emerald-300 bg-gradient-to-br from-emerald-50 to-teal-50/70 p-4">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#004D38] sm:text-sm">
+                          <MessageCircle className="h-4 w-4 text-[#16A34A]" />
+                          <span>অভিনন্দন ও ডিজিটাল কার্ড লিংক পাঠান (WhatsApp)</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600">
+                          {wa.phoneDisplay
+                            ? `প্রাপক: ${wa.phoneDisplay} (${wa.isDedicatedWhatsapp ? "হোয়াটসঅ্যাপ নম্বর" : "মোবাইল নম্বরে"})`
+                            : "সঠিক মোবাইল নম্বর নেই — বার্তা কপি করে পাঠাতে পারবেন।"}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {wa.waUrl && (
+                          <a
+                            href={wa.waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D]"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            <span>WhatsApp-এ পাঠান</span>
+                            <ExternalLink className="h-3 w-3 opacity-80" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyWhatsAppMsg(wa.messageText, copyKey)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-50"
+                        >
+                          {copiedWaKey === copyKey ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>বার্তা কপি হয়েছে</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>বার্তা কপি</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 rounded-xl border border-emerald-200/80 bg-white/85 px-3 py-2 text-[11px] text-slate-600">
+                      <span className="font-bold text-[#004D38]">ডিজিটাল কার্ড লিংক: </span>
+                      <span className="break-all font-mono">{wa.verifyUrl}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Restricted Sensitive Identity Box */}
               <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1357,7 +1825,34 @@ export function MembershipManagerClient({
                     />
                   </div>
 
-                  <div className="flex justify-end gap-2">
+                  {feedback && (
+                    <div
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                        feedback.ok
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : "border-red-200 bg-red-50 text-red-900"
+                      }`}
+                    >
+                      {feedback.msg}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {selectedApp.status === "approved" && (() => {
+                      const wa = buildMemberWhatsAppCongrats(selectedApp, siteOrigin);
+                      if (!wa.waUrl) return null;
+                      return (
+                        <a
+                          href={wa.waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#15803D] sm:text-sm"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          <span>WhatsApp-এ অভিনন্দন পাঠান</span>
+                        </a>
+                      );
+                    })()}
                     <button
                       type="button"
                       disabled={isPending}
