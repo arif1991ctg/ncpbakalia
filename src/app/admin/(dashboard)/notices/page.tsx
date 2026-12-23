@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import { connection } from "next/server";
 import { canApproveContent, requirePermission } from "@/lib/data/admin-auth";
 import {
+  getAdminActiveTickerUrls,
   getAdminNoticesList,
   getAdminProgramsList,
 } from "@/lib/data/admin-queries";
@@ -10,15 +11,18 @@ import { NoticesProgramsManagerClient } from "@/components/admin/NoticesPrograms
 async function NoticesAdminContent() {
   await connection();
   const session = await requirePermission("notices_programs");
-  const [notices, programs] = await Promise.all([
+  const canPublish = canApproveContent(session.profile);
+  const [notices, programs, activeTickerUrls] = await Promise.all([
     getAdminNoticesList(),
     getAdminProgramsList(),
+    canPublish ? getAdminActiveTickerUrls() : Promise.resolve([]),
   ]);
   return (
     <NoticesProgramsManagerClient
       notices={notices}
       programs={programs}
-      canPublishDirectly={canApproveContent(session.profile)}
+      canPublishDirectly={canPublish}
+      activeTickerUrls={activeTickerUrls}
     />
   );
 }

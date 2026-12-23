@@ -4,6 +4,7 @@ import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
 import { resolveUserPermissions } from "@/lib/auth/permissions";
 import { decryptAdminPassword } from "@/lib/auth/session";
+import { normalizeTickerLink } from "@/lib/utils/ticker";
 import type {
   AdminProfile,
   AnalyticsSummary,
@@ -199,6 +200,23 @@ export async function getAdminTickerList(): Promise<TickerMessage[]> {
         (a.display_order ?? 0) - (b.display_order ?? 0) ||
         sortDescDate(a.created_at, b.created_at)
     );
+}
+
+/** Normalized active ticker link_url values for 1-click admin status badges. */
+export async function getAdminActiveTickerUrls(): Promise<string[]> {
+  const db = getAdminFirestore();
+  if (!db) return [];
+  const snap = await db
+    .collection("ticker_messages")
+    .where("is_active", "==", true)
+    .select("link_url")
+    .get();
+  const urls = new Set<string>();
+  for (const doc of snap.docs) {
+    const norm = normalizeTickerLink(String(doc.data().link_url ?? ""));
+    if (norm) urls.add(norm);
+  }
+  return Array.from(urls);
 }
 
 export async function getAdminHeroSettings(): Promise<HeroSettings | null> {

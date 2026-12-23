@@ -31,6 +31,10 @@ import {
   PhotocardGeneratorModal,
   type PhotocardPayload,
 } from "@/components/admin/PhotocardGeneratorModal";
+import {
+  SendToTickerButton,
+  useActiveTickerUrls,
+} from "@/components/admin/SendToTickerButton";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 interface NewsFormState {
@@ -62,12 +66,16 @@ export function NewsManagerClient({
   articles,
   defaultAuthor,
   canPublishDirectly = true,
+  activeTickerUrls = [],
 }: {
   articles: NewsArticle[];
   defaultAuthor: string;
   canPublishDirectly?: boolean;
+  activeTickerUrls?: string[];
 }) {
   const [isPending, startTransition] = useTransition();
+  const { isUrlInTicker, applyTickerOverride } =
+    useActiveTickerUrls(activeTickerUrls);
   const [editingOpen, setEditingOpen] = useState(false);
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
@@ -318,13 +326,25 @@ export function NewsManagerClient({
                   </button>
 
                   {canPublishDirectly && (
-                    <Link
-                      href={`/admin/push?tag=${encodeURIComponent("সংবাদ")}&title=${encodeURIComponent(article.title.slice(0, 90))}&body=${encodeURIComponent((article.excerpt || article.title).slice(0, 200))}&url=${encodeURIComponent(`/news/${article.slug}`)}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
-                    >
-                      <BellRing className="h-3.5 w-3.5" />
-                      <span>Push</span>
-                    </Link>
+                    <>
+                      <SendToTickerButton
+                        compact
+                        title={article.title}
+                        tag="সংবাদ"
+                        linkUrl={`/news/${article.slug}`}
+                        isPublished={article.is_published}
+                        isActiveInTicker={isUrlInTicker(`/news/${article.slug}`)}
+                        onFeedback={setFeedback}
+                        onToggled={applyTickerOverride}
+                      />
+                      <Link
+                        href={`/admin/push?tag=${encodeURIComponent("সংবাদ")}&title=${encodeURIComponent(article.title.slice(0, 90))}&body=${encodeURIComponent((article.excerpt || article.title).slice(0, 200))}&url=${encodeURIComponent(`/news/${article.slug}`)}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                      >
+                        <BellRing className="h-3.5 w-3.5" />
+                        <span>Push</span>
+                      </Link>
+                    </>
                   )}
 
                   <button

@@ -35,6 +35,10 @@ import {
   type PhotocardPayload,
 } from "@/components/admin/PhotocardGeneratorModal";
 import {
+  SendToTickerButton,
+  useActiveTickerUrls,
+} from "@/components/admin/SendToTickerButton";
+import {
   formatBengaliDate,
   getPriorityMeta,
   getProgramStatusMeta,
@@ -44,14 +48,18 @@ export function NoticesProgramsManagerClient({
   notices,
   programs,
   canPublishDirectly = true,
+  activeTickerUrls = [],
 }: {
   notices: NoticeItem[];
   programs: ProgramItem[];
   canPublishDirectly?: boolean;
+  activeTickerUrls?: string[];
 }) {
   const [activeTab, setActiveTab] = useState<"notices" | "programs">("notices");
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [isPending, startTransition] = useTransition();
+  const { isUrlInTicker, applyTickerOverride } =
+    useActiveTickerUrls(activeTickerUrls);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
@@ -328,13 +336,24 @@ export function NoticesProgramsManagerClient({
                         <span>ফটোকার্ড</span>
                       </button>
                       {canPublishDirectly && (
-                        <Link
-                          href={`/admin/push?tag=${encodeURIComponent("নোটিশ")}&title=${encodeURIComponent(n.title.slice(0, 90))}&body=${encodeURIComponent((n.summary || n.content || n.title).slice(0, 200))}&url=${encodeURIComponent(`/notices/${n.id}`)}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
-                        >
-                          <BellRing className="h-3.5 w-3.5" />
-                          <span>Push</span>
-                        </Link>
+                        <>
+                          <SendToTickerButton
+                            title={n.title}
+                            tag="নোটিশ"
+                            linkUrl={`/notices/${n.id}`}
+                            isPublished={n.is_published}
+                            isActiveInTicker={isUrlInTicker(`/notices/${n.id}`)}
+                            onFeedback={setFeedback}
+                            onToggled={applyTickerOverride}
+                          />
+                          <Link
+                            href={`/admin/push?tag=${encodeURIComponent("নোটিশ")}&title=${encodeURIComponent(n.title.slice(0, 90))}&body=${encodeURIComponent((n.summary || n.content || n.title).slice(0, 200))}&url=${encodeURIComponent(`/notices/${n.id}`)}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                          >
+                            <BellRing className="h-3.5 w-3.5" />
+                            <span>Push</span>
+                          </Link>
+                        </>
                       )}
                       <button
                         type="button"
@@ -467,13 +486,24 @@ export function NoticesProgramsManagerClient({
                         <span>ফটোকার্ড</span>
                       </button>
                       {canPublishDirectly && (
-                        <Link
-                          href={`/admin/push?tag=${encodeURIComponent("কর্মসূচি")}&title=${encodeURIComponent(p.title.slice(0, 90))}&body=${encodeURIComponent((p.description || p.title).slice(0, 200))}&url=${encodeURIComponent(`/programs/${p.id}`)}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
-                        >
-                          <BellRing className="h-3.5 w-3.5" />
-                          <span>Push</span>
-                        </Link>
+                        <>
+                          <SendToTickerButton
+                            title={p.title}
+                            tag="কর্মসূচি"
+                            linkUrl={`/programs/${p.id}`}
+                            isPublished={p.is_published}
+                            isActiveInTicker={isUrlInTicker(`/programs/${p.id}`)}
+                            onFeedback={setFeedback}
+                            onToggled={applyTickerOverride}
+                          />
+                          <Link
+                            href={`/admin/push?tag=${encodeURIComponent("কর্মসূচি")}&title=${encodeURIComponent(p.title.slice(0, 90))}&body=${encodeURIComponent((p.description || p.title).slice(0, 200))}&url=${encodeURIComponent(`/programs/${p.id}`)}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-[#C81E2B] hover:bg-rose-100"
+                          >
+                            <BellRing className="h-3.5 w-3.5" />
+                            <span>Push</span>
+                          </Link>
+                        </>
                       )}
                       <button
                         type="button"

@@ -41,6 +41,7 @@ import {
   type AdminPermissions,
 } from "@/lib/auth/permissions";
 import { createSlug, sanitizeCustomSlug } from "@/lib/utils/bengali";
+import { normalizeTickerLink } from "@/lib/utils/ticker";
 import type {
   AdminRole,
   AuthorizationActionType,
@@ -79,6 +80,10 @@ async function queueSuperAdminRequest(
 export interface ActionResult {
   success: boolean;
   message: string;
+}
+
+export interface TickerToggleActionResult extends ActionResult {
+  inTicker?: boolean;
 }
 
 export async function signOutAdminAction(): Promise<void> {
@@ -370,6 +375,15 @@ export async function saveHeroBannerAction(payload: {
   }
 }
 
+function revalidateTickerConsumers() {
+  revalidatePublicSite();
+  revalidatePath("/admin/ticker");
+  revalidatePath("/admin/news");
+  revalidatePath("/admin/notices");
+  revalidatePath("/admin", "layout");
+  revalidatePath("/admin");
+}
+
 /* ============================================================================
  * 2. SLIDING ANNOUNCEMENT TICKER
  * ========================================================================== */
@@ -416,9 +430,7 @@ export async function upsertTickerAction(payload: {
         created_at: now,
       });
     }
-    revalidatePublicSite();
-    revalidatePath("/admin/ticker");
-    revalidatePath("/admin");
+    revalidateTickerConsumers();
     return {
       success: true,
       message: approval.pendingNotice || "টিকার ঘোষণা সংরক্ষিত হয়েছে।",
@@ -462,9 +474,7 @@ export async function toggleTickerAction(
       reviewed_at: now,
       updated_at: now,
     });
-    revalidatePublicSite();
-    revalidatePath("/admin/ticker");
-    revalidatePath("/admin");
+    revalidateTickerConsumers();
     return { success: true, message: "টিকার স্ট্যাটাস আপডেট হয়েছে।" };
   } catch (err) {
     return { success: false, message: errMsg(err) };
@@ -495,11 +505,123 @@ export async function deleteTickerAction(id: string): Promise<ActionResult> {
     }
     await docRef.delete();
     await resolvePendingRequestsForTarget(db, session, "ticker_messages", id);
-    revalidatePublicSite();
-    revalidatePath("/admin/ticker");
-    revalidatePath("/admin", "layout");
-    revalidatePath("/admin");
+    revalidateTickerConsumers();
     return { success: true, message: "টিকার বার্তা মুছে ফেলা হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
+/**
+ * Super Admin 1-click toggle to push or remove a News, Notice, or Program headline
+ * directly in the public sliding announcement ticker (`ticker_messages`).
+ */
+export async function toggleHeadlineInTickerAction(payload: {
+  title: string;
+  tag: string;
+  linkUrl: string;
+}): Promise<TickerToggleActionResult> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message:
+        "শুধুমাত্র সুপার এডমিন সরাসরি ঘোষণা স্লাইডারে শিরোনাম পাঠাতে পারবেন।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const text = payload.title.trim();
+  const tag = payload.tag.trim() || "ঘোষণা";
+  const rawLink = payload.linkUrl.trim();
+  const targetNorm = normalizeTickerLink(rawLink);
+  if (!text || !targetNorm) {
+    return { success: false, message: "শিরোনাম বা লিংক সঠিক নয়।" };
+  }
+
+  const now = new Date().toISOString();
+  const submitterDesignation =
+    session.profile.designation || getRoleLabelBn(session.profile.role);
+
+  try {
+    const snap = await db.collection("ticker_messages").get();
+    let minOrder = 1;
+    const matchingDocs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      const orderVal = Number(data.display_order ?? 0);
+      if (Number.isFinite(orderVal) && orderVal < minOrder) {
+        minOrder = orderVal;
+      }
+      if (normalizeTickerLink(String(data.link_url ?? "")) === targetNorm) {
+        matchingDocs.push(doc);
+      }
+    }
+
+    const activeMatches = matchingDocs.filter(
+      (doc) => Boolean(doc.data().is_active) === true
+    );
+
+    if (activeMatches.length > 0) {
+      const batch = db.batch();
+      for (const doc of activeMatches) {
+        batch.update(doc.ref, {
+          is_active: false,
+          reviewed_by_name: session.profile.full_name,
+          reviewed_at: now,
+          updated_at: now,
+        });
+      }
+      await batch.commit();
+      revalidateTickerConsumers();
+      return {
+        success: true,
+        inTicker: false,
+        message: "শিরোনামটি চলমান ঘোষণা স্লাইডার থেকে সরানো হয়েছে।",
+      };
+    }
+
+    const nextOrder = minOrder <= 0 ? minOrder - 1 : 0;
+
+    if (matchingDocs.length > 0) {
+      await matchingDocs[0].ref.update({
+        text,
+        tag,
+        link_url: rawLink,
+        is_active: true,
+        display_order: nextOrder,
+        approval_status: "approved",
+        reviewed_by_name: session.profile.full_name,
+        reviewed_at: now,
+        updated_at: now,
+      });
+    } else {
+      await db.collection("ticker_messages").add({
+        text,
+        tag,
+        link_url: rawLink,
+        is_active: true,
+        display_order: nextOrder,
+        approval_status: "approved",
+        submitted_by_id: session.userId,
+        submitted_by_name: session.profile.full_name,
+        submitted_by_designation: submitterDesignation,
+        reviewed_by_name: session.profile.full_name,
+        reviewed_at: now,
+        created_at: now,
+        updated_at: now,
+      });
+    }
+
+    revalidateTickerConsumers();
+    return {
+      success: true,
+      inTicker: true,
+      message: "শিরোনামটি চলমান ঘোষণা স্লাইডারে পাঠানো হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }
