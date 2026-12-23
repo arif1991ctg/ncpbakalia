@@ -20,6 +20,7 @@ import {
   Upload,
   User,
 } from "lucide-react";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { toBengaliDigits, formatBengaliDate } from "@/lib/utils/bengali";
 import { prepareImageBlob } from "@/lib/cloudinary/client-upload";
 import {
@@ -221,7 +222,7 @@ export function MembershipFormClient() {
       const origin =
         typeof window !== "undefined"
           ? window.location.origin
-          : "https://ncpbakalia.vercel.app";
+          : DEFAULT_SITE_URL;
       setReceipt({
         applicationId: json.applicationId,
         fullName: json.fullName || form.full_name,

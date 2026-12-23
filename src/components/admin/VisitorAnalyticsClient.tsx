@@ -33,6 +33,7 @@ import type {
   VisitorAnalyticsData,
   VisitorSessionRecord,
 } from "@/lib/analytics/parse";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 type PanelTab = "overview" | "visitors" | "pages" | "breakdown";
@@ -356,7 +357,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
 
   const builtUtmUrl = useMemo(() => {
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
+      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
     const rawPath = utmPath.trim() || "/";
     const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
     const presetObj = UTM_PRESETS.find((p) => p.id === utmPreset) ?? UTM_PRESETS[0];

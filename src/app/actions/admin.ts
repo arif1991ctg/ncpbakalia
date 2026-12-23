@@ -124,6 +124,8 @@ function revalidatePublicSite() {
   revalidatePath("/gallery");
   revalidatePath("/contact");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/feed.xml");
+  revalidatePath("/robots.txt");
 }
 
 function errMsg(err: unknown, fallback = "ত্রুটি"): string {
@@ -716,6 +718,7 @@ export async function upsertNewsAction(payload: {
     revalidatePath("/news");
     revalidatePath(`/news/${encodeURIComponent(slug)}`);
     revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
     revalidatePath("/admin/news");
     revalidatePath("/admin");
     return {
@@ -1162,6 +1165,7 @@ export async function upsertNoticeAction(payload: {
       revalidatePath(`/notices/${encodeURIComponent(payload.id)}`);
     }
     revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin");
     return {
@@ -1204,6 +1208,7 @@ export async function deleteNoticeAction(id: string): Promise<ActionResult> {
     revalidatePath("/notices");
     revalidatePath(`/notices/${encodeURIComponent(id)}`);
     revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");

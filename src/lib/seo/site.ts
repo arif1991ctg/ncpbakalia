@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { isPdfAttachment } from "@/lib/utils/attachments";
 
-export const DEFAULT_SITE_URL = "https://ncpbakalia.vercel.app";
+export const DEFAULT_SITE_URL = "https://ncpbakalia.site";
+export const DEFAULT_SITE_HOST = "ncpbakalia.site";
 export const SITE_NAME_BN = "এনসিপি বাকলিয়া থানা কমিটি";
 export const SITE_TITLE_DEFAULT =
   "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি | চট্টগ্রাম মহানগর";
 export const SITE_DESCRIPTION_DEFAULT =
-  "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর, বাংলাদেশের অফিসিয়াল ওয়েবসাইট। সর্বশেষ রাজনৈতিক সংবাদ, সাংগঠনিক কর্মসূচি, নোটিশ বোর্ড ও নেতৃত্ব পরিচিতি।";
+  "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি, চট্টগ্রাম মহানগর, বাংলাদেশের অফিসিয়াল ওয়েবসাইট (ncpbakalia.site)। সর্বশেষ সংবাদ, সাংগঠনিক কর্মসূচি, নোটিশ বোর্ড, ভোটার তথ্য, নাগরিক সেবা ও নেতৃত্ব পরিচিতি।";
 export const DEFAULT_OG_IMAGE_PATH = "/images/ncp-hero-unity.jpg";
 
 function normalizeOrigin(raw: string | undefined | null): string | null {
@@ -22,16 +23,19 @@ function normalizeOrigin(raw: string | undefined | null): string | null {
 }
 
 /**
- * Resolves the canonical site origin for SEO, sitemap, robots, and Open Graph tags.
- * Automatically picks up a custom domain once set via NEXT_PUBLIC_SITE_URL or
- * Vercel's Primary Production Domain (VERCEL_PROJECT_PRODUCTION_URL).
+ * Resolves the canonical custom domain origin (`https://ncpbakalia.site`) for SEO,
+ * sitemap, robots, RSS, and Open Graph tags. Prefers non-vercel.app origins.
  */
 export function getSiteUrl(): string {
-  return (
-    normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) ||
-    normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
-    DEFAULT_SITE_URL
-  );
+  const envUrl = normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL);
+  if (envUrl && !envUrl.includes(".vercel.app")) {
+    return envUrl;
+  }
+  const prodUrl = normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  if (prodUrl && !prodUrl.includes(".vercel.app")) {
+    return prodUrl;
+  }
+  return envUrl || prodUrl || DEFAULT_SITE_URL;
 }
 
 export function absoluteUrl(path = "/"): string {

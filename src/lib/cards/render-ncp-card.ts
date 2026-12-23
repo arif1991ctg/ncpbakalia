@@ -4,6 +4,7 @@ import {
   loadCanvasImage,
   resolvePhotocardImageUrl,
 } from "@/lib/photocard/render";
+import { DEFAULT_SITE_HOST } from "@/lib/seo/site";
 
 export type NcpCardStyle = "id_card" | "visiting_card";
 export type NcpCardTheme = "executive_dark" | "pearl_white";
@@ -393,7 +394,7 @@ function drawPortraitIdCard(
   ctx.fillStyle = isDarkBody ? "#FDE68A" : "#64748B";
   ctx.font = `600 17px "Plus Jakarta Sans", sans-serif`;
   ctx.fillText(
-    typeof window !== "undefined" ? window.location.host : "ncpbakalia.vercel.app",
+    typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
     infoX,
     detailY
   );
@@ -695,7 +696,7 @@ function drawLandscapeVisitingCard(
     ctx.fillStyle = "#FDE68A";
     ctx.font = `700 19px "Plus Jakarta Sans", sans-serif`;
     ctx.fillText(
-      typeof window !== "undefined" ? window.location.host : "ncpbakalia.vercel.app",
+      typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
       W - 54,
       H - 45
     );
@@ -859,7 +860,7 @@ function drawLandscapeVisitingCard(
     ctx.fillStyle = "#004D38";
     ctx.font = `700 18px "Plus Jakarta Sans", sans-serif`;
     ctx.fillText(
-      typeof window !== "undefined" ? window.location.host : "ncpbakalia.vercel.app",
+      typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
       W - 48,
       H - 43
     );

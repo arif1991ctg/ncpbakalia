@@ -57,6 +57,7 @@ import {
   MEMBERSHIP_WARD_OPTIONS,
   sanitizeCsvCell,
 } from "@/lib/membership/validation";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 import {
   NcpCardModal,
@@ -196,7 +197,7 @@ export function MembershipManagerClient({
   const [voterMatchesLoading, setVoterMatchesLoading] = useState(false);
   const [voterDbConfigured, setVoterDbConfigured] = useState(true);
   const [copiedWaKey, setCopiedWaKey] = useState<string | null>(null);
-  const [siteOrigin, setSiteOrigin] = useState("https://ncpbakalia.vercel.app");
+  const [siteOrigin, setSiteOrigin] = useState(DEFAULT_SITE_URL);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -251,7 +252,7 @@ export function MembershipManagerClient({
 
   const openCardModalForApp = (app: MembershipApplication) => {
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
+      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
     const approved = app.status === "approved";
     setCardSubject({
       kind: "applicant",

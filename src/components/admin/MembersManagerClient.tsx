@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/NcpCardModal";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { uploadFileToCloudinary } from "@/lib/cloudinary/client-upload";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 
 interface MemberFormState {
@@ -312,7 +313,7 @@ export function MembersManagerClient({
                             const origin =
                               typeof window !== "undefined"
                                 ? window.location.origin
-                                : "https://ncpbakalia.vercel.app";
+                                : DEFAULT_SITE_URL;
                             setCardSubject({
                               kind: "leader",
                               defaultStyle: "visiting_card",

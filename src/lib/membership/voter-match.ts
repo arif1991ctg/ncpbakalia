@@ -1,4 +1,5 @@
 import { getWardLabelBn, normalizeBangladeshMobile } from "@/lib/membership/validation";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { foldBengaliText, type VoterRecordRow } from "@/lib/supabase/voters";
 import type {
   MembershipApplication,
@@ -233,7 +234,7 @@ export function buildMemberWhatsAppCongrats(
     | "mobile_normalized"
     | "mobile"
   >,
-  origin = "https://ncpbakalia.vercel.app"
+  origin = DEFAULT_SITE_URL
 ): {
   waUrl: string | null;
   phoneDisplay: string | null;

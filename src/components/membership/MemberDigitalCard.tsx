@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Award, Check, Copy, CreditCard, Download, IdCard, Loader2, ShieldCheck } from "lucide-react";
 import { getInterestLabelBn, getWardLabelBn } from "@/lib/membership/validation";
+import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { formatBengaliDate } from "@/lib/utils/bengali";
 import {
   renderNcpCardToCanvas,
@@ -32,7 +33,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
       const canvas = canvasRef.current;
       if (!canvas) return;
       const verifyOrigin =
-        typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
+        typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
       const verifyUrl = `${verifyOrigin}/verify/${encodeURIComponent(member.application_id)}`;
 
       await renderNcpCardToCanvas(canvas, {
@@ -86,7 +87,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
 
   const handleCopyShareText = async () => {
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://ncpbakalia.vercel.app";
+      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
     const text = `আমি জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি (${getWardLabelBn(member.ward)})-এ অনুমোদিত সদস্য হিসেবে যুক্ত হয়েছি!\nসদস্য আইডি: ${member.application_id}\n${origin}/join`;
     try {
       await navigator.clipboard.writeText(text);

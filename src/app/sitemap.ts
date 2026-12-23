@@ -6,7 +6,8 @@ import {
   getPublishedPrograms,
 } from "@/lib/data/public-queries";
 import { getPublicVoterDemographics } from "@/lib/data/voter-demographics";
-import { getSiteUrl } from "@/lib/seo/site";
+import { buildOgImageUrl, getSiteUrl } from "@/lib/seo/site";
+import { isPdfAttachment } from "@/lib/utils/attachments";
 
 function safeDate(input?: string | null): Date | undefined {
   if (!input) return undefined;
@@ -100,6 +101,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: safeDate(article.updated_at || article.published_at || article.created_at),
       changeFrequency: "weekly",
       priority: 0.85,
+      ...(article.thumbnail_url && !isPdfAttachment(article.thumbnail_url)
+        ? { images: [buildOgImageUrl(article.thumbnail_url)] }
+        : {}),
     });
   }
 
@@ -109,6 +113,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: safeDate(notice.updated_at || notice.published_at || notice.created_at),
       changeFrequency: "weekly",
       priority: 0.8,
+      ...(notice.attachment_url && !isPdfAttachment(notice.attachment_url)
+        ? { images: [buildOgImageUrl(notice.attachment_url, "contain")] }
+        : {}),
     });
   }
 
@@ -118,6 +125,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: safeDate(program.updated_at || program.program_date || program.created_at),
       changeFrequency: "weekly",
       priority: 0.75,
+      ...(program.image_url && !isPdfAttachment(program.image_url)
+        ? { images: [buildOgImageUrl(program.image_url)] }
+        : {}),
     });
   }
 
@@ -127,6 +137,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: safeDate(img.created_at),
       changeFrequency: "monthly",
       priority: 0.7,
+      ...(img.image_url && !isPdfAttachment(img.image_url)
+        ? { images: [buildOgImageUrl(img.image_url)] }
+        : {}),
     });
   }
 

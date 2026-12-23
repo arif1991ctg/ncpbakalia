@@ -11,6 +11,18 @@ const nextConfig: NextConfig = {
         destination: "/",
         permanent: true,
       },
+      {
+        source: "/",
+        has: [{ type: "host", value: "ncpbakalia.vercel.app" }],
+        destination: "https://ncpbakalia.site/",
+        permanent: true,
+      },
+      {
+        source: "/:path((?!api/|\\.well-known/|sw\\.js).*)",
+        has: [{ type: "host", value: "ncpbakalia.vercel.app" }],
+        destination: "https://ncpbakalia.site/:path*",
+        permanent: true,
+      },
     ];
   },
   images: {

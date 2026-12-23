@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import * as webpush from "web-push";
+import { DEFAULT_SITE_HOST, DEFAULT_SITE_URL } from "@/lib/seo/site";
 
 export interface PushConfigStatus {
   isConfigured: boolean;
@@ -73,14 +74,17 @@ export function sanitizePushTargetUrl(rawUrl: string | null | undefined): string
   }
   try {
     const parsed = new URL(value);
-    const siteHost = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://ncpbakalia.vercel.app")
+    const siteHost = (process.env.NEXT_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL)
       .replace(/^https?:\/\//i, "")
       .replace(/\/.*$/, "")
       .toLowerCase();
+    const host = parsed.hostname.toLowerCase();
     if (
       (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-      (parsed.hostname.toLowerCase() === siteHost ||
-        parsed.hostname.toLowerCase() === "ncpbakalia.vercel.app")
+      (host === siteHost ||
+        host === DEFAULT_SITE_HOST ||
+        host === `www.${DEFAULT_SITE_HOST}` ||
+        host === "ncpbakalia.vercel.app")
     ) {
       return `${parsed.pathname}${parsed.search}`.slice(0, 240) || "/";
     }

@@ -1,3 +1,4 @@
+import { DEFAULT_SITE_HOST } from "@/lib/seo/site";
 import { optimizeCloudinaryUrl } from "@/lib/utils/images";
 
 export interface PhotocardPayload {
@@ -316,7 +317,7 @@ export async function renderPhotocardToCanvas(
   ctx.fillRect(0, footerY, W, 4);
 
   const host =
-    typeof window !== "undefined" ? window.location.host : "ncpbakalia.vercel.app";
+    typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST;
   ctx.fillStyle = "#FDE68A";
   ctx.font = `700 24px ${fontStack}`;
   ctx.fillText(
