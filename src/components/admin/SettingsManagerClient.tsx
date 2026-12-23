@@ -423,6 +423,7 @@ export function SettingsManagerClient({
                         <option value="super_admin">সুপার এডমিন</option>
                       )}
                       <option value="admin">এডমিন</option>
+                      <option value="treasurer">কোষাধ্যক্ষ</option>
                       <option value="office_secretary">দপ্তর সম্পাদক</option>
                       <option value="press_secretary">প্রচার ও প্রকাশনা সম্পাদক</option>
                       <option value="editor">সম্পাদক</option>

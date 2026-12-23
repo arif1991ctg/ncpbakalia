@@ -45,9 +45,9 @@ function parseScannedQrTarget(rawValue: string): string | null {
   const clean = rawValue.trim();
   if (!clean) return null;
 
-  // Accept direct NCP Card IDs (new NCP-L01 / NCP-264K9M and legacy NCP-BKL-*)
+  // Accept direct NCP Card IDs (new NCP-L01 / NCP-264K9M / NCP-TR-260001 and legacy NCP-BKL-*)
   const upper = clean.toUpperCase();
-  if (/^(?:NCP-L\d+|NCP-\d{2}[A-Z0-9]{4,6}|NCP-BKL-(?:\d{4}-[A-Z0-9]{4,10}|L-\d+))$/.test(upper)) {
+  if (/^(?:NCP-L\d+|NCP-TR-\d{4,}|NCP-\d{2}[A-Z0-9]{4,6}|NCP-BKL-(?:\d{4}-[A-Z0-9]{4,10}|L-\d+))$/.test(upper)) {
     return `/verify/${encodeURIComponent(upper)}`;
   }
 

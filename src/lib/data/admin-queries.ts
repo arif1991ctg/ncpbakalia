@@ -398,12 +398,14 @@ export async function getAdminShellBadges(options: {
   includePending: boolean;
   includeMessages: boolean;
   includeMembership?: boolean;
+  includeTreasuryApproval?: boolean;
 }): Promise<{
   pendingCount: number;
   pendingContentCount: number;
   pendingAuthCount: number;
   unreadMessagesCount: number;
   pendingMembershipCount: number;
+  treasuryPendingCount: number;
 }> {
   if (!getFirebaseAdminConfig().isConfigured) {
     return {
@@ -412,6 +414,7 @@ export async function getAdminShellBadges(options: {
       pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
+      treasuryPendingCount: 0,
     };
   }
   const db = getAdminFirestore();
@@ -422,6 +425,7 @@ export async function getAdminShellBadges(options: {
       pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
+      treasuryPendingCount: 0,
     };
   }
 
@@ -452,16 +456,27 @@ export async function getAdminShellBadges(options: {
           .then((s) => s.docs.filter((d) => !d.data().is_deleted).length)
       : Promise.resolve(0);
 
+    const treasuryPromise = options.includeTreasuryApproval
+      ? db
+          .collection("treasury_transactions")
+          .where("status", "==", "pending_approval")
+          .count()
+          .get()
+          .then((s) => Number(s.data().count ?? 0))
+      : Promise.resolve(0);
+
     const [
       pendingContentCount,
       pendingAuthCount,
       unreadMessagesCount,
       pendingMembershipCount,
+      treasuryPendingCount,
     ] = await Promise.all([
       pendingContentPromise,
       pendingAuthPromise,
       messagesPromise,
       membershipPromise,
+      treasuryPromise,
     ]);
 
     return {
@@ -470,6 +485,7 @@ export async function getAdminShellBadges(options: {
       pendingAuthCount,
       unreadMessagesCount,
       pendingMembershipCount,
+      treasuryPendingCount,
     };
   } catch {
     return {
@@ -478,6 +494,7 @@ export async function getAdminShellBadges(options: {
       pendingAuthCount: 0,
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
+      treasuryPendingCount: 0,
     };
   }
 }

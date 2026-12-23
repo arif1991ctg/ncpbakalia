@@ -29,6 +29,8 @@ import {
   FileImage,
   QrCode,
   SearchCheck,
+  Landmark,
+  Printer,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
@@ -56,7 +58,12 @@ interface NavGroup {
 
 export function AdminShell({
   profile,
-  badges = { pendingCount: 0, unreadMessagesCount: 0, pendingMembershipCount: 0 },
+  badges = {
+    pendingCount: 0,
+    unreadMessagesCount: 0,
+    pendingMembershipCount: 0,
+    treasuryPendingCount: 0,
+  },
   children,
 }: {
   profile: AdminProfile;
@@ -64,6 +71,7 @@ export function AdminShell({
     pendingCount: number;
     unreadMessagesCount: number;
     pendingMembershipCount?: number;
+    treasuryPendingCount?: number;
   };
   children: React.ReactNode;
 }) {
@@ -84,6 +92,8 @@ export function AdminShell({
   const canUsers = hasPermission(profile, "users");
   const canSettings = hasPermission(profile, "settings");
   const canVoterList = hasPermission(profile, "voter_list");
+  const canTreasury = hasPermission(profile, "treasury");
+  const isTreasurer = role === "treasurer";
   const isSuperAdmin = isSuperAdminSubject(profile);
 
   const displayDesignation =
@@ -96,12 +106,42 @@ export function AdminShell({
       items: [
         {
           href: "/admin",
-          label: canApprove ? "ড্যাশবোর্ড ও অনুমোদন" : "আমার ড্যাশবোর্ড",
+          label: isTreasurer
+            ? "কোষাধ্যক্ষ ড্যাশবোর্ড"
+            : canApprove
+              ? "ড্যাশবোর্ড ও অনুমোদন"
+              : "আমার ড্যাশবোর্ড",
           shortLabel: "ড্যাশবোর্ড",
           icon: LayoutDashboard,
           allowed: true,
-          badge: canApprove ? badges.pendingCount : 0,
+          badge: canApprove
+            ? badges.pendingCount
+            : isTreasurer
+              ? badges.treasuryPendingCount ?? 0
+              : 0,
           badgeTone: "amber",
+        },
+      ],
+    },
+    {
+      id: "treasury",
+      title: "আর্থিক ও কোষাধ্যক্ষ",
+      items: [
+        {
+          href: "/admin/treasury",
+          label: "তহবিল, চাঁদা ও লেজার",
+          shortLabel: "তহবিল",
+          icon: Landmark,
+          allowed: canTreasury,
+          badge: isSuperAdmin ? (badges.treasuryPendingCount ?? 0) : 0,
+          badgeTone: "amber",
+        },
+        {
+          href: "/admin/treasury/report",
+          label: "অডিট প্রতিবেদন (PDF)",
+          shortLabel: "রিপোর্ট",
+          icon: Printer,
+          allowed: canTreasury,
         },
       ],
     },
@@ -135,7 +175,7 @@ export function AdminShell({
           label: "ফটোকার্ড মেকার",
           shortLabel: "ফটোকার্ড",
           icon: FileImage,
-          allowed: true,
+          allowed: !isTreasurer,
         },
         {
           href: "/admin/gallery",

@@ -5,11 +5,21 @@ import {
   getInterestLabelBn,
   getWardLabelBn,
 } from "@/lib/membership/validation";
-import type { CommitteeMember, MembershipStatus } from "@/types/database";
+import {
+  formatBdt,
+  getTreasuryCategoryLabelBn,
+  getTreasuryWardLabelBn,
+} from "@/lib/treasury/constants";
+import type {
+  CommitteeMember,
+  MembershipStatus,
+  TreasuryTransaction,
+} from "@/types/database";
 
 export type VerificationState =
   | "verified_member"
   | "verified_leader"
+  | "verified_receipt"
   | "pending_member"
   | "revoked"
   | "not_found";
@@ -17,7 +27,7 @@ export type VerificationState =
 export interface CardVerificationResult {
   state: VerificationState;
   isValid: boolean;
-  cardType: "member" | "leader" | "unknown";
+  cardType: "member" | "leader" | "receipt" | "unknown";
   memberId: string;
   fullName: string | null;
   designation: string | null;
@@ -26,6 +36,15 @@ export interface CardVerificationResult {
   issuedAt: string | null;
   verifiedAt: string;
   statusMessageBn: string;
+  receiptDetails?: {
+    amountFormatted: string;
+    categoryLabel: string;
+    accountName: string;
+    wardLabel: string;
+    collectorName: string;
+    transactionDate: string;
+    partyName: string | null;
+  };
 }
 
 const VERIFY_CACHE_PROFILE = {
@@ -258,6 +277,93 @@ async function readCachedVerificationRecord(
     };
   }
 
+  // 3. Digital Treasury Money Receipt Verification (NCP-TR-260001 etc.)
+  if (/^NCP-TR-\d{4,}$/.test(code)) {
+    const txSnap = await db
+      .collection("treasury_transactions")
+      .where("receipt_no", "==", code)
+      .limit(1)
+      .get();
+
+    if (txSnap.empty) {
+      return {
+        state: "not_found",
+        isValid: false,
+        cardType: "receipt",
+        memberId: code,
+        fullName: null,
+        designation: null,
+        unitLabel: null,
+        photoUrl: null,
+        issuedAt: null,
+        statusMessageBn: "এই রসিদ নম্বরের কোনো আর্থিক রেকর্ড খুঁজে পাওয়া যায়নি।",
+      };
+    }
+
+    const tx = txSnap.docs[0]!.data() as Omit<TreasuryTransaction, "id">;
+    if (tx.status === "voided" || tx.status === "rejected" || tx.is_reversed) {
+      return {
+        state: "revoked",
+        isValid: false,
+        cardType: "receipt",
+        memberId: tx.receipt_no,
+        fullName: tx.title,
+        designation: null,
+        unitLabel: null,
+        photoUrl: null,
+        issuedAt: tx.reversed_at || tx.voided_at || tx.updated_at,
+        statusMessageBn: tx.is_reversed
+          ? `সতর্কতা: এই রসিদটি রিভার্সাল এন্ট্রি (${tx.reversed_by_receipt_no}) দ্বারা সমন্বয় করা হয়েছে (কার্যকর নয়)।`
+          : "সতর্কতা: এই আর্থিক রসিদ/ভাউচারটি বাতিল (Void/Rejected) করা হয়েছে।",
+      };
+    }
+
+    if (tx.status === "pending_approval") {
+      return {
+        state: "pending_member",
+        isValid: false,
+        cardType: "receipt",
+        memberId: tx.receipt_no,
+        fullName: `${getTreasuryCategoryLabelBn(tx.category)} (${formatBdt(tx.amount)})`,
+        designation: tx.title,
+        unitLabel: getTreasuryWardLabelBn(tx.ward),
+        photoUrl: null,
+        issuedAt: tx.created_at,
+        statusMessageBn:
+          "এই ভাউচারটি সুপার এডমিনের অনুমোদনের অপেক্ষায় রয়েছে (এখনো চূড়ান্ত নয়)।",
+      };
+    }
+
+    // Never expose party mobile numbers on public QR receipt verify
+    return {
+      state: "verified_receipt",
+      isValid: true,
+      cardType: "receipt",
+      memberId: tx.receipt_no,
+      fullName: formatBdt(tx.amount),
+      designation: tx.is_reversal
+        ? `রিভার্সাল সমন্বয় (মূল: ${tx.reversal_of_receipt_no})`
+        : getTreasuryCategoryLabelBn(tx.category),
+      unitLabel: getTreasuryWardLabelBn(tx.ward),
+      photoUrl: null,
+      issuedAt: tx.transaction_date || tx.created_at,
+      statusMessageBn: tx.is_reversal
+        ? `অডিট রিভার্সাল সমন্বয় রসিদ (মূল রসিদ: ${tx.reversal_of_receipt_no})।`
+        : "বৈধ ও নথিভুক্ত আর্থিক রসিদ — কোষাধ্যক্ষ দপ্তর, এনসিপি বাকলিয়া থানা কমিটি।",
+      receiptDetails: {
+        amountFormatted: formatBdt(tx.amount),
+        categoryLabel: tx.is_reversal
+          ? `রিভার্সাল সমন্বয় (মূল: ${tx.reversal_of_receipt_no})`
+          : getTreasuryCategoryLabelBn(tx.category),
+        accountName: tx.account_name,
+        wardLabel: getTreasuryWardLabelBn(tx.ward),
+        collectorName: tx.created_by_name,
+        transactionDate: tx.transaction_date,
+        partyName: tx.party_name ?? null,
+      },
+    };
+  }
+
   return {
     state: "not_found",
     isValid: false,
@@ -269,7 +375,7 @@ async function readCachedVerificationRecord(
     photoUrl: null,
     issuedAt: null,
     statusMessageBn:
-      "সঠিক কার্ড/সদস্য আইডি দিন (যেমন: NCP-264K9M অথবা NCP-L01)।",
+      "সঠিক কার্ড/রসিদ আইডি দিন (যেমন: NCP-264K9M, NCP-L01 অথবা NCP-TR-260001)।",
   };
 }
 

@@ -2,7 +2,7 @@ import React, { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { hasPermission } from "@/lib/auth/permissions";
-import { requireAdmin } from "@/lib/data/admin-auth";
+import { isSuperAdmin, requireAdmin } from "@/lib/data/admin-auth";
 import { getAdminShellBadges } from "@/lib/data/admin-queries";
 import { AdminShell } from "@/components/admin/AdminShell";
 
@@ -22,6 +22,7 @@ async function AuthenticatedAdminShell({
     includePending: hasPermission(session.profile, "approve_publish"),
     includeMessages: hasPermission(session.profile, "messages"),
     includeMembership: hasPermission(session.profile, "membership"),
+    includeTreasuryApproval: isSuperAdmin(session.profile),
   });
 
   return (

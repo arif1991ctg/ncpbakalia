@@ -2,6 +2,7 @@ import type { AdminPermissions } from "@/lib/auth/permissions";
 
 export type AdminRole =
   | "super_admin"
+  | "treasurer"
   | "admin"
   | "office_secretary"
   | "press_secretary"
@@ -446,4 +447,120 @@ export interface QueryResult<T> {
   data: T;
   error: string | null;
   isConfigured: boolean;
+}
+
+export type TreasuryAccountType = "cash" | "bkash" | "nagad" | "bank" | "other";
+export type TreasuryTransactionType = "income" | "expense" | "transfer";
+export type TreasuryTransactionStatus =
+  | "posted"
+  | "pending_approval"
+  | "voided"
+  | "rejected";
+
+export interface TreasuryAccount {
+  id: string;
+  name: string;
+  account_type: TreasuryAccountType;
+  holder_label: string | null;
+  account_number_masked: string | null;
+  current_balance: number;
+  opening_balance: number;
+  is_active: boolean;
+  display_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TreasuryTransaction {
+  id: string;
+  receipt_no: string;
+  type: TreasuryTransactionType;
+  status: TreasuryTransactionStatus;
+  amount: number;
+  category: string;
+  title: string;
+  notes: string | null;
+  account_id: string;
+  account_name: string;
+  target_account_id: string | null;
+  target_account_name: string | null;
+  party_name: string | null;
+  party_mobile: string | null;
+  party_role: "leader" | "member" | "donor" | "vendor" | null;
+  linked_person_type: "leader" | "member" | null;
+  linked_person_id: string | null;
+  ward: string | null;
+  billing_month: string | null;
+  program_tag: string | null;
+  payment_ref: string | null;
+  attachment_url: string | null;
+  transaction_date: string;
+  month_key: string;
+  is_reversal?: boolean;
+  reversal_of_tx_id?: string | null;
+  reversal_of_receipt_no?: string | null;
+  reversal_of_type?: TreasuryTransactionType | null;
+  is_reversed?: boolean;
+  reversed_by_tx_id?: string | null;
+  reversed_by_receipt_no?: string | null;
+  reversal_reason?: string | null;
+  reversed_at?: string | null;
+  reversed_by_name?: string | null;
+  void_reason: string | null;
+  voided_at: string | null;
+  voided_by_name: string | null;
+  created_by_id: string;
+  created_by_name: string;
+  created_by_role: AdminRole;
+  approved_by_id: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TreasurySettings {
+  id: string;
+  expense_approval_threshold: number;
+  require_voucher_above: number;
+  default_monthly_dues: number;
+  locked_months: string[];
+  next_receipt_seq: number;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+export interface TreasuryAuditLog {
+  id: string;
+  action:
+    | "income_posted"
+    | "expense_posted"
+    | "expense_queued"
+    | "transfer_posted"
+    | "tx_approved"
+    | "tx_rejected"
+    | "tx_voided"
+    | "tx_reversed"
+    | "account_saved"
+    | "month_locked"
+    | "month_unlocked"
+    | "settings_updated";
+  target_id: string | null;
+  receipt_no: string | null;
+  amount: number | null;
+  summary: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  created_at: string;
+}
+
+export interface TreasuryRosterPerson {
+  id: string;
+  kind: "leader" | "member";
+  name: string;
+  designationOrUnit: string;
+  ward: string;
+  mobile: string | null;
+  code: string | null;
 }

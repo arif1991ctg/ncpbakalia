@@ -40,6 +40,8 @@ function getRoleBadgeClass(role: AdminRole): string {
   switch (role) {
     case "super_admin":
       return "bg-[#E63946]/12 text-[#C81E2B] border border-[#E63946]/25";
+    case "treasurer":
+      return "bg-amber-50 text-amber-900 border border-amber-300";
     case "admin":
       return "bg-[#006A4E]/12 text-[#006A4E] border border-[#006A4E]/25";
     case "office_secretary":

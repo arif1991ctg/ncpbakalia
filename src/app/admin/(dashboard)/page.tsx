@@ -25,6 +25,7 @@ import {
   UserPlus,
   FileImage,
   SearchCheck,
+  Landmark,
 } from "lucide-react";
 import {
   canAccessGallery,
@@ -32,6 +33,7 @@ import {
   canAccessNews,
   canAccessNoticesPrograms,
   canAccessTicker,
+  canAccessTreasury,
   canApproveContent,
   canManageHero,
   canManageMembers,
@@ -40,6 +42,7 @@ import {
   canAccessVoterList,
   canManageUsers,
   getRoleLabelBn,
+  isTreasurerRole,
   requireAdmin,
 } from "@/lib/data/admin-auth";
 import {
@@ -47,8 +50,14 @@ import {
   getPendingApprovalsList,
 } from "@/lib/data/admin-queries";
 import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
+import {
+  getAdminTreasuryBundle,
+  getAdminTreasuryOverviewSnapshot,
+} from "@/lib/data/treasury-queries";
 import { PendingApprovalsPanel } from "@/components/admin/PendingApprovalsPanel";
 import { PendingAuthRequestsPanel } from "@/components/admin/PendingAuthRequestsPanel";
+import { TreasuryManagerClient } from "@/components/admin/TreasuryManagerClient";
+import { formatBdt } from "@/lib/treasury/constants";
 import {
   formatBengaliDate,
   getDayMonthPartsBn,
@@ -67,16 +76,54 @@ async function DashboardOverviewContent({
   const isApprover = canApproveContent(profile);
   const displayDesignation =
     profile.designation?.trim() || getRoleLabelBn(role);
+  const hasTreasuryAccess = canAccessTreasury(profile);
+
+  // Dedicated Unique Treasury Dashboard Experience for Treasurer Login
+  if (isTreasurerRole(profile) && hasTreasuryAccess) {
+    const [treasuryBundle, resolvedSp] = await Promise.all([
+      getAdminTreasuryBundle(),
+      searchParamsPromise,
+    ]);
+    return (
+      <div className="space-y-4 sm:space-y-5">
+        {resolvedSp?.error === "forbidden" && (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-[#E63946]/30 bg-red-50 px-4 py-3 text-xs text-red-900 sm:text-sm">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E63946]" />
+            <div>
+              <p className="font-bold">এই বিভাগে প্রবেশের অনুমতি নেই</p>
+              <p className="mt-0.5 text-[11px] text-red-800">
+                আপনার অ্যাকাউন্টটি শুধুমাত্র কোষাধ্যক্ষ ও আর্থিক তহবিল ব্যবস্থাপনার জন্য নির্ধারিত।
+              </p>
+            </div>
+          </div>
+        )}
+        <TreasuryManagerClient
+          bundle={treasuryBundle}
+          isSuperAdmin={false}
+          currentUserName={profile.full_name}
+          initialTab="overview"
+        />
+      </div>
+    );
+  }
 
   const todayBn = formatBengaliDate(new Date(), { includeWeekday: true });
 
-  const [stats, pendingItems, pendingAuthRequests, resolvedSearchParams] =
-    await Promise.all([
-      getAdminAnalyticsSummary(),
-      isApprover ? getPendingApprovalsList() : Promise.resolve([]),
-      isApprover ? getPendingAuthorizationRequests() : Promise.resolve([]),
-      searchParamsPromise,
-    ]);
+  const [
+    stats,
+    pendingItems,
+    pendingAuthRequests,
+    resolvedSearchParams,
+    treasurySnapshot,
+  ] = await Promise.all([
+    getAdminAnalyticsSummary(),
+    isApprover ? getPendingApprovalsList() : Promise.resolve([]),
+    isApprover ? getPendingAuthorizationRequests() : Promise.resolve([]),
+    searchParamsPromise,
+    hasTreasuryAccess
+      ? getAdminTreasuryOverviewSnapshot()
+      : Promise.resolve(null),
+  ]);
   const totalPendingAuthorizations =
     pendingItems.length + pendingAuthRequests.length;
 
@@ -203,6 +250,14 @@ async function DashboardOverviewContent({
       icon: SearchCheck,
       tone: "bg-amber-50 text-[#004D38]",
       allowed: canAccessVoterList(profile),
+    },
+    {
+      title: "কোষাধ্যক্ষ ও তহবিল",
+      desc: "আয়-ব্যয়, চাঁদা ও অডিট",
+      href: "/admin/treasury",
+      icon: Landmark,
+      tone: "bg-amber-50 text-amber-800",
+      allowed: hasTreasuryAccess,
     },
     {
       title: "কমিটি ও নেতৃবৃন্দ",
@@ -458,6 +513,38 @@ async function DashboardOverviewContent({
 
           <PendingAuthRequestsPanel items={pendingAuthRequests} />
           <PendingApprovalsPanel items={pendingItems} />
+
+          {treasurySnapshot && treasurySnapshot.isConfigured && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-[linear-gradient(120deg,#FFFBEB_0%,#F8FBFA_100%)] px-4 py-3 shadow-2xs sm:px-5">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#004D38] text-amber-300">
+                  <Landmark className="h-5 w-5" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
+                    <span>সাংগঠনিক তহবিল ও কোষাধ্যক্ষ</span>
+                    {treasurySnapshot.pendingApprovalCount > 0 && (
+                      <span className="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-950 ring-1 ring-amber-400">
+                        {toBengaliDigits(treasurySnapshot.pendingApprovalCount)}টি ব্যয় অনুমোদন বাকি ({formatBdt(treasurySnapshot.pendingApprovalAmount)})
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-600">
+                    মোট স্থিতি: <strong className="font-mono text-[#004D38]">{formatBdt(treasurySnapshot.totalBalance)}</strong> • চলতি মাসের আয়:{" "}
+                    <strong className="font-mono text-emerald-700">{formatBdt(treasurySnapshot.monthIncome)}</strong> • ব্যয়:{" "}
+                    <strong className="font-mono text-rose-700">{formatBdt(treasurySnapshot.monthExpense)}</strong>
+                  </div>
+                </div>
+              </div>
+              <Link
+                href="/admin/treasury"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#004D38] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003A2A]"
+              >
+                <span>তহবিল ও অনুমোদন দেখুন</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       )}
 

@@ -24,6 +24,7 @@ export interface AdminSession {
 
 export const ROLE_LABELS_BN: Record<AdminRole, string> = {
   super_admin: "সুপার এডমিন",
+  treasurer: "কোষাধ্যক্ষ",
   admin: "এডমিন",
   office_secretary: "দপ্তর সম্পাদক",
   press_secretary: "প্রচার ও প্রকাশনা সম্পাদক",
@@ -211,6 +212,17 @@ export function canManageMembership(subject: PermissionSubject): boolean {
 
 export function canAccessVoterList(subject: PermissionSubject): boolean {
   return hasPermission(subject, "voter_list");
+}
+
+export function canAccessTreasury(subject: PermissionSubject): boolean {
+  return hasPermission(subject, "treasury");
+}
+
+export function isTreasurerRole(
+  subject: Pick<AdminProfile, "role"> | AdminRole
+): boolean {
+  const role = typeof subject === "string" ? subject : subject.role;
+  return role === "treasurer";
 }
 
 export function canViewSensitiveMembershipIdentity(

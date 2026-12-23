@@ -9,6 +9,7 @@ export type AdminPermissionKey =
   | "messages"
   | "membership"
   | "voter_list"
+  | "treasury"
   | "hero"
   | "settings"
   | "approve_publish"
@@ -62,6 +63,11 @@ export const ADMIN_PERMISSION_LIST: Array<{
     description: "ইসি ভোটার তালিকায় স্মার্ট সার্চ, স্লিপ প্রিন্ট ও সদস্য মিল দেখা (সুপার এডমিন অনুমোদিত)",
   },
   {
+    key: "treasury",
+    label: "কোষাধ্যক্ষ ও আর্থিক তহবিল",
+    description: "আয়-ব্যয় লেজার, মাসিক চাঁদা, ওয়ালেট, ডিজিটাল রসিদ ও অডিট রিপোর্ট",
+  },
+  {
     key: "hero",
     label: "হিরো ব্যানার",
     description: "হোমপেজের প্রধান ব্যানার ও ছবি পরিবর্তন",
@@ -92,6 +98,7 @@ export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
   messages: true,
   membership: true,
   voter_list: true,
+  treasury: true,
   hero: true,
   settings: true,
   approve_publish: true,
@@ -100,6 +107,21 @@ export const ALL_TRUE_PERMISSIONS: AdminPermissions = {
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
   super_admin: { ...ALL_TRUE_PERMISSIONS },
+  treasurer: {
+    members: false,
+    news: false,
+    notices_programs: false,
+    ticker: false,
+    gallery: false,
+    messages: false,
+    membership: false,
+    voter_list: false,
+    treasury: true,
+    hero: false,
+    settings: false,
+    approve_publish: false,
+    users: false,
+  },
   admin: {
     members: true,
     news: true,
@@ -109,6 +131,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     messages: true,
     membership: true,
     voter_list: false,
+    treasury: false,
     hero: true,
     settings: true,
     approve_publish: false,
@@ -123,6 +146,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     messages: true,
     membership: false,
     voter_list: false,
+    treasury: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -137,6 +161,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     messages: false,
     membership: false,
     voter_list: false,
+    treasury: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -151,6 +176,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<AdminRole, AdminPermissions> = {
     messages: false,
     membership: false,
     voter_list: false,
+    treasury: false,
     hero: false,
     settings: false,
     approve_publish: false,
@@ -226,6 +252,13 @@ export const ROLE_META_OPTIONS: Array<{
     label: "সুপার এডমিন",
     defaultDesignation: "সুপার এডমিন",
     description: "সর্বোচ্চ ক্ষমতা + সকল ইউজার ও সুপার এডমিন অ্যাকাউন্ট নিয়ন্ত্রণ",
+  },
+  {
+    value: "treasurer",
+    label: "কোষাধ্যক্ষ",
+    defaultDesignation: "কোষাধ্যক্ষ",
+    description:
+      "স্বতন্ত্র আর্থিক তহবিল ড্যাশবোর্ড: আয়-ব্যয় ভাউচার, মাসিক চাঁদা, ডিজিটাল রসিদ ও অডিট রিপোর্ট",
   },
   {
     value: "admin",

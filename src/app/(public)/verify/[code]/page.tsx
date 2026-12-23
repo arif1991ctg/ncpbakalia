@@ -144,7 +144,10 @@ function VerificationResult({
   }
 
   const isVerified =
-    result.state === "verified_member" || result.state === "verified_leader";
+    result.state === "verified_member" ||
+    result.state === "verified_leader" ||
+    result.state === "verified_receipt";
+  const isReceipt = result.state === "verified_receipt" && result.receiptDetails;
   const isPending = result.state === "pending_member";
   const isRevoked = result.state === "revoked";
   const verifyStamp = formatBengaliDate(result.verifiedAt, { includeTime: true });
@@ -176,7 +179,7 @@ function VerificationResult({
               <Check className="h-7 w-7 stroke-[3]" />
             </div>
             <h1 className="mt-2.5 text-xl font-black tracking-tight text-[#064E3B] sm:text-2xl">
-              যাচাইকৃত পরিচয়পত্র
+              {isReceipt ? "যাচাইকৃত আর্থিক রসিদ" : "যাচাইকৃত পরিচয়পত্র"}
             </h1>
             <div className="mt-1 inline-flex items-center gap-1.5 rounded border border-emerald-700/30 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold tracking-widest text-emerald-800 uppercase">
               <BadgeCheck className="h-3.5 w-3.5" />
@@ -184,56 +187,99 @@ function VerificationResult({
             </div>
           </div>
 
-          {/* Passport-Style Identity Block */}
-          <div className="mx-4 flex items-center gap-3.5 rounded-lg border border-slate-200 bg-[#F8FBFA] p-3">
-            <div className="h-20 w-[72px] shrink-0 overflow-hidden rounded-md border border-slate-300 bg-white shadow-2xs">
-              {result.photoUrl ? (
-                <Image
-                  src={result.photoUrl}
-                  alt={result.fullName ?? "Verified portrait"}
-                  width={144}
-                  height={160}
-                  unoptimized
-                  className="h-full w-full object-cover object-top"
+          {isReceipt && result.receiptDetails ? (
+            <div className="mx-4 mt-1 overflow-hidden rounded-lg border border-slate-200/90 bg-white/90">
+              <LedgerRow label="রসিদ নং" value={result.memberId} mono />
+              <LedgerRow
+                label="পরিমাণ"
+                value={result.receiptDetails.amountFormatted}
+                mono
+                tone="green"
+              />
+              <LedgerRow
+                label="খাত"
+                value={result.receiptDetails.categoryLabel}
+              />
+              {result.receiptDetails.partyName && (
+                <LedgerRow
+                  label="প্রদানকারী/প্রাপক"
+                  value={result.receiptDetails.partyName}
                 />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-[#004D38] text-xl font-black text-white">
-                  {getInitials(result.fullName)}
+              )}
+              <LedgerRow
+                label="ওয়ালেট"
+                value={result.receiptDetails.accountName}
+              />
+              <LedgerRow
+                label="ইউনিট"
+                value={result.receiptDetails.wardLabel}
+              />
+              <LedgerRow
+                label="গ্রহণকারী"
+                value={result.receiptDetails.collectorName}
+              />
+              <LedgerRow
+                label="লেনদেন তারিখ"
+                value={formatBengaliDate(result.receiptDetails.transactionDate)}
+              />
+              <LedgerRow label="যাচাইয়ের সময়" value={verifyStamp} />
+            </div>
+          ) : (
+            <>
+              {/* Passport-Style Identity Block */}
+              <div className="mx-4 flex items-center gap-3.5 rounded-lg border border-slate-200 bg-[#F8FBFA] p-3">
+                <div className="h-20 w-[72px] shrink-0 overflow-hidden rounded-md border border-slate-300 bg-white shadow-2xs">
+                  {result.photoUrl ? (
+                    <Image
+                      src={result.photoUrl}
+                      alt={result.fullName ?? "Verified portrait"}
+                      width={144}
+                      height={160}
+                      unoptimized
+                      className="h-full w-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-[#004D38] text-xl font-black text-white">
+                      {getInitials(result.fullName)}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-            <div className="min-w-0 flex-1 text-left">
-              <h2 className="text-lg font-black leading-snug text-[#0B2E22]">
-                {result.fullName}
-              </h2>
-              {result.designation && (
-                <p className="mt-0.5 text-xs font-bold text-[#006A4E] sm:text-sm">
-                  {result.designation}
-                </p>
-              )}
-              {result.unitLabel && (
-                <p className="mt-0.5 text-xs font-medium text-slate-600">
-                  {result.unitLabel}
-                </p>
-              )}
-            </div>
-          </div>
+                <div className="min-w-0 flex-1 text-left">
+                  <h2 className="text-lg font-black leading-snug text-[#0B2E22]">
+                    {result.fullName}
+                  </h2>
+                  {result.designation && (
+                    <p className="mt-0.5 text-xs font-bold text-[#006A4E] sm:text-sm">
+                      {result.designation}
+                    </p>
+                  )}
+                  {result.unitLabel && (
+                    <p className="mt-0.5 text-xs font-medium text-slate-600">
+                      {result.unitLabel}
+                    </p>
+                  )}
+                </div>
+              </div>
 
-          {/* Official Verification Record Table */}
-          <div className="mx-4 mt-3.5 overflow-hidden rounded-lg border border-slate-200/90 bg-white/90">
-            <LedgerRow label="আইডি নম্বর" value={result.memberId} mono />
-            <LedgerRow
-              label="ধরন"
-              value={
-                result.state === "verified_leader"
-                  ? "কমিটি নেতৃত্ব"
-                  : "অনুমোদিত সদস্য"
-              }
-            />
-            <LedgerRow label="অবস্থা" value="বৈধ ও সক্রিয়" tone="green" />
-            {issuedStamp && <LedgerRow label="ইস্যু / হালনাগাদ" value={issuedStamp} />}
-            <LedgerRow label="যাচাইয়ের সময়" value={verifyStamp} />
-          </div>
+              {/* Official Verification Record Table */}
+              <div className="mx-4 mt-3.5 overflow-hidden rounded-lg border border-slate-200/90 bg-white/90">
+                <LedgerRow label="আইডি নম্বর" value={result.memberId} mono />
+                <LedgerRow
+                  label="ধরন"
+                  value={
+                    result.state === "verified_leader"
+                      ? "কমিটি নেতৃত্ব"
+                      : "অনুমোদিত সদস্য"
+                  }
+                />
+                <LedgerRow label="অবস্থা" value="বৈধ ও সক্রিয়" tone="green" />
+                {issuedStamp && (
+                  <LedgerRow label="ইস্যু / হালনাগাদ" value={issuedStamp} />
+                )}
+                <LedgerRow label="যাচাইয়ের সময়" value={verifyStamp} />
+              </div>
+            </>
+          )}
 
           {/* Subtle Seal Line */}
           <div className="mt-3 flex items-center justify-center gap-1.5 px-4 text-[10px] font-semibold text-slate-500">
