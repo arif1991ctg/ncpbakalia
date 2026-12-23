@@ -1,13 +1,16 @@
 import React, { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import { requirePermission } from "@/lib/data/admin-auth";
-import { isSuperAdmin } from "@/lib/data/admin-auth";
+import {
+  getRoleLabelBn,
+  isTreasurerRole,
+  requirePermission,
+} from "@/lib/data/admin-auth";
 import { getAdminTreasuryBundle } from "@/lib/data/treasury-queries";
 import { TreasuryManagerClient } from "@/components/admin/TreasuryManagerClient";
 
 export const metadata: Metadata = {
-  title: "কোষাধ্যক্ষ ও তহবিল ব্যবস্থাপনা",
+  title: "কোষাধ্যক্ষ ও তহবিল",
   robots: { index: false, follow: false },
 };
 
@@ -22,11 +25,15 @@ async function TreasuryAdminContent({
     searchParamsPromise,
   ]);
   const bundle = await getAdminTreasuryBundle();
+  const canEdit = isTreasurerRole(session.profile);
 
   return (
     <TreasuryManagerClient
       bundle={bundle}
-      isSuperAdmin={isSuperAdmin(session.profile)}
+      canEdit={canEdit}
+      viewerRoleLabel={
+        session.profile.designation?.trim() || getRoleLabelBn(session.profile.role)
+      }
       currentUserName={session.profile.full_name}
       initialTab={sp?.tab}
       initialEntryMode={sp?.mode}

@@ -99,7 +99,8 @@ async function DashboardOverviewContent({
         )}
         <TreasuryManagerClient
           bundle={treasuryBundle}
-          isSuperAdmin={false}
+          canEdit={true}
+          viewerRoleLabel={displayDesignation}
           currentUserName={profile.full_name}
           initialTab="overview"
         />
@@ -253,10 +254,10 @@ async function DashboardOverviewContent({
     },
     {
       title: "কোষাধ্যক্ষ ও তহবিল",
-      desc: "আয়-ব্যয়, চাঁদা ও অডিট",
+      desc: "আয়-ব্যয়, চাঁদা ও অডিট (দেখুন)",
       href: "/admin/treasury",
       icon: Landmark,
-      tone: "bg-amber-50 text-amber-800",
+      tone: "bg-emerald-50 text-[#006A4E]",
       allowed: hasTreasuryAccess,
     },
     {
@@ -515,34 +516,56 @@ async function DashboardOverviewContent({
           <PendingApprovalsPanel items={pendingItems} />
 
           {treasurySnapshot && treasurySnapshot.isConfigured && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-[linear-gradient(120deg,#FFFBEB_0%,#F8FBFA_100%)] px-4 py-3 shadow-2xs sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-gradient-to-r from-[#ECFDF5] via-[#F0FDFA] to-[#FFFBEB] px-4 py-3.5 shadow-2xs sm:px-5">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#004D38] text-amber-300">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#022C22] to-[#006A4E] text-amber-300 shadow-xs">
                   <Landmark className="h-5 w-5" />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
-                    <span>সাংগঠনিক তহবিল ও কোষাধ্যক্ষ</span>
-                    {treasurySnapshot.pendingApprovalCount > 0 && (
-                      <span className="rounded-full bg-amber-400/25 px-2 py-0.5 text-[10px] font-black text-amber-950 ring-1 ring-amber-400">
-                        {toBengaliDigits(treasurySnapshot.pendingApprovalCount)}টি ব্যয় অনুমোদন বাকি ({formatBdt(treasurySnapshot.pendingApprovalAmount)})
-                      </span>
-                    )}
+                    <span>কোষাধ্যক্ষ ও তহবিল সারসংক্ষেপ</span>
+                    <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                      শুধুমাত্র দেখুন
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-600">
-                    মোট স্থিতি: <strong className="font-mono text-[#004D38]">{formatBdt(treasurySnapshot.totalBalance)}</strong> • চলতি মাসের আয়:{" "}
-                    <strong className="font-mono text-emerald-700">{formatBdt(treasurySnapshot.monthIncome)}</strong> • ব্যয়:{" "}
-                    <strong className="font-mono text-rose-700">{formatBdt(treasurySnapshot.monthExpense)}</strong>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600">
+                    <span>
+                      মোট তহবিল:{" "}
+                      <strong className="font-mono text-[#004D38]">
+                        {formatBdt(treasurySnapshot.totalBalance)}
+                      </strong>
+                    </span>
+                    <span>
+                      মাসিক আয়:{" "}
+                      <strong className="font-mono text-emerald-700">
+                        +{formatBdt(treasurySnapshot.monthIncome)}
+                      </strong>
+                    </span>
+                    <span>
+                      মাসিক ব্যয়:{" "}
+                      <strong className="font-mono text-rose-700">
+                        −{formatBdt(treasurySnapshot.monthExpense)}
+                      </strong>
+                    </span>
                   </div>
                 </div>
               </div>
-              <Link
-                href="/admin/treasury"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#004D38] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003A2A]"
-              >
-                <span>তহবিল ও অনুমোদন দেখুন</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/admin/treasury"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#004D38] px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-[#003A2A]"
+                >
+                  <span>কোষাধ্যক্ষ প্যানেল দেখুন</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link
+                  href="/admin/treasury/report?autoprint=1"
+                  target="_blank"
+                  className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold text-[#004D38] transition hover:bg-emerald-50"
+                >
+                  <span>অডিট PDF</span>
+                </Link>
+              </div>
             </div>
           )}
         </div>

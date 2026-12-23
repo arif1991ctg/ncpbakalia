@@ -254,7 +254,7 @@ async function PrintableTreasuryReceiptContent({
             <div className="mb-1 border-b border-slate-400 pb-6 text-[11px] font-semibold text-slate-500">
               {tx.approved_by_name || "—"}
             </div>
-            <div>অনুমোদনকারী (সুপার এডমিন)</div>
+            <div>দপ্তর যাচাই</div>
           </div>
         </footer>
 

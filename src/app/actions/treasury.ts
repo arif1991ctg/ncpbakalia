@@ -4,9 +4,9 @@ import { revalidatePath, updateTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   getRoleLabelBn,
-  isSuperAdmin,
-  requireAdmin,
+  isTreasurerRole,
   requirePermission,
+  type AdminSession,
 } from "@/lib/data/admin-auth";
 import {
   DEFAULT_TREASURY_SETTINGS,
@@ -42,6 +42,27 @@ function revalidateTreasuryPaths() {
   revalidatePath("/verify");
 }
 
+/**
+ * Only Treasurer (`treasurer`) can create, adjust, reverse, or configure Treasury records.
+ * Super Admin gets strict View-Only access across the entire Treasury panel.
+ */
+async function requireTreasurerWrite(): Promise<
+  { ok: true; session: AdminSession } | { ok: false; error: TreasuryActionResult }
+> {
+  const session = await requirePermission("treasury");
+  if (!isTreasurerRole(session.profile)) {
+    return {
+      ok: false,
+      error: {
+        success: false,
+        message:
+          "সুপার এডমিনের জন্য এটি শুধুমাত্র প্রদর্শন মোড (View Only)। কেবল কোষাধ্যক্ষ লেনদেন যুক্ত বা সমন্বয় করতে পারবেন।",
+      },
+    };
+  }
+  return { ok: true, session };
+}
+
 function isValidIsoDate(d: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(d);
 }
@@ -67,11 +88,14 @@ export async function recordTreasuryTransactionAction(payload: {
   ward?: string;
   billing_month?: string | null;
   program_tag?: string;
+  collector_name?: string;
   payment_ref?: string;
   attachment_url?: string | null;
   transaction_date?: string;
 }): Promise<TreasuryActionResult> {
-  const session = await requirePermission("treasury");
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -117,7 +141,6 @@ export async function recordTreasuryTransactionAction(payload: {
   await ensureDefaultTreasurySetup(db);
 
   try {
-    const superAdmin = isSuperAdmin(session.profile);
     const now = new Date().toISOString();
     const txRef = db.collection("treasury_transactions").doc();
     const settingsRef = db.collection("treasury_settings").doc("config");
@@ -128,7 +151,7 @@ export async function recordTreasuryTransactionAction(payload: {
         : null;
 
     let finalReceiptNo = "";
-    let queuedForApproval = false;
+    const queuedForApproval = false;
 
     await db.runTransaction(async (t) => {
       const settingsSnap = await t.get(settingsRef);
@@ -163,13 +186,7 @@ export async function recordTreasuryTransactionAction(payload: {
         }
       }
 
-      const threshold = Number(settings.expense_approval_threshold ?? 5000);
-      const requiresCoApproval =
-        payload.type === "expense" &&
-        !superAdmin &&
-        threshold > 0 &&
-        amount > threshold;
-      queuedForApproval = requiresCoApproval;
+      const requiresCoApproval = false;
 
       const curSourceBalance = Number(sourceAcct.current_balance ?? 0);
       if (
@@ -215,6 +232,15 @@ export async function recordTreasuryTransactionAction(payload: {
         { merge: true }
       );
 
+      const collectorClean = payload.collector_name?.trim() || "";
+      const rawNotes = payload.notes?.trim() || "";
+      const mergedNotes = [
+        collectorClean ? `সংগ্রহকারী: ${collectorClean}` : "",
+        rawNotes,
+      ]
+        .filter(Boolean)
+        .join("\n") || null;
+
       const newTxData: Omit<TreasuryTransaction, "id"> = {
         receipt_no: finalReceiptNo,
         type: payload.type,
@@ -222,7 +248,7 @@ export async function recordTreasuryTransactionAction(payload: {
         amount,
         category,
         title,
-        notes: payload.notes?.trim() || null,
+        notes: mergedNotes,
         account_id: payload.account_id,
         account_name: sourceAcct.name,
         target_account_id: targetAcctRef ? payload.target_account_id! : null,
@@ -310,13 +336,9 @@ export async function reviewTreasuryTransactionAction(
   decision: "approve" | "reject",
   note?: string
 ): Promise<TreasuryActionResult> {
-  const session = await requireAdmin();
-  if (!isSuperAdmin(session.profile)) {
-    return {
-      success: false,
-      message: "শুধুমাত্র সুপার এডমিন আর্থিক ভাউচার অনুমোদন বা প্রত্যাখ্যান করতে পারেন।",
-    };
-  }
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -418,7 +440,9 @@ export async function reverseTreasuryTransactionAction(
   txId: string,
   reason: string
 ): Promise<TreasuryActionResult> {
-  const session = await requirePermission("treasury");
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   const cleanReason = reason.trim();
   if (cleanReason.length < 4) {
     return {
@@ -649,7 +673,9 @@ export async function upsertTreasuryAccountAction(payload: {
   opening_balance?: number;
   is_active: boolean;
 }): Promise<TreasuryActionResult> {
-  const session = await requirePermission("treasury");
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -716,13 +742,9 @@ export async function updateTreasurySettingsAction(payload: {
   require_voucher_above: number;
   default_monthly_dues: number;
 }): Promise<TreasuryActionResult> {
-  const session = await requireAdmin();
-  if (!isSuperAdmin(session.profile)) {
-    return {
-      success: false,
-      message: "শুধুমাত্র সুপার এডমিন নীতিমালা ও অনুমোদন সীমা পরিবর্তন করতে পারেন।",
-    };
-  }
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   const db = getAdminFirestore();
   if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
 
@@ -767,13 +789,9 @@ export async function toggleTreasuryMonthLockAction(
   monthKey: string,
   lock: boolean
 ): Promise<TreasuryActionResult> {
-  const session = await requireAdmin();
-  if (!isSuperAdmin(session.profile)) {
-    return {
-      success: false,
-      message: "শুধুমাত্র সুপার এডমিন মাসিক হিসাব লক বা আনলক করতে পারেন।",
-    };
-  }
+  const auth = await requireTreasurerWrite();
+  if (!auth.ok) return auth.error;
+  const session = auth.session;
   if (!/^\d{4}-\d{2}$/.test(monthKey)) {
     return { success: false, message: "সঠিক মাস নির্বাচন করুন।" };
   }

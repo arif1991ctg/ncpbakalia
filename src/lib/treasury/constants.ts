@@ -13,61 +13,61 @@ export const TREASURY_ACCOUNT_TYPES: Array<{
 }> = [
   {
     value: "cash",
-    labelBn: "হাতে নগদ (Cash)",
+    labelBn: "হাতে নগদ",
     shortBn: "ক্যাশ",
     badgeCls: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   {
     value: "bkash",
-    labelBn: "বিকাশ (bKash)",
+    labelBn: "বিকাশ",
     shortBn: "বিকাশ",
     badgeCls: "border-pink-200 bg-pink-50 text-pink-800",
   },
   {
     value: "nagad",
-    labelBn: "নগদ (Nagad)",
+    labelBn: "নগদ",
     shortBn: "নগদ",
     badgeCls: "border-orange-200 bg-orange-50 text-orange-800",
   },
   {
     value: "bank",
-    labelBn: "ব্যাংক অ্যাকাউন্ট",
+    labelBn: "ব্যাংক",
     shortBn: "ব্যাংক",
     badgeCls: "border-sky-200 bg-sky-50 text-sky-800",
   },
   {
     value: "other",
-    labelBn: "অন্যান্য ওয়ালেট",
+    labelBn: "অন্যান্য",
     shortBn: "অন্যান্য",
     badgeCls: "border-slate-200 bg-slate-50 text-slate-700",
   },
 ];
 
 export const TREASURY_INCOME_CATEGORIES = [
-  { value: "monthly_dues", labelBn: "মাসিক সদস্য চাঁদা" },
-  { value: "member_fee", labelBn: "সদস্যপদ / আইডি কার্ড ফি" },
-  { value: "donation", labelBn: "দলীয় ও শুভানুধ্যায়ী অনুদান" },
-  { value: "program_fund", labelBn: "বিশেষ কর্মসূচি তহবিল" },
+  { value: "monthly_dues", labelBn: "মাসিক চাঁদা" },
+  { value: "member_fee", labelBn: "সদস্য ফরম ও কার্ড" },
+  { value: "donation", labelBn: "অনুদান ও শুভাকাঙ্ক্ষী" },
+  { value: "program_fund", labelBn: "কর্মসূচি তহবিল" },
   { value: "other_income", labelBn: "অন্যান্য আয়" },
 ] as const;
 
 export const TREASURY_EXPENSE_CATEGORIES = [
-  { value: "program_event", labelBn: "কর্মসূচি ও সভা-সমাবেশ" },
-  { value: "printing_banner", labelBn: "ব্যানার, পোস্টার ও প্রিন্টিং" },
-  { value: "sound_stage", labelBn: "মাইক, সাউন্ড ও মঞ্চ" },
+  { value: "program_event", labelBn: "সভা ও কর্মসূচি" },
+  { value: "printing_banner", labelBn: "ব্যানার ও প্রিন্টিং" },
+  { value: "sound_stage", labelBn: "মাইক ও মঞ্চ" },
   { value: "office_hospitality", labelBn: "অফিস ও আপ্যায়ন" },
-  { value: "transport", labelBn: "যাতায়াত ও পরিবহন" },
-  { value: "relief_support", labelBn: "মানবিক ও সাংগঠনিক সহায়তা" },
-  { value: "digital_media", labelBn: "ডিজিটাল ও প্রচারণা" },
+  { value: "transport", labelBn: "যাতায়াত" },
+  { value: "relief_support", labelBn: "মানবিক সহায়তা" },
+  { value: "digital_media", labelBn: "ডিজিটাল প্রচার" },
   { value: "other_expense", labelBn: "বিবিধ ব্যয়" },
 ] as const;
 
 export const TREASURY_WARDS = [
-  { value: "thana", labelBn: "থানা নির্বাহী কমিটি" },
-  { value: "17", labelBn: "ওয়ার্ড ১৭ (পশ্চিম বাকলিয়া)" },
-  { value: "18", labelBn: "ওয়ার্ড ১৮ (পূর্ব বাকলিয়া)" },
-  { value: "19", labelBn: "ওয়ার্ড ১৯ (দক্ষিণ বাকলিয়া)" },
-  { value: "35", labelBn: "ওয়ার্ড ৩৫ (বক্সিরহাট)" },
+  { value: "thana", labelBn: "থানা কমিটি" },
+  { value: "17", labelBn: "ওয়ার্ড ১৭" },
+  { value: "18", labelBn: "ওয়ার্ড ১৮" },
+  { value: "19", labelBn: "ওয়ার্ড ১৯" },
+  { value: "35", labelBn: "ওয়ার্ড ৩৫" },
 ] as const;
 
 export const TREASURY_STATUS_META: Record<
@@ -75,15 +75,15 @@ export const TREASURY_STATUS_META: Record<
   { labelBn: string; cls: string }
 > = {
   posted: {
-    labelBn: "চূড়ান্ত (Posted)",
+    labelBn: "চূড়ান্ত",
     cls: "border-emerald-200 bg-emerald-50 text-emerald-800",
   },
   pending_approval: {
-    labelBn: "সুপার এডমিন অনুমোদন বাকি",
+    labelBn: "অপেক্ষমাণ",
     cls: "border-amber-300 bg-amber-50 text-amber-900",
   },
   voided: {
-    labelBn: "বাতিল / রিভার্সড",
+    labelBn: "বাতিল",
     cls: "border-red-200 bg-red-50 text-red-700",
   },
   rejected: {
@@ -107,7 +107,7 @@ export const TREASURY_TYPE_META: Record<
     cls: "border-rose-200 bg-rose-50 text-rose-800",
   },
   transfer: {
-    labelBn: "ওয়ালেট ট্রান্সফার",
+    labelBn: "ট্রান্সফার",
     sign: "⇄",
     cls: "border-sky-200 bg-sky-50 text-sky-800",
   },

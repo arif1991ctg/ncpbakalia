@@ -125,16 +125,14 @@ export function AdminShell({
     },
     {
       id: "treasury",
-      title: "আর্থিক ও কোষাধ্যক্ষ",
+      title: "কোষাধ্যক্ষ দপ্তর",
       items: [
         {
           href: "/admin/treasury",
-          label: "তহবিল, চাঁদা ও লেজার",
-          shortLabel: "তহবিল",
+          label: isTreasurer ? "তহবিল, চাঁদা ও লেজার" : "কোষাধ্যক্ষ (দেখুন)",
+          shortLabel: "কোষাধ্যক্ষ",
           icon: Landmark,
           allowed: canTreasury,
-          badge: isSuperAdmin ? (badges.treasuryPendingCount ?? 0) : 0,
-          badgeTone: "amber",
         },
         {
           href: "/admin/treasury/report",
