@@ -48,6 +48,7 @@ interface NavItem {
   allowed: boolean;
   badge?: number;
   badgeTone?: "amber" | "red";
+  newTab?: boolean;
 }
 
 interface NavGroup {
@@ -140,6 +141,7 @@ export function AdminShell({
           shortLabel: "রিপোর্ট",
           icon: Printer,
           allowed: canTreasury,
+          newTab: true,
         },
       ],
     },
@@ -433,6 +435,8 @@ export function AdminShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    target={item.newTab ? "_blank" : undefined}
+                    rel={item.newTab ? "noopener noreferrer" : undefined}
                     onClick={() => setSidebarOpen(false)}
                     title={collapsed ? item.label : undefined}
                     className={`group relative flex items-center ${
@@ -701,6 +705,8 @@ export function AdminShell({
             <Link
               key={item.href}
               href={item.href}
+              target={item.newTab ? "_blank" : undefined}
+              rel={item.newTab ? "noopener noreferrer" : undefined}
               className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-bold transition active:scale-95 ${
                 active
                   ? "text-[#006A4E]"
