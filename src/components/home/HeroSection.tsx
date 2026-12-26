@@ -2,21 +2,13 @@ import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bell,
-  CalendarCheck,
-  LifeBuoy,
   Newspaper,
   PhoneCall,
-  Siren,
   Sparkles,
-  Users,
 } from "lucide-react";
-import {
-  getHeroSettings,
-  getOrganizationStats,
-} from "@/lib/data/public-queries";
+import { getHeroSettings } from "@/lib/data/public-queries";
 import { toBengaliDigits } from "@/lib/utils/bengali";
-import { LocalizedDigits, T } from "@/components/i18n/LanguageProvider";
+import { T } from "@/components/i18n/LanguageProvider";
 import { SetupRequiredBanner } from "@/components/ui/StateBlocks";
 import {
   HeroCarouselClient,
@@ -99,11 +91,7 @@ function buildHeroSlides(hero: {
 }
 
 export async function HeroSection() {
-  const [heroRes, stats] = await Promise.all([
-    getHeroSettings(),
-    getOrganizationStats(),
-  ]);
-
+  const heroRes = await getHeroSettings();
   const hero = heroRes.data;
   const slides = buildHeroSlides(hero);
   const autoPlayEnabled =
@@ -117,98 +105,63 @@ export async function HeroSection() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,0.18),transparent_58%)]"
       />
 
-      <div className="relative mx-auto max-w-7xl px-3.5 pb-4 pt-3 sm:px-6 sm:pb-8 sm:pt-7 lg:px-8 lg:pb-10 lg:pt-8">
+      <div className="relative mx-auto max-w-7xl px-3.5 pb-9 pt-3 sm:px-6 sm:pb-10 sm:pt-7 lg:px-8 lg:pb-14 lg:pt-8">
         {!heroRes.isConfigured && (
           <div className="mb-4">
             <SetupRequiredBanner context="হোমপেজের হিরো ব্যানার, সংবাদ ও অন্যান্য সকল ডায়নামিক তথ্য" />
           </div>
         )}
 
-        {/* Main Hero Grid: Bright Carousel + Citizen-First Copy */}
-        <div className="grid items-center gap-3.5 sm:gap-7 lg:grid-cols-12 lg:gap-10">
+        {/* Main Hero Grid: Showcase Carousel + Desktop Identity Copy */}
+        <div className="grid items-center gap-4 sm:gap-6 lg:grid-cols-12 lg:gap-10">
           {/* Showcase Image Carousel */}
           <div className="order-1 min-w-0 lg:order-2 lg:col-span-6">
             <HeroCarouselClient slides={slides} autoPlayEnabled={autoPlayEnabled} />
-
-            {/* Mobile Instant Citizen Help Bar right below Hero Banner */}
-            <div className="mt-2.5 grid grid-cols-2 gap-2 lg:hidden">
-              <Link
-                href="/issues?report=1"
-                prefetch={false}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-extrabold text-[#033F2D] shadow-sm transition active:scale-[0.98]"
-              >
-                <LifeBuoy className="h-4 w-4 shrink-0 text-[#05513A]" />
-                <span className="truncate">
-                  <T bn="নাগরিক সাহায্য ও সমস্যা" en="Citizen Help & Issues" />
-                </span>
-              </Link>
-              <Link
-                href="/contact"
-                prefetch={false}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition active:scale-[0.98] hover:bg-white/15"
-              >
-                <PhoneCall className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-                <span className="truncate">
-                  <T bn="সরাসরি যোগাযোগ" en="Direct Contact" />
-                </span>
-              </Link>
-            </div>
           </div>
 
-          {/* Concise Desktop Copy & Citizen Help CTAs */}
-          <div className="hidden animate-fade-up order-2 min-w-0 space-y-4 lg:order-1 lg:col-span-6 lg:block">
-            <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-semibold text-emerald-50">
-              <Sparkles className="ncp-sparkle-dot h-3.5 w-3.5 shrink-0 text-emerald-200" />
-              <span className="ncp-shimmer-text text-sm font-black tracking-[0.14em]">
+          {/* Desktop Identity Copy (Hidden on Mobile per preference so white quick cards sit directly under banner) */}
+          <div className="hidden animate-fade-up order-2 min-w-0 space-y-3.5 lg:order-1 lg:col-span-6 lg:block">
+            <div className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-semibold text-emerald-50 sm:px-3.5 sm:text-xs">
+              <Sparkles className="ncp-sparkle-dot h-3 w-3 shrink-0 text-emerald-200 sm:h-3.5 sm:w-3.5" />
+              <span className="ncp-shimmer-text text-xs font-black tracking-[0.14em] sm:text-sm">
                 NCP
               </span>
               <span className="h-3 w-px bg-white/25" aria-hidden="true" />
               <span className="truncate">
-                {hero?.badge_text || "বাকলিয়া থানা কমিটি • চট্টগ্রাম মহানগর"}
+                {hero?.badge_text || "বাকলিয়া থানা কমিটি • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫"}
               </span>
             </div>
 
             {hero ? (
-              <div className="space-y-2.5">
-                <h1 className="text-3xl font-extrabold leading-[1.24] tracking-tight text-white xl:text-[38px]">
+              <div className="space-y-1.5 sm:space-y-2.5">
+                <h1 className="text-[21px] font-extrabold leading-[1.26] tracking-tight text-white sm:text-3xl xl:text-[38px]">
                   {hero.title}
                 </h1>
                 {(hero.subtitle || hero.description) && (
-                  <p className="line-clamp-2 max-w-xl text-sm leading-relaxed text-emerald-50/90 xl:text-base">
+                  <p className="line-clamp-2 max-w-xl text-[12.5px] leading-relaxed text-emerald-50/90 sm:text-sm xl:text-base">
                     {hero.subtitle || hero.description}
                   </p>
                 )}
               </div>
             ) : (
-              <div className="space-y-2.5">
-                <h1 className="text-3xl font-extrabold leading-[1.24] tracking-tight text-white xl:text-[38px]">
+              <div className="space-y-1.5 sm:space-y-2.5">
+                <h1 className="text-[21px] font-extrabold leading-[1.26] tracking-tight text-white sm:text-3xl xl:text-[38px]">
                   <T
                     bn="বাকলিয়ার মানুষের পাশে — নাগরিক মর্যাদা ও সেবার অঙ্গীকার"
                     en="Standing with Bakalia — Dignity, Service & Progress"
                   />
                 </h1>
-                <p className="max-w-xl text-sm leading-relaxed text-emerald-50/90 xl:text-base">
+                <p className="line-clamp-2 max-w-xl text-[12.5px] leading-relaxed text-emerald-50/90 sm:text-sm xl:text-base">
                   <T
-                    bn="ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫-এর যেকোনো নাগরিক সমস্যা সমাধান, সাংগঠনিক সেবা ও সরাসরি সহায়তার অফিশিয়াল প্ল্যাটফর্ম।"
+                    bn="ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫-এর নাগরিক সেবা, সাংগঠনিক আপডেট ও সরাসরি সহায়তার অফিশিয়াল পোর্টাল।"
                     en="Official citizen service and organizational hub for Wards 17, 18, 19 & 35 in Bakalia Thana."
                   />
                 </p>
               </div>
             )}
 
-            {/* Citizen-First Desktop Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Link
-                href="/issues?report=1"
-                prefetch={false}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-extrabold text-[#033F2D] shadow-md transition hover:-translate-y-0.5 hover:bg-emerald-50"
-              >
-                <LifeBuoy className="h-4 w-4 shrink-0 text-[#05513A]" />
-                <span>
-                  <T bn="নাগরিক সাহায্য ও সমস্যা" en="Citizen Help & Issues" />
-                </span>
-              </Link>
-
+            {/* Desktop Secondary Action Links (mobile relies on the 4 crisp Quick Service cards right below) */}
+            <div className="hidden items-center gap-2.5 pt-2 lg:flex">
               <Link
                 href="/news"
                 prefetch={false}
@@ -228,85 +181,11 @@ export async function HeroSection() {
               >
                 <PhoneCall className="h-4 w-4 shrink-0 text-emerald-200" />
                 <span>
-                  <T bn={hero?.cta_contact_label || "যোগাযোগ"} en="Contact" />
+                  <T bn={hero?.cta_contact_label || "সরাসরি যোগাযোগ"} en="Direct Contact" />
                 </span>
               </Link>
             </div>
           </div>
-        </div>
-
-        {/* Clean Minimal Quick Stat Strip (only useful active metrics, no noisy zeros) */}
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 lg:mt-6">
-          <Link
-            href="/leaders"
-            prefetch={false}
-            className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-white/[0.13]"
-          >
-            <Users className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-            <span className="font-extrabold text-white">
-              <LocalizedDigits value={stats.membersCount} />
-            </span>
-            <span className="truncate text-emerald-100/85">
-              <T bn="জন কমিটি সদস্য" en="Committee Members" />
-            </span>
-          </Link>
-
-          <Link
-            href="/notices"
-            prefetch={false}
-            className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-white/[0.13]"
-          >
-            <Bell className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-            <span className="font-extrabold text-white">
-              <LocalizedDigits value={stats.noticesCount} />
-            </span>
-            <span className="truncate text-emerald-100/85">
-              <T bn="দাপ্তরিক নোটিশ" en="Notices" />
-            </span>
-          </Link>
-
-          {stats.newsCount > 0 && (
-            <Link
-              href="/news"
-              prefetch={false}
-              className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-white/[0.13]"
-            >
-              <Newspaper className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-              <span className="font-extrabold text-white">
-                <LocalizedDigits value={stats.newsCount} />
-              </span>
-              <span className="truncate text-emerald-100/85">
-                <T bn="সংবাদ" en="News" />
-              </span>
-            </Link>
-          )}
-
-          {stats.programsCount > 0 && (
-            <Link
-              href="/programs"
-              prefetch={false}
-              className="flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.07] px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:bg-white/[0.13]"
-            >
-              <CalendarCheck className="h-3.5 w-3.5 shrink-0 text-emerald-200" />
-              <span className="font-extrabold text-white">
-                <LocalizedDigits value={stats.programsCount} />
-              </span>
-              <span className="truncate text-emerald-100/85">
-                <T bn="কর্মসূচি" en="Programs" />
-              </span>
-            </Link>
-          )}
-
-          <Link
-            href="/emergency"
-            prefetch={false}
-            className="flex items-center gap-2 rounded-xl border border-rose-300/35 bg-rose-500/15 px-3 py-2 text-xs font-bold text-white transition hover:bg-rose-500/25"
-          >
-            <Siren className="h-3.5 w-3.5 shrink-0 text-rose-200" />
-            <span className="truncate">
-              <T bn="জরুরি সেবা (৯৯৯ / বিদ্যুৎ)" en="Emergency Helplines" />
-            </span>
-          </Link>
         </div>
       </div>
       {hero?.popup?.enabled && <HomePopupModal popup={hero.popup} />}

@@ -34,15 +34,15 @@ export function HomeIssuesClient({
   const isSingle = issues.length === 1;
   const gridClass =
     issues.length === 2
-      ? "grid gap-4 md:grid-cols-2"
-      : "grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3";
+      ? "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0"
+      : "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-3";
 
   const count = totalCount ?? issues.length;
 
   return (
     <section
       aria-label="নাগরিক সমস্যা ও সমাধান আপডেট"
-      className="border-b border-[#E1ECE7] bg-[#F7FAF8] py-6 sm:py-9"
+      className="border-b border-[#E1ECE7] bg-white py-6 sm:py-9"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
@@ -78,7 +78,13 @@ export function HomeIssuesClient({
           </div>
         </div>
 
-        {/* Adaptive Smart Layout: 1 = Spotlight Row, 2 = 2-Col, 3+ = 3-Col */}
+        {!isSingle && (
+          <div className="mb-2 flex items-center justify-end text-[11px] font-bold text-[#05513A]/85 md:hidden">
+            <span>ডানে-বামে সোয়াইপ করুন →</span>
+          </div>
+        )}
+
+        {/* Adaptive Smart Layout: 1 = Spotlight Row, 2+ = Horizontal Swipe on Mobile / Grid on Desktop */}
         {isSingle ? (
           (() => {
             const issue = issues[0]!;
@@ -193,7 +199,7 @@ export function HomeIssuesClient({
                       setActiveIssue(issue);
                     }
                   }}
-                  className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#05513A]/45 hover:shadow-md focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#05513A]"
+                  className="group flex h-full w-[82vw] max-w-[330px] shrink-0 snap-start cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-2xs transition hover:-translate-y-0.5 hover:border-[#05513A]/45 hover:shadow-md focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#05513A] md:w-auto md:max-w-none md:shrink"
                 >
                   {thumb && (
                     <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">

@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import {
   getGalleryImages,
   getPublicCitizenIssues,
@@ -7,17 +8,48 @@ import {
   getPublishedNotices,
   getPublishedPrograms,
 } from "@/lib/data/public-queries";
-import { getDayMonthPartsBn, getProgramStatusMeta } from "@/lib/utils/bengali";
-import { Clock, MapPin } from "lucide-react";
 import { SectionHeading } from "@/components/ui/StateBlocks";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { HomeNewsPortalClient } from "@/components/home/HomeNewsPortalClient";
-import { HomeNoticeSpotlight } from "@/components/home/HomeNoticeSpotlight";
+import { HomeNoticesAndProgramsHub } from "@/components/home/HomeNoticesAndProgramsHub";
 import { HomeIssuesClient } from "@/components/home/HomeIssuesClient";
 
-export async function HomeNoticeSpotlightSection() {
-  const res = await getPublishedNotices();
+export async function HomeNewsSection() {
+  const res = await getPublishedNews({ limit: 24 });
   if (!res.isConfigured || res.error || res.data.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="bg-white py-6 sm:py-9">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionHeading
+          badge="সংবাদ ও কার্যক্রম"
+          title="সর্বশেষ সংবাদ"
+          actionHref="/news"
+          actionLabel="সকল সংবাদ"
+        />
+
+        <div className="mt-4 sm:mt-5">
+          <HomeNewsPortalClient articles={res.data} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export async function HomeNoticesAndProgramsSection() {
+  const [noticesRes, programsRes] = await Promise.all([
+    getPublishedNotices(),
+    getPublishedPrograms({ limit: 3 }),
+  ]);
+
+  const noticesOk =
+    noticesRes.isConfigured && !noticesRes.error && noticesRes.data.length > 0;
+  const programsOk =
+    programsRes.isConfigured && !programsRes.error && programsRes.data.length > 0;
+
+  if (!noticesOk && !programsOk) {
     return null;
   }
 
@@ -27,14 +59,17 @@ export async function HomeNoticeSpotlightSection() {
     return 2;
   };
 
-  const prioritized = [...res.data]
-    .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
-    .slice(0, 10);
+  const prioritizedNotices = noticesOk
+    ? [...noticesRes.data]
+        .sort((a, b) => priorityRank(a.priority) - priorityRank(b.priority))
+        .slice(0, 10)
+    : [];
 
   return (
-    <HomeNoticeSpotlight
-      notices={prioritized}
-      totalCount={res.data.length}
+    <HomeNoticesAndProgramsHub
+      notices={prioritizedNotices}
+      totalNoticesCount={noticesOk ? noticesRes.data.length : 0}
+      programs={programsOk ? programsRes.data : []}
     />
   );
 }
@@ -53,110 +88,22 @@ export async function HomeCitizenIssuesSection() {
   );
 }
 
-export async function HomeNewsSection() {
-  const res = await getPublishedNews({ limit: 24 });
-  if (!res.isConfigured || res.error || res.data.length === 0) {
-    return null;
-  }
-
-  return (
-    <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
-      <SectionHeading
-        badge="সংবাদ ও কার্যক্রম"
-        title="সর্বশেষ সংবাদ"
-        actionHref="/news"
-        actionLabel="সকল সংবাদ"
-      />
-
-      <div className="mt-4 sm:mt-5">
-        <HomeNewsPortalClient articles={res.data} />
-      </div>
-    </section>
-  );
-}
-
-export async function HomeNoticesAndProgramsSection() {
-  const programsRes = await getPublishedPrograms({ limit: 3 });
-  if (!programsRes.isConfigured || programsRes.error || programsRes.data.length === 0) {
-    return null;
-  }
-
-  return (
-    <section className="border-y border-[#E1ECE7] bg-[#F6FAF8] py-7 sm:py-10">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHeading
-          badge="মাঠ পর্যায়ের উদ্যোগ"
-          title="আসন্ন ও সাম্প্রতিক কর্মসূচি"
-          actionHref="/programs"
-          actionLabel="সব কর্মসূচি"
-        />
-        <div className="mt-5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-          {programsRes.data.map((program) => {
-            const dateParts = getDayMonthPartsBn(program.program_date);
-            const statusMeta = getProgramStatusMeta(program.status);
-
-            return (
-              <Link
-                key={program.id}
-                href="/programs"
-                prefetch={false}
-                className="group flex items-start gap-3.5 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-2xs transition hover:border-[#05513A]/40 hover:shadow-md"
-              >
-                <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-[#05513A] text-white sm:h-15 sm:w-15">
-                  <span className="text-lg font-bold leading-none">
-                    {dateParts.day}
-                  </span>
-                  <span className="mt-1 text-[10px] font-medium text-emerald-100">
-                    {dateParts.month}
-                  </span>
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold sm:text-[11px] ${statusMeta.badgeClass}`}
-                    >
-                      {statusMeta.label}
-                    </span>
-                    <span className="truncate text-[11px] font-medium text-slate-500">
-                      {program.category}
-                    </span>
-                  </div>
-
-                  <h3 className="mt-1 line-clamp-1 text-sm font-bold text-[#0D1B16] group-hover:text-[#05513A] sm:text-base">
-                    {program.title}
-                  </h3>
-
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 sm:text-xs">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3 text-[#C82834]" />
-                      {program.venue}
-                    </span>
-                    {program.time_label && (
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3 text-[#05513A]" />
-                        {program.time_label}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export async function HomeGallerySection() {
   const res = await getGalleryImages({ limit: 4 });
   if (res.error || res.data.length === 0) {
     return null;
   }
 
+  const count = res.data.length;
+  const gridClass =
+    count === 2
+      ? "grid grid-cols-2 gap-3 sm:gap-4"
+      : count === 3
+        ? "grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"
+        : "grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4";
+
   return (
-    <section className="border-t border-[#E1ECE7] bg-[#F6FAF8] py-7 sm:py-10">
+    <section className="bg-white py-7 sm:py-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
           badge="দৃশ্যমান মুহূর্ত"
@@ -166,33 +113,85 @@ export async function HomeGallerySection() {
         />
 
         <div className="mt-5">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-            {res.data.map((img) => (
-              <Link
-                key={img.id}
-                href="/gallery"
-                prefetch={false}
-                className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#DBE7E1] bg-white shadow-2xs sm:rounded-2xl"
-              >
-                <SmartImage
-                  src={img.image_url}
-                  alt={img.title}
-                  fill
-                  sizes="(max-width: 768px) 50vw, 25vw"
-                  className="object-cover transition duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#022C20]/85 via-transparent to-transparent opacity-80 transition group-hover:opacity-95" />
-                <div className="absolute inset-x-0 bottom-0 p-2.5 text-white sm:p-3.5">
-                  <span className="inline-block rounded bg-black/45 px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px]">
-                    {img.category}
+          {count === 1 ? (
+            (() => {
+              const img = res.data[0]!;
+              return (
+                <Link
+                  href={`/gallery/${encodeURIComponent(img.id)}`}
+                  prefetch={false}
+                  className="group grid overflow-hidden rounded-2xl border border-[#DBE7E1] bg-[#F7FAF8] shadow-2xs transition hover:-translate-y-0.5 hover:border-[#05513A]/45 hover:shadow-md md:grid-cols-12"
+                >
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100 md:col-span-6 md:aspect-[16/10]">
+                    <SmartImage
+                      src={img.image_url}
+                      alt={img.title}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 50vw"
+                      className="object-cover transition duration-500 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex flex-col justify-between gap-3 p-4 sm:p-6 md:col-span-6">
+                    <div className="space-y-2">
+                      {img.category && (
+                        <span className="inline-block rounded-full bg-[#05513A]/10 px-3 py-0.5 text-[11px] font-bold text-[#044532]">
+                          {img.category}
+                        </span>
+                      )}
+                      <h3 className="text-lg font-extrabold leading-snug text-[#0D1B16] group-hover:text-[#05513A] sm:text-xl">
+                        {img.title}
+                      </h3>
+                      {img.caption && (
+                        <p className="line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                          {img.caption}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#05513A] px-3.5 py-2 text-xs font-bold text-white transition group-hover:bg-[#033F2D]">
+                        <span>ছবি দেখুন</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })()
+          ) : (
+            <div className={gridClass}>
+              {res.data.map((img) => (
+                <Link
+                  key={img.id}
+                  href={`/gallery/${encodeURIComponent(img.id)}`}
+                  prefetch={false}
+                  className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-[#DBE7E1] bg-slate-100 shadow-2xs transition hover:-translate-y-0.5 hover:border-[#05513A]/45 hover:shadow-md sm:rounded-2xl"
+                >
+                  <SmartImage
+                    src={img.image_url}
+                    alt={img.title}
+                    fill
+                    sizes="(max-width: 768px) 50vw, 25vw"
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#022C20]/85 via-black/10 to-transparent opacity-80 transition group-hover:opacity-95" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white opacity-85 transition group-hover:scale-105 group-hover:bg-[#05513A] group-hover:opacity-100 sm:right-2.5 sm:top-2.5"
+                  >
+                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </span>
-                  <h3 className="mt-1 line-clamp-1 text-xs font-bold sm:text-sm">
-                    {img.title}
-                  </h3>
-                </div>
-              </Link>
-            ))}
-          </div>
+                  <div className="absolute inset-x-0 bottom-0 p-2.5 text-white sm:p-3.5">
+                    <span className="inline-block rounded bg-black/45 px-1.5 py-0.5 text-[9px] font-semibold sm:text-[10px]">
+                      {img.category}
+                    </span>
+                    <h3 className="mt-1 line-clamp-1 text-xs font-bold sm:text-sm">
+                      {img.title}
+                    </h3>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

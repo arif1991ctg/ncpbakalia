@@ -20,7 +20,7 @@ export async function HomeVoterStatsStrip() {
     Math.round((data.official_female / data.official_total) * 1000) / 10;
 
   return (
-    <section className="bg-[#F5F9F7] py-3">
+    <section className="border-b border-[#E1ECE7] bg-[#F6FAF8] py-4">
       <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
         <Link
           href="/voters"

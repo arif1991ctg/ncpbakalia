@@ -1,13 +1,13 @@
 import React from "react";
 import type { Metadata } from "next";
 import { HeroSection } from "@/components/home/HeroSection";
+import { HomeQuickServices } from "@/components/home/HomeQuickServices";
 import { HomeVoterStatsStrip } from "@/components/home/HomeVoterStatsStrip";
 import {
   HomeCitizenIssuesSection,
   HomeGallerySection,
   HomeNewsSection,
   HomeNoticesAndProgramsSection,
-  HomeNoticeSpotlightSection,
 } from "@/components/home/HomeDynamicSections";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
@@ -208,10 +208,10 @@ export default function HomePage() {
       <HomeStructuredData />
       <PageViewTracker pagePath="/" pageTitle="হোম | এনসিপি বাকলিয়া" />
       <HeroSection />
-      <HomeNoticeSpotlightSection />
-      <HomeCitizenIssuesSection />
+      <HomeQuickServices />
       <HomeNewsSection />
       <HomeNoticesAndProgramsSection />
+      <HomeCitizenIssuesSection />
       <HomeVoterStatsStrip />
       <HomeGallerySection />
     </>
