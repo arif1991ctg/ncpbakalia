@@ -181,3 +181,59 @@ export function FeaturedNewsCard({ article }: { article: NewsArticle }) {
     </article>
   );
 }
+
+/** Mobile-first horizontal compact headline card for dense news portal feeds. */
+export function CompactNewsCard({
+  article,
+  showCategory = true,
+}: {
+  article: NewsArticle;
+  showCategory?: boolean;
+}) {
+  const catStyle = getCategoryStyle(article.category);
+  const href = `/news/${encodeURIComponent(article.slug)}`;
+
+  return (
+    <Link
+      href={href}
+      prefetch={false}
+      className="group flex items-center gap-3 rounded-2xl border border-[#DBE7E1] bg-white p-2.5 shadow-2xs transition active:scale-[0.99] hover:border-[#006A4E]/45 hover:shadow-sm sm:gap-3.5 sm:p-3"
+    >
+      <div className="relative h-[74px] w-24 shrink-0 overflow-hidden rounded-xl bg-[#004D38]/10 sm:h-20 sm:w-28">
+        {article.thumbnail_url ? (
+          <SmartImage
+            src={article.thumbnail_url}
+            alt={article.title}
+            fill
+            sizes="120px"
+            className="object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#006A4E] to-[#003829] text-white/80">
+            <Newspaper className="h-6 w-6" />
+          </div>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
+          {showCategory && (
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-bold ${catStyle.bg} ${catStyle.text} ${catStyle.border}`}
+            >
+              {article.category}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 text-slate-500">
+            <Calendar className="h-3 w-3 text-[#006A4E]" />
+            {formatBengaliDate(article.published_at || article.created_at)}
+          </span>
+        </div>
+
+        <h3 className="line-clamp-2 text-[14px] font-bold leading-snug text-[#0D1B16] transition group-hover:text-[#006A4E] sm:text-[15px]">
+          {article.title}
+        </h3>
+      </div>
+    </Link>
+  );
+}
