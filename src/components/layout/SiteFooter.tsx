@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Clock,
   Mail,
   MapPin,
   Phone,
@@ -13,6 +14,7 @@ import {
   YoutubeIcon,
 } from "@/components/brand/SocialIcons";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
+import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { NcpLogo } from "@/components/brand/NcpLogo";
 import { PushSubscribeButton } from "@/components/push/PushSubscribeButton";
@@ -43,9 +45,10 @@ export async function SiteFooter() {
   const telHref = formatTelHref(phone);
 
   const email = settings?.email || "ncpbakalia@gmail.com";
-  const website = settings?.website || "ncp-bakalia.com";
+  const website = resolveOfficialWebsiteHost(settings?.website);
   const addressBn =
-    settings?.office_address_bn || "বাকলিয়া থানা, চট্টগ্রাম মহানগর";
+    settings?.office_address_bn || "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চট্টগ্রাম মহানগর";
+  const officeHoursBn = settings?.office_hours_bn?.trim() || null;
   const facebookUrl =
     settings?.facebook_url || "https://www.facebook.com/share/18ztTxJuyz/";
 
@@ -102,54 +105,68 @@ export async function SiteFooter() {
             </ul>
 
             {/* Compact 1-Row Office Contact & Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-[11px]">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {phone && telHref && (
+            <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {phone && telHref && (
+                    <a
+                      href={telHref}
+                      className="inline-flex items-center gap-1 font-bold text-white tabular-nums"
+                    >
+                      <Phone className="h-3 w-3 text-emerald-300" />
+                      <span>{phone}</span>
+                    </a>
+                  )}
                   <a
-                    href={telHref}
-                    className="inline-flex items-center gap-1 font-bold text-white tabular-nums"
+                    href={`mailto:${email}`}
+                    className="inline-flex items-center gap-1 text-emerald-100/90"
                   >
-                    <Phone className="h-3 w-3 text-emerald-300" />
-                    <span>{phone}</span>
+                    <Mail className="h-3 w-3 text-emerald-300" />
+                    <span className="truncate">{email}</span>
                   </a>
-                )}
-                <a
-                  href={`mailto:${email}`}
-                  className="inline-flex items-center gap-1 text-emerald-100/90"
-                >
-                  <Mail className="h-3 w-3 text-emerald-300" />
-                  <span className="truncate">{email}</span>
-                </a>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link
+                    href="/voters"
+                    prefetch={false}
+                    className="rounded-md border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 font-bold text-amber-100"
+                  >
+                    <T bn="ভোটার পরিসংখ্যান" en="Voter Stats" />
+                  </Link>
+                  <Link
+                    href="/emergency"
+                    prefetch={false}
+                    className="rounded-md border border-rose-300/35 bg-rose-500/20 px-2 py-0.5 font-bold text-rose-100"
+                  >
+                    <T bn="জরুরি সেবা" en="Emergency" />
+                  </Link>
+                  <Link
+                    href="/contact"
+                    prefetch={false}
+                    className="rounded-md bg-white px-2 py-0.5 font-bold text-[#033F2D]"
+                  >
+                    <T bn="যোগাযোগ" en="Contact" />
+                  </Link>
+                  <Link
+                    href="/join/track"
+                    prefetch={false}
+                    className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-emerald-100"
+                  >
+                    <T bn="ট্র্যাক" en="Track" />
+                  </Link>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Link
-                  href="/voters"
-                  prefetch={false}
-                  className="rounded-md border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 font-bold text-amber-100"
-                >
-                  <T bn="ভোটার পরিসংখ্যান" en="Voter Stats" />
-                </Link>
-                <Link
-                  href="/emergency"
-                  prefetch={false}
-                  className="rounded-md border border-rose-300/35 bg-rose-500/20 px-2 py-0.5 font-bold text-rose-100"
-                >
-                  <T bn="জরুরি সেবা" en="Emergency" />
-                </Link>
-                <Link
-                  href="/contact"
-                  prefetch={false}
-                  className="rounded-md bg-white px-2 py-0.5 font-bold text-[#033F2D]"
-                >
-                  <T bn="যোগাযোগ" en="Contact" />
-                </Link>
-                <Link
-                  href="/join/track"
-                  prefetch={false}
-                  className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-emerald-100"
-                >
-                  <T bn="ট্র্যাক" en="Track" />
-                </Link>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/10 pt-1.5 text-[10.5px] text-emerald-100/85">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3 w-3 shrink-0 text-emerald-300" />
+                  <span>{addressBn}</span>
+                </span>
+                {officeHoursBn && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3 w-3 shrink-0 text-emerald-300" />
+                    <span>{officeHoursBn}</span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -242,6 +259,13 @@ export async function SiteFooter() {
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
                   <span className="min-w-0 break-words">{addressBn}</span>
                 </div>
+
+                {officeHoursBn && (
+                  <div className="flex items-start gap-2 text-emerald-100/90">
+                    <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span className="min-w-0 break-words">{officeHoursBn}</span>
+                  </div>
+                )}
 
                 {phone && telHref && (
                   <a

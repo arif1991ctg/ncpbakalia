@@ -316,8 +316,7 @@ export async function renderPhotocardToCanvas(
   ctx.fillStyle = isCrimson ? "#FBBF24" : "#E63946";
   ctx.fillRect(0, footerY, W, 4);
 
-  const host =
-    typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST;
+  const host = DEFAULT_SITE_HOST;
   ctx.fillStyle = "#FDE68A";
   ctx.font = `700 24px ${fontStack}`;
   ctx.fillText(

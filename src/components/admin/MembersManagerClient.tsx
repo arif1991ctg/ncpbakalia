@@ -310,10 +310,7 @@ export function MembersManagerClient({
                         <button
                           type="button"
                           onClick={() => {
-                            const origin =
-                              typeof window !== "undefined"
-                                ? window.location.origin
-                                : DEFAULT_SITE_URL;
+                            const origin = DEFAULT_SITE_URL;
                             setCardSubject({
                               kind: "leader",
                               defaultStyle: "visiting_card",

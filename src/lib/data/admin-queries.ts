@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
+import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
 import { resolveUserPermissions } from "@/lib/auth/permissions";
 import { decryptAdminPassword } from "@/lib/auth/session";
@@ -268,7 +269,12 @@ export async function getAdminSiteSettings(): Promise<SiteSettings | null> {
   if (!db) return null;
   const snap = await db.collection("site_settings").doc("main").get();
   if (!snap.exists) return null;
-  return { id: snap.id, ...(snap.data() as Omit<SiteSettings, "id">) };
+  const raw = snap.data() as Omit<SiteSettings, "id">;
+  return {
+    id: snap.id,
+    ...raw,
+    website: resolveOfficialWebsiteHost(raw.website),
+  };
 }
 
 export async function getAdminGalleryList(): Promise<GalleryImage[]> {

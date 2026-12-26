@@ -197,13 +197,7 @@ export function MembershipManagerClient({
   const [voterMatchesLoading, setVoterMatchesLoading] = useState(false);
   const [voterDbConfigured, setVoterDbConfigured] = useState(true);
   const [copiedWaKey, setCopiedWaKey] = useState<string | null>(null);
-  const [siteOrigin, setSiteOrigin] = useState(DEFAULT_SITE_URL);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      void Promise.resolve().then(() => setSiteOrigin(window.location.origin));
-    }
-  }, []);
+  const siteOrigin = DEFAULT_SITE_URL;
 
   const [selectedId, setSelectedId] = useState<string | null>(
     initialSelectedApp ? initialSelectedApp.id : null
@@ -251,8 +245,6 @@ export function MembershipManagerClient({
   } | null>(null);
 
   const openCardModalForApp = (app: MembershipApplication) => {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
     const approved = app.status === "approved";
     setCardSubject({
       kind: "applicant",
@@ -270,7 +262,7 @@ export function MembershipManagerClient({
         dateLabel: approved
           ? `অনুমোদিত: ${formatBengaliDate(app.reviewed_at || app.updated_at || app.created_at)}`
           : `আবেদন: ${formatBengaliDate(app.created_at)}`,
-        qrUrl: `${origin}/verify/${encodeURIComponent(app.application_id)}`,
+        qrUrl: `${DEFAULT_SITE_URL}/verify/${encodeURIComponent(app.application_id)}`,
         qrLabel: "স্ক্যান করে যাচাই",
       },
     });

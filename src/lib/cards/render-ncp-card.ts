@@ -380,7 +380,12 @@ function drawPortraitIdCard(
   const infoX = 232;
   ctx.fillStyle = isDarkBody ? "#A7F3D0" : "#004D38";
   ctx.font = `700 20px ${FONT_STACK}`;
-  ctx.fillText(person.qrLabel || "QR স্ক্যান করে যাচাই করুন", infoX, qrBoxY + 12);
+  ctx.fillText(
+    person.qrLabel || "QR স্ক্যান করে যাচাই করুন",
+    infoX,
+    qrBoxY + 12,
+    W - infoX - 48
+  );
 
   ctx.fillStyle = isDarkBody ? "#E2E8F0" : "#475569";
   ctx.font = `600 18px ${FONT_STACK}`;
@@ -393,11 +398,7 @@ function drawPortraitIdCard(
   detailY += 32;
   ctx.fillStyle = isDarkBody ? "#FDE68A" : "#64748B";
   ctx.font = `600 17px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText(
-    typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
-    infoX,
-    detailY
-  );
+  ctx.fillText(DEFAULT_SITE_HOST, infoX, detailY, W - infoX - 48);
 
   // Bottom Authorized Footer Strip
   ctx.fillStyle = "#001C14";
@@ -695,11 +696,7 @@ function drawLandscapeVisitingCard(
     ctx.textAlign = "right";
     ctx.fillStyle = "#FDE68A";
     ctx.font = `700 19px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(
-      typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
-      W - 54,
-      H - 45
-    );
+    ctx.fillText(DEFAULT_SITE_HOST, W - 54, H - 45);
     ctx.textAlign = "left";
   } else {
     // ── PEARL WHITE VIP PRINT VISITING CARD ─────────────────────────────────
@@ -859,11 +856,7 @@ function drawLandscapeVisitingCard(
     ctx.textAlign = "right";
     ctx.fillStyle = "#004D38";
     ctx.font = `700 18px "Plus Jakarta Sans", sans-serif`;
-    ctx.fillText(
-      typeof window !== "undefined" ? window.location.host : DEFAULT_SITE_HOST,
-      W - 48,
-      H - 43
-    );
+    ctx.fillText(DEFAULT_SITE_HOST, W - 48, H - 43);
     ctx.textAlign = "left";
   }
 

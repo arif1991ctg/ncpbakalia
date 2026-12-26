@@ -3,6 +3,29 @@ import { isPdfAttachment } from "@/lib/utils/attachments";
 
 export const DEFAULT_SITE_URL = "https://ncpbakalia.site";
 export const DEFAULT_SITE_HOST = "ncpbakalia.site";
+
+const LEGACY_HOSTS = new Set([
+  "ncp-bakalia.com",
+  "www.ncp-bakalia.com",
+  "ncpbakalia.com",
+  "www.ncpbakalia.com",
+  "ncpbakalia.vercel.app",
+]);
+
+/**
+ * Normalizes a configured website string or legacy domain to `ncpbakalia.site`.
+ */
+export function resolveOfficialWebsiteHost(raw?: string | null): string {
+  const cleaned = (raw ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  if (!cleaned || LEGACY_HOSTS.has(cleaned)) {
+    return DEFAULT_SITE_HOST;
+  }
+  return cleaned;
+}
 export const SITE_NAME_BN = "এনসিপি বাকলিয়া থানা কমিটি";
 export const SITE_TITLE_DEFAULT =
   "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি | চট্টগ্রাম মহানগর";

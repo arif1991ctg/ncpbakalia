@@ -823,7 +823,7 @@ export function UsersManagerClient({
                   onChange={(e) =>
                     setCreateForm({ ...createForm, email: e.target.value })
                   }
-                  placeholder="user@ncp-bakalia.com"
+                  placeholder="user@ncpbakalia.site"
                   className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                 />
               </div>

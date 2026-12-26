@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminFirestore } from "@/lib/firebase/admin";
+import { DEFAULT_SITE_HOST, resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import {
   ADMIN_PRESENCE_COOKIE,
   ADMIN_SESSION_COOKIE,
@@ -1618,7 +1619,7 @@ export async function saveSiteSettingsAction(payload: {
     location_en:
       payload.location_en.trim() || "Chattogram Metropolitan, Bangladesh",
     email: payload.email.trim() || "ncpbakalia@gmail.com",
-    website: payload.website.trim() || "ncp-bakalia.com",
+    website: resolveOfficialWebsiteHost(payload.website),
     phone: payload.phone.trim() || null,
     office_address_bn: payload.office_address_bn.trim() || null,
     office_hours_bn: payload.office_hours_bn.trim() || null,
@@ -2046,7 +2047,7 @@ export async function createAdminUserAction(payload: {
       username,
       full_name: fullName,
       designation,
-      email: email || `${username.toLowerCase()}@ncp-bakalia.com`,
+      email: email || `${username.toLowerCase()}@${DEFAULT_SITE_HOST}`,
       role: payload.role,
       photo_url: payload.photo_url?.trim() || null,
       permissions: resolvedPermissions,
@@ -2249,7 +2250,7 @@ export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {
         location_bn: "চট্টগ্রাম মহানগর, বাংলাদেশ",
         location_en: "Chattogram Metropolitan, Bangladesh",
         email: "ncpbakalia@gmail.com",
-        website: "ncp-bakalia.com",
+        website: DEFAULT_SITE_HOST,
         phone: null,
         office_address_bn:
           "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চাক্তাই-বাকলিয়া রোড, চট্টগ্রাম মহানগর",

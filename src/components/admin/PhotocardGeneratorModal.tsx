@@ -80,7 +80,7 @@ export function PhotocardGeneratorModal({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `ncp-bakalia-photocard-${format}-${Date.now()}.png`;
+      a.download = `ncpbakalia-photocard-${format}-${Date.now()}.png`;
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }, "image/png");

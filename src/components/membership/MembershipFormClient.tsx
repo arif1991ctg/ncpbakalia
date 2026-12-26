@@ -219,10 +219,6 @@ export function MembershipFormClient() {
         return;
       }
 
-      const origin =
-        typeof window !== "undefined"
-          ? window.location.origin
-          : DEFAULT_SITE_URL;
       setReceipt({
         applicationId: json.applicationId,
         fullName: json.fullName || form.full_name,
@@ -231,7 +227,7 @@ export function MembershipFormClient() {
         message:
           json.message ||
           "আপনার আবেদনটি সফলভাবে জমা হয়েছে। যাচাই-বাছাই শেষে আপনাকে জানানো হবে।",
-        trackingUrl: `${origin}/join/track?id=${encodeURIComponent(
+        trackingUrl: `${DEFAULT_SITE_URL}/join/track?id=${encodeURIComponent(
           json.applicationId
         )}`,
       });

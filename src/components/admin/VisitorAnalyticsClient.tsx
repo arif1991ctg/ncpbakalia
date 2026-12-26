@@ -356,8 +356,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
   };
 
   const builtUtmUrl = useMemo(() => {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
+    const origin = DEFAULT_SITE_URL;
     const rawPath = utmPath.trim() || "/";
     const cleanPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
     const presetObj = UTM_PRESETS.find((p) => p.id === utmPreset) ?? UTM_PRESETS[0];

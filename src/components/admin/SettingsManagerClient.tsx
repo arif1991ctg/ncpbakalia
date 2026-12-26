@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { Save, Loader2, Shield, Sparkles, UserCog } from "lucide-react";
 import type { AdminProfile, AdminRole, SiteSettings } from "@/types/database";
+import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import {
   initializeDefaultOrgDataAction,
   saveSiteSettingsAction,
@@ -38,7 +39,7 @@ export function SettingsManagerClient({
     location_en:
       settings?.location_en ?? "Chattogram Metropolitan, Bangladesh",
     email: settings?.email ?? "ncpbakalia@gmail.com",
-    website: settings?.website ?? "ncp-bakalia.com",
+    website: resolveOfficialWebsiteHost(settings?.website),
     phone: settings?.phone ?? "",
     office_address_bn: settings?.office_address_bn ?? "",
     office_hours_bn: settings?.office_hours_bn ?? "",

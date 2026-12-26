@@ -17,7 +17,12 @@ import {
 } from "@/components/brand/SocialIcons";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
-import { absoluteUrl, buildPageMetadata, safeJsonLd } from "@/lib/seo/site";
+import {
+  absoluteUrl,
+  buildPageMetadata,
+  resolveOfficialWebsiteHost,
+  safeJsonLd,
+} from "@/lib/seo/site";
 import { findOfficeSecretary, formatTelHref } from "@/lib/utils/members";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { ContactFormClient } from "@/components/contact/ContactFormClient";
@@ -54,7 +59,7 @@ async function ContactInfoPanel() {
     officeSecretary?.phone || settings?.phone || "01619-757468";
 
   const email = settings?.email || "ncpbakalia@gmail.com";
-  const website = settings?.website || "ncp-bakalia.com";
+  const website = resolveOfficialWebsiteHost(settings?.website);
   const address =
     settings?.office_address_bn ||
     "বাকলিয়া থানা সাংগঠনিক কার্যালয়, চট্টগ্রাম মহানগর, বাংলাদেশ";
@@ -157,7 +162,14 @@ async function ContactInfoPanel() {
             <Globe className="mt-0.5 h-5 w-5 shrink-0 text-emerald-200" />
             <div className="min-w-0">
               <div className="font-bold text-emerald-200">ওয়েবসাইট</div>
-              <div className="mt-0.5 break-all text-white/95">{website}</div>
+              <a
+                href={`https://${website}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-0.5 inline-block break-all text-white underline-offset-4 hover:underline"
+              >
+                {website}
+              </a>
             </div>
           </div>
         </div>

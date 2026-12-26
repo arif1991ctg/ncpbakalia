@@ -32,9 +32,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
     const draw = async () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const verifyOrigin =
-        typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
-      const verifyUrl = `${verifyOrigin}/verify/${encodeURIComponent(member.application_id)}`;
+      const verifyUrl = `${DEFAULT_SITE_URL}/verify/${encodeURIComponent(member.application_id)}`;
 
       await renderNcpCardToCanvas(canvas, {
         style,
@@ -86,9 +84,7 @@ export function MemberDigitalCard({ member }: { member: ApprovedMemberCardData }
   };
 
   const handleCopyShareText = async () => {
-    const origin =
-      typeof window !== "undefined" ? window.location.origin : DEFAULT_SITE_URL;
-    const text = `আমি জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি (${getWardLabelBn(member.ward)})-এ অনুমোদিত সদস্য হিসেবে যুক্ত হয়েছি!\nসদস্য আইডি: ${member.application_id}\n${origin}/join`;
+    const text = `আমি জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি (${getWardLabelBn(member.ward)})-এ অনুমোদিত সদস্য হিসেবে যুক্ত হয়েছি!\nসদস্য আইডি: ${member.application_id}\n${DEFAULT_SITE_URL}/join`;
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCaption(true);

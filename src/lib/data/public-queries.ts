@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
+import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import type {
   CommitteeMember,
   GalleryImage,
@@ -47,7 +48,12 @@ async function readCachedSiteSettings(): Promise<SiteSettings | null> {
   const db = requireDb();
   const snap = await db.collection("site_settings").doc("main").get();
   if (!snap.exists) return null;
-  return { id: snap.id, ...(snap.data() as Omit<SiteSettings, "id">) };
+  const raw = snap.data() as Omit<SiteSettings, "id">;
+  return {
+    id: snap.id,
+    ...raw,
+    website: resolveOfficialWebsiteHost(raw.website),
+  };
 }
 
 export async function getSiteSettings(): Promise<QueryResult<SiteSettings | null>> {
