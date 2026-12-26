@@ -5,8 +5,9 @@ import { getPendingAuthorizationRequests } from "@/lib/data/authorization-reques
 import { resolveUserPermissions } from "@/lib/auth/permissions";
 import { decryptAdminPassword } from "@/lib/auth/session";
 import { normalizeTickerLink } from "@/lib/utils/ticker";
-import type {
-  AdminProfile,
+import {
+  NEWS_CATEGORIES,
+  type AdminProfile,
   AnalyticsSummary,
   CommitteeMember,
   ContactMessage,
@@ -156,6 +157,39 @@ export async function getAdminNewsList(): Promise<NewsArticle[]> {
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
+}
+
+/** Merges preset news categories, saved custom categories, and categories used in existing articles. */
+export async function getAdminNewsCategories(
+  articles: Pick<NewsArticle, "category">[] = []
+): Promise<string[]> {
+  const merged = new Set<string>(NEWS_CATEGORIES);
+  const db = getAdminFirestore();
+  if (db) {
+    try {
+      const snap = await db
+        .collection("news_categories")
+        .select("name", "created_at")
+        .get();
+      const customRows = snap.docs
+        .map((d) => ({
+          name: String(d.data().name ?? "").trim(),
+          created_at: String(d.data().created_at ?? ""),
+        }))
+        .filter((r) => Boolean(r.name))
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+      for (const row of customRows) {
+        merged.add(row.name);
+      }
+    } catch {
+      // Ignore collection lookup failure and fall back to articles + presets
+    }
+  }
+  for (const article of articles) {
+    const clean = (article.category ?? "").trim();
+    if (clean) merged.add(clean);
+  }
+  return Array.from(merged);
 }
 
 export async function getAdminMembersList(): Promise<CommitteeMember[]> {

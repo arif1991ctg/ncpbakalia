@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition } from "react";
+import React, { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -67,11 +67,13 @@ export function NewsManagerClient({
   defaultAuthor,
   canPublishDirectly = true,
   activeTickerUrls = [],
+  savedCategories = [],
 }: {
   articles: NewsArticle[];
   defaultAuthor: string;
   canPublishDirectly?: boolean;
   activeTickerUrls?: string[];
+  savedCategories?: string[];
 }) {
   const [isPending, startTransition] = useTransition();
   const { isUrlInTicker, applyTickerOverride } =
@@ -79,13 +81,37 @@ export function NewsManagerClient({
   const [editingOpen, setEditingOpen] = useState(false);
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
+  const [customAddedCategories, setCustomAddedCategories] = useState<string[]>([]);
+  const [manualCategoryMode, setManualCategoryMode] = useState(false);
+  const customCategoryInputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
   const [search, setSearch] = useState("");
 
+  const categoryOptions = useMemo(() => {
+    const merged = new Set<string>(NEWS_CATEGORIES);
+    for (const c of savedCategories) {
+      if (c?.trim()) merged.add(c.trim());
+    }
+    for (const a of articles) {
+      if (a.category?.trim()) merged.add(a.category.trim());
+    }
+    for (const c of customAddedCategories) {
+      if (c?.trim()) merged.add(c.trim());
+    }
+    return Array.from(merged);
+  }, [savedCategories, articles, customAddedCategories]);
+
+  const enterManualCategoryMode = () => {
+    setManualCategoryMode(true);
+    setForm((prev) => ({ ...prev, category: "" }));
+    window.requestAnimationFrame(() => customCategoryInputRef.current?.focus());
+  };
+
   const openCreate = () => {
     setForm(EMPTY_FORM(defaultAuthor));
+    setManualCategoryMode(false);
     setFeedback(null);
     setEditingOpen(true);
   };
@@ -103,16 +129,29 @@ export function NewsManagerClient({
       is_published: article.is_published,
       author_name: article.author_name,
     });
+    setManualCategoryMode(false);
     setFeedback(null);
     setEditingOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanCategory = form.category.trim();
+    if (!cleanCategory) {
+      setFeedback({
+        ok: false,
+        msg: "অনুগ্রহ করে সংবাদের বিভাগ (Category) লিখুন বা নির্বাচন করুন।",
+      });
+      return;
+    }
     startTransition(async () => {
-      const res = await upsertNewsAction(form);
+      const res = await upsertNewsAction({ ...form, category: cleanCategory });
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
+        setCustomAddedCategories((prev) =>
+          prev.includes(cleanCategory) ? prev : [...prev, cleanCategory]
+        );
+        setManualCategoryMode(false);
         setEditingOpen(false);
       }
     });
@@ -425,25 +464,74 @@ export function NewsManagerClient({
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                    বিভাগ (Category)
-                  </label>
-                  <select
-                    value={form.category}
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        category: e.target.value as NewsCategory,
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-                  >
-                    {NEWS_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#0D1B16] sm:text-sm">
+                      বিভাগ (Category) <span className="text-[#E63946]">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (manualCategoryMode) {
+                          setManualCategoryMode(false);
+                          setForm((prev) => ({
+                            ...prev,
+                            category: categoryOptions.includes(prev.category.trim())
+                              ? prev.category.trim()
+                              : (categoryOptions[0] ?? "বাকলিয়া সংবাদ"),
+                          }));
+                        } else {
+                          enterManualCategoryMode();
+                        }
+                      }}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
+                    >
+                      {manualCategoryMode ? "তালিকা থেকে বাছুন" : "+ নতুন বিভাগ লিখুন"}
+                    </button>
+                  </div>
+
+                  {manualCategoryMode ? (
+                    <div className="space-y-1">
+                      <input
+                        ref={customCategoryInputRef}
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={form.category}
+                        onChange={(e) =>
+                          setForm({ ...form, category: e.target.value })
+                        }
+                        placeholder="নতুন বিভাগ লিখুন (যেমন: শিক্ষা, অর্থনীতি, জরুরি বিবৃতি)"
+                        className="w-full rounded-xl border-2 border-[#006A4E]/45 bg-emerald-50/25 px-3.5 py-2.5 text-sm font-semibold focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                      />
+                      <p className="text-[11px] text-emerald-800">
+                        সংবাদ সংরক্ষণের সাথে সাথেই এই বিভাগটি স্বয়ংক্রিয়ভাবে তালিকায় সেভ হয়ে যাবে।
+                      </p>
+                    </div>
+                  ) : (
+                    <select
+                      value={
+                        categoryOptions.includes(form.category)
+                          ? form.category
+                          : "__manual__"
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "__manual__") {
+                          enterManualCategoryMode();
+                        } else {
+                          setForm({ ...form, category: val });
+                        }
+                      }}
+                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-[#006A4E] focus:outline-hidden"
+                    >
+                      {categoryOptions.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__manual__">+ ম্যানুয়াল / নতুন বিভাগ লিখুন...</option>
+                    </select>
+                  )}
                 </div>
 
                 <div>

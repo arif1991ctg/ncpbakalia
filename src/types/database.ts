@@ -10,14 +10,9 @@ export type AdminRole =
 
 export type ApprovalStatus = "approved" | "pending" | "rejected";
 
-export type NewsCategory =
-  | "জাতীয় রাজনীতি"
-  | "এনসিপি সংবাদ"
-  | "চট্টগ্রাম সংবাদ"
-  | "বাকলিয়া সংবাদ"
-  | "সাংগঠনিক কার্যক্রম";
+export type NewsCategory = string;
 
-export const NEWS_CATEGORIES: NewsCategory[] = [
+export const NEWS_CATEGORIES: readonly string[] = [
   "জাতীয় রাজনীতি",
   "এনসিপি সংবাদ",
   "চট্টগ্রাম সংবাদ",

@@ -16,10 +16,17 @@ export function NewsDirectoryClient({
   initialCategory?: string;
   initialQuery?: string;
 }) {
+  const categories = useMemo(() => {
+    const merged = new Set<string>(NEWS_CATEGORIES);
+    for (const article of articles) {
+      const clean = (article.category ?? "").trim();
+      if (clean) merged.add(clean);
+    }
+    return Array.from(merged);
+  }, [articles]);
+
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    NEWS_CATEGORIES.includes(initialCategory as (typeof NEWS_CATEGORIES)[number])
-      ? initialCategory
-      : "all"
+    categories.includes(initialCategory) ? initialCategory : "all"
   );
   const [searchQuery, setSearchQuery] = useState(initialQuery);
 
@@ -31,13 +38,13 @@ export function NewsDirectoryClient({
     const q = params.get("q");
     if (!cat && !q) return;
     const rafId = window.requestAnimationFrame(() => {
-      if (cat && NEWS_CATEGORIES.includes(cat as (typeof NEWS_CATEGORIES)[number])) {
+      if (cat && categories.includes(cat)) {
         setSelectedCategory(cat);
       }
       if (q) setSearchQuery(q);
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, []);
+  }, [categories]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -83,7 +90,7 @@ export function NewsDirectoryClient({
             >
               সকল সংবাদ ({toBengaliDigits(articles.length)})
             </button>
-            {NEWS_CATEGORIES.map((cat) => {
+            {categories.map((cat) => {
               const count = articles.filter((a) => a.category === cat).length;
               const active = selectedCategory === cat;
               return (

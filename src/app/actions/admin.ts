@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
@@ -42,8 +43,9 @@ import {
 } from "@/lib/auth/permissions";
 import { createSlug, sanitizeCustomSlug } from "@/lib/utils/bengali";
 import { normalizeTickerLink } from "@/lib/utils/ticker";
-import type {
-  AdminRole,
+import {
+  NEWS_CATEGORIES,
+  type AdminRole,
   AuthorizationActionType,
   ContactMessageStatus,
   HeroPopupConfig,
@@ -658,10 +660,17 @@ export async function upsertNewsAction(payload: {
   const title = payload.title.trim();
   const excerpt = payload.excerpt.trim();
   const content = payload.content.trim();
+  const category = (payload.category ?? "").trim().slice(0, 60);
   if (!title || !excerpt || !content) {
     return {
       success: false,
       message: "শিরোনাম, সংক্ষিপ্ত বিবরণ এবং মূল সংবাদ অবশ্যই পূরণ করতে হবে।",
+    };
+  }
+  if (!category) {
+    return {
+      success: false,
+      message: "সংবাদের একটি বিভাগ (Category) নির্বাচন করুন বা লিখুন।",
     };
   }
 
@@ -679,7 +688,7 @@ export async function upsertNewsAction(payload: {
         title,
         excerpt,
         content,
-        category: payload.category,
+        category,
         thumbnail_url: payload.thumbnail_url.trim() || null,
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
@@ -699,7 +708,7 @@ export async function upsertNewsAction(payload: {
         slug,
         excerpt,
         content,
-        category: payload.category,
+        category,
         thumbnail_url: payload.thumbnail_url.trim() || null,
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
@@ -711,6 +720,25 @@ export async function upsertNewsAction(payload: {
         updated_at: now,
         ...approval.fields,
       });
+    }
+
+    // Auto-persist newly typed custom category so it remains selectable in future posts
+    if (!NEWS_CATEGORIES.includes(category)) {
+      const catDocId = crypto
+        .createHash("sha1")
+        .update(category.toLowerCase())
+        .digest("hex")
+        .slice(0, 20);
+      await db.collection("news_categories").doc(catDocId).set(
+        {
+          name: category,
+          created_by_id: session.userId,
+          created_by_name: session.profile.full_name,
+          updated_at: now,
+          created_at: now,
+        },
+        { merge: true }
+      );
     }
 
     invalidatePublicTags("public-news", "public-stats");

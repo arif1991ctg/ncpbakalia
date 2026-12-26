@@ -159,6 +159,14 @@ export function sanitizeCustomSlug(input: string): string {
     .slice(0, 80);
 }
 
+const CUSTOM_CATEGORY_PALETTE = [
+  { bg: "bg-sky-50", text: "text-sky-800", border: "border-sky-200" },
+  { bg: "bg-amber-50", text: "text-amber-800", border: "border-amber-200" },
+  { bg: "bg-indigo-50", text: "text-indigo-800", border: "border-indigo-200" },
+  { bg: "bg-violet-50", text: "text-violet-800", border: "border-violet-200" },
+  { bg: "bg-orange-50", text: "text-orange-800", border: "border-orange-200" },
+] as const;
+
 export function getCategoryStyle(category: NewsCategory | string): {
   bg: string;
   text: string;
@@ -189,12 +197,20 @@ export function getCategoryStyle(category: NewsCategory | string): {
         text: "text-teal-800",
         border: "border-teal-200",
       };
-    default:
+    case "সাংগঠনিক কার্যক্রম":
       return {
         bg: "bg-slate-100",
         text: "text-slate-700",
         border: "border-slate-200",
       };
+    default: {
+      const clean = (category ?? "").trim();
+      let hash = 0;
+      for (let i = 0; i < clean.length; i++) {
+        hash = (hash * 31 + clean.charCodeAt(i)) >>> 0;
+      }
+      return CUSTOM_CATEGORY_PALETTE[hash % CUSTOM_CATEGORY_PALETTE.length]!;
+    }
   }
 }
 
