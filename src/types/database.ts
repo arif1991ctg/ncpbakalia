@@ -140,7 +140,13 @@ export interface TickerMessage extends SubmissionMeta {
   updated_at: string;
 }
 
-export interface NewsArticle extends SubmissionMeta {
+export interface SeoFieldsMeta {
+  seo_title_en?: string | null;
+  seo_description_en?: string | null;
+  seo_keywords?: string[] | null;
+}
+
+export interface NewsArticle extends SubmissionMeta, SeoFieldsMeta {
   id: string;
   title: string;
   slug: string;
@@ -175,7 +181,7 @@ export interface CommitteeMember {
   updated_at: string;
 }
 
-export interface NoticeItem extends SubmissionMeta {
+export interface NoticeItem extends SubmissionMeta, SeoFieldsMeta {
   id: string;
   notice_number: string | null;
   title: string;
@@ -190,7 +196,7 @@ export interface NoticeItem extends SubmissionMeta {
   updated_at: string;
 }
 
-export interface ProgramItem extends SubmissionMeta {
+export interface ProgramItem extends SubmissionMeta, SeoFieldsMeta {
   id: string;
   title: string;
   description: string;

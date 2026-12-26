@@ -23,6 +23,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { ShareButtons } from "@/components/news/ShareButtons";
 import { NewsCard } from "@/components/news/NewsCard";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { BilingualSeoCard } from "@/components/seo/BilingualSeoCard";
 import {
   ErrorStateCard,
   SectionSkeleton,
@@ -47,6 +48,7 @@ export async function generateMetadata({
         imageAlt: res.data.title,
         type: "article",
         publishedTime: res.data.published_at ?? res.data.created_at,
+        keywords: res.data.seo_keywords ?? undefined,
       });
     }
   } catch {
@@ -120,12 +122,22 @@ async function NewsArticleDetail({
       {
         "@type": "NewsArticle",
         headline: article.title,
+        ...(article.seo_title_en
+          ? { alternativeHeadline: article.seo_title_en }
+          : {}),
         description: article.excerpt,
+        ...(article.seo_description_en
+          ? { abstract: article.seo_description_en }
+          : {}),
+        articleSection: article.category,
+        ...(article.seo_keywords?.length
+          ? { keywords: article.seo_keywords.join(", ") }
+          : {}),
         datePublished: article.published_at || article.created_at,
         dateModified: article.updated_at || article.published_at || article.created_at,
         url: articleUrl,
         mainEntityOfPage: articleUrl,
-        inLanguage: "bn-BD",
+        inLanguage: ["bn-BD", "en"],
         image: [buildOgImageUrl(article.thumbnail_url)],
         author: {
           "@type": "Person",
@@ -251,8 +263,18 @@ async function NewsArticleDetail({
         )}
       </div>
 
+      {/* Bilingual Topic Tags & Global Reference */}
+      <div className="mt-8">
+        <BilingualSeoCard
+          titleEn={article.seo_title_en}
+          descriptionEn={article.seo_description_en}
+          keywords={article.seo_keywords}
+          linkBasePath="/news"
+        />
+      </div>
+
       {/* Contextual Internal Links */}
-      <aside className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] px-4 py-3.5 text-xs sm:px-5 sm:text-sm">
+      <aside className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] px-4 py-3.5 text-xs sm:px-5 sm:text-sm">
         <span className="font-bold text-[#004D38]">
           এনসিপি বাকলিয়া থানা কমিটির আরও সেবা:
         </span>

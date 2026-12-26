@@ -43,6 +43,7 @@ import {
 } from "@/lib/auth/permissions";
 import { createSlug, sanitizeCustomSlug } from "@/lib/utils/bengali";
 import { normalizeTickerLink } from "@/lib/utils/ticker";
+import { generateBilingualSeoMeta } from "@/lib/seo/bilingual-ai";
 import {
   NEWS_CATEGORIES,
   type AdminRole,
@@ -677,7 +678,19 @@ export async function upsertNewsAction(payload: {
   const customSlug = payload.slug?.trim()
     ? sanitizeCustomSlug(payload.slug)
     : "";
-  const slug = customSlug || createSlug(title);
+  const seoMeta = await generateBilingualSeoMeta({
+    type: "news",
+    title,
+    summary: excerpt,
+    body: content,
+    category,
+  });
+  const suffix = Date.now().toString(36).slice(-4);
+  const slug =
+    customSlug ||
+    (!payload.id && seoMeta.slugEn.length >= 4
+      ? `${seoMeta.slugEn.slice(0, 64)}-${suffix}`
+      : createSlug(title));
 
   const now = new Date().toISOString();
   const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
@@ -693,6 +706,9 @@ export async function upsertNewsAction(payload: {
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
         author_name: payload.author_name.trim() || session.profile.full_name,
+        seo_title_en: seoMeta.titleEn,
+        seo_description_en: seoMeta.descriptionEn,
+        seo_keywords: seoMeta.keywords,
         updated_at: now,
         ...(approval.isPublished ? { published_at: now } : {}),
         ...approval.fields,
@@ -716,6 +732,9 @@ export async function upsertNewsAction(payload: {
         author_name: payload.author_name.trim() || session.profile.full_name,
         author_id: session.userId,
         views_count: 0,
+        seo_title_en: seoMeta.titleEn,
+        seo_description_en: seoMeta.descriptionEn,
+        seo_keywords: seoMeta.keywords,
         created_at: now,
         updated_at: now,
         ...approval.fields,
@@ -797,6 +816,8 @@ export async function toggleNewsPublishAction(
     invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
     revalidatePath("/admin/news");
     revalidatePath("/admin");
     return {
@@ -839,6 +860,8 @@ export async function deleteNewsAction(id: string): Promise<ActionResult> {
     invalidatePublicTags("public-news", "public-stats");
     revalidatePath("/");
     revalidatePath("/news");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
     revalidatePath("/admin/news");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
@@ -1165,17 +1188,31 @@ export async function upsertNoticeAction(payload: {
 
   const now = new Date().toISOString();
   const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
+  const cleanTitle = payload.title.trim();
+  const cleanSummary = payload.summary.trim() || null;
+  const cleanContent = payload.content.trim();
+  const cleanCategory = payload.category.trim() || "সাংগঠনিক নোটিশ";
+  const noticeSeo = await generateBilingualSeoMeta({
+    type: "notice",
+    title: cleanTitle,
+    summary: cleanSummary || cleanContent.slice(0, 220),
+    body: cleanContent,
+    category: cleanCategory,
+  });
 
   const record = {
     notice_number: payload.notice_number.trim() || null,
-    title: payload.title.trim(),
-    summary: payload.summary.trim() || null,
-    content: payload.content.trim(),
-    category: payload.category.trim() || "সাংগঠনিক নোটিশ",
+    title: cleanTitle,
+    summary: cleanSummary,
+    content: cleanContent,
+    category: cleanCategory,
     priority: payload.priority,
     attachment_url: payload.attachment_url.trim() || null,
     is_published: approval.isPublished,
     published_at: now,
+    seo_title_en: noticeSeo.titleEn,
+    seo_description_en: noticeSeo.descriptionEn,
+    seo_keywords: noticeSeo.keywords,
     updated_at: now,
     ...approval.fields,
   };
@@ -1279,18 +1316,33 @@ export async function upsertProgramAction(payload: {
 
   const now = new Date().toISOString();
   const approval = buildPublishAndApprovalMeta(session, payload.is_published, now);
+  const cleanTitle = payload.title.trim();
+  const cleanDesc = payload.description.trim() || cleanTitle;
+  const cleanCategory = payload.category.trim() || "সাংগঠনিক কর্মসূচি";
+  const cleanVenue = payload.venue.trim();
+  const programSeo = await generateBilingualSeoMeta({
+    type: "program",
+    title: cleanTitle,
+    summary: cleanDesc,
+    body: cleanDesc,
+    category: cleanCategory,
+    venue: cleanVenue,
+  });
 
   const record = {
-    title: payload.title.trim(),
-    description: payload.description.trim() || payload.title.trim(),
+    title: cleanTitle,
+    description: cleanDesc,
     program_date: new Date(payload.program_date).toISOString(),
     time_label: payload.time_label.trim() || null,
-    venue: payload.venue.trim(),
-    category: payload.category.trim() || "সাংগঠনিক কর্মসূচি",
+    venue: cleanVenue,
+    category: cleanCategory,
     status: payload.status,
     image_url: payload.image_url.trim() || null,
     organizer: payload.organizer.trim() || "এনসিপি বাকলিয়া থানা কমিটি",
     is_published: approval.isPublished,
+    seo_title_en: programSeo.titleEn,
+    seo_description_en: programSeo.descriptionEn,
+    seo_keywords: programSeo.keywords,
     updated_at: now,
     ...approval.fields,
   };
@@ -1304,6 +1356,10 @@ export async function upsertProgramAction(payload: {
     invalidatePublicTags("public-programs", "public-stats");
     revalidatePath("/");
     revalidatePath("/programs");
+    if (payload.id) {
+      revalidatePath(`/programs/${encodeURIComponent(payload.id)}`);
+    }
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin");
     return {
@@ -1344,6 +1400,8 @@ export async function deleteProgramAction(id: string): Promise<ActionResult> {
     invalidatePublicTags("public-programs", "public-stats");
     revalidatePath("/");
     revalidatePath("/programs");
+    revalidatePath(`/programs/${encodeURIComponent(id)}`);
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/notices");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
@@ -1397,6 +1455,7 @@ export async function createGalleryImageAction(payload: {
     invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/gallery");
     revalidatePath("/admin");
     return {
@@ -1444,6 +1503,7 @@ export async function toggleGalleryPublishAction(
     invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/gallery");
     revalidatePath("/admin");
     return { success: true, message: "গ্যালারি স্ট্যাটাস আপডেট হয়েছে।" };
@@ -1480,6 +1540,8 @@ export async function deleteGalleryImageAction(id: string): Promise<ActionResult
     invalidatePublicTags("public-gallery");
     revalidatePath("/");
     revalidatePath("/gallery");
+    revalidatePath(`/gallery/${encodeURIComponent(id)}`);
+    revalidatePath("/sitemap.xml");
     revalidatePath("/admin/gallery");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");

@@ -10,6 +10,7 @@ import { formatBengaliDate, getPriorityMeta } from "@/lib/utils/bengali";
 import { isPdfAttachment } from "@/lib/utils/attachments";
 import { ShareButtons } from "@/components/news/ShareButtons";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { BilingualSeoCard } from "@/components/seo/BilingualSeoCard";
 import {
   ErrorStateCard,
   SectionSkeleton,
@@ -42,6 +43,7 @@ export async function generateMetadata({
         imageFit: hasImage ? "contain" : "cover",
         type: "article",
         publishedTime: notice.published_at || notice.created_at,
+        keywords: notice.seo_keywords ?? undefined,
       });
     }
   } catch {
@@ -99,10 +101,19 @@ async function NoticeDetailContent({
       {
         "@type": "Article",
         headline: notice.title,
+        ...(notice.seo_title_en
+          ? { alternativeHeadline: notice.seo_title_en }
+          : {}),
+        ...(notice.seo_description_en
+          ? { abstract: notice.seo_description_en }
+          : {}),
+        ...(notice.seo_keywords?.length
+          ? { keywords: notice.seo_keywords.join(", ") }
+          : {}),
         url: pageUrl,
         datePublished: notice.published_at || notice.created_at,
         dateModified: notice.updated_at || notice.published_at || notice.created_at,
-        inLanguage: "bn-BD",
+        inLanguage: ["bn-BD", "en"],
         publisher: {
           "@type": "Organization",
           name: "জাতীয় নাগরিক পার্টি (এনসিপি) — বাকলিয়া থানা কমিটি",
@@ -208,6 +219,12 @@ async function NoticeDetailContent({
           </div>
         </div>
       )}
+
+      <BilingualSeoCard
+        titleEn={notice.seo_title_en}
+        descriptionEn={notice.seo_description_en}
+        keywords={notice.seo_keywords}
+      />
 
       {/* Contextual Internal Links */}
       <aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F4F8F6] px-4 py-3.5 text-xs sm:px-5 sm:text-sm">

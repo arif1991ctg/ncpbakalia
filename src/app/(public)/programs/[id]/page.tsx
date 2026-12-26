@@ -10,6 +10,7 @@ import { formatBengaliDate, getProgramStatusMeta } from "@/lib/utils/bengali";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { ShareButtons } from "@/components/news/ShareButtons";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { BilingualSeoCard } from "@/components/seo/BilingualSeoCard";
 import {
   ErrorStateCard,
   SectionSkeleton,
@@ -37,6 +38,7 @@ export async function generateMetadata({
         imageAlt: p.title,
         type: "article",
         publishedTime: p.created_at,
+        keywords: p.seo_keywords ?? undefined,
       });
     }
   } catch {
@@ -86,10 +88,16 @@ async function ProgramDetailContent({
       {
         "@type": "Event",
         name: program.title,
+        ...(program.seo_title_en
+          ? { alternateName: program.seo_title_en }
+          : {}),
         description: program.description,
+        ...(program.seo_keywords?.length
+          ? { keywords: program.seo_keywords.join(", ") }
+          : {}),
         startDate: program.program_date,
         url: programUrl,
-        inLanguage: "bn-BD",
+        inLanguage: ["bn-BD", "en"],
         eventStatus: "https://schema.org/EventScheduled",
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
         location: {
@@ -206,6 +214,12 @@ async function ProgramDetailContent({
           </div>
         </div>
       </div>
+
+      <BilingualSeoCard
+        titleEn={program.seo_title_en}
+        descriptionEn={program.seo_description_en}
+        keywords={program.seo_keywords}
+      />
     </article>
   );
 }

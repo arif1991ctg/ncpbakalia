@@ -28,7 +28,6 @@ import {
   upsertNoticeAction,
   upsertProgramAction,
 } from "@/app/actions/admin";
-import { AiContentAssistant } from "@/components/admin/AiContentAssistant";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import {
   PhotocardGeneratorModal,
@@ -569,21 +568,6 @@ export function NoticesProgramsManagerClient({
               }}
               className="space-y-4"
             >
-              <AiContentAssistant
-                contentType="notice"
-                currentTitle={noticeForm.title}
-                currentSummary={noticeForm.summary}
-                currentBody={noticeForm.content}
-                onApply={(fields) =>
-                  setNoticeForm((prev) => ({
-                    ...prev,
-                    title: fields.title || prev.title,
-                    summary: fields.summary || prev.summary,
-                    content: fields.body || prev.content,
-                  }))
-                }
-              />
-
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-bold">স্মারক নম্বর</label>
@@ -751,19 +735,6 @@ export function NoticesProgramsManagerClient({
               }}
               className="space-y-4"
             >
-              <AiContentAssistant
-                contentType="program"
-                currentTitle={programForm.title}
-                currentBody={programForm.description}
-                onApply={(fields) =>
-                  setProgramForm((prev) => ({
-                    ...prev,
-                    title: fields.title || prev.title,
-                    description: fields.body || prev.description,
-                  }))
-                }
-              />
-
               <div>
                 <label className="mb-1 block text-xs font-bold">
                   কর্মসূচির নাম <span className="text-[#E63946]">*</span>
