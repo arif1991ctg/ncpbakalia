@@ -65,7 +65,7 @@ function resolveEnvTransport(): ResolvedEmailTransport | null {
     const fromEmail =
       process.env.EMAIL_FROM?.trim() ||
       process.env.RESEND_FROM?.trim() ||
-      "NCP Bakalia Security <noreply@ncpbakalia.site>";
+      "NCP Bakalia <contact@ncpbakalia.site>";
     return {
       source: "env",
       provider: "resend",
@@ -128,7 +128,7 @@ async function resolveEmailTransport(
         provider: "resend",
         fromEmail:
           raw.from_email?.trim() ||
-          "NCP Bakalia Security <noreply@ncpbakalia.site>",
+          "NCP Bakalia <contact@ncpbakalia.site>",
         resendApiKey: apiKey,
       };
     }
@@ -190,6 +190,47 @@ export async function getEmailDeliveryStatus(
   };
 }
 
+const FREE_WEBMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "hotmail.com",
+  "outlook.com",
+  "live.com",
+  "icloud.com",
+]);
+
+function extractEmailDomain(address: string): string {
+  const emailMatch = address.match(/<([^>]+)>/);
+  const raw = (emailMatch?.[1] ?? address).trim().toLowerCase();
+  const atIdx = raw.lastIndexOf("@");
+  return atIdx >= 0 ? raw.slice(atIdx + 1) : "";
+}
+
+/**
+ * Prevents cross-domain spoofing signals (e.g. custom From @ncpbakalia.site
+ * with Reply-To on @gmail.com) which trigger Gmail spam/phishing filters.
+ */
+function resolveAlignedReplyTo(
+  fromAddress: string,
+  requestedReplyTo?: string
+): string | undefined {
+  const clean = requestedReplyTo?.trim();
+  if (!clean) return undefined;
+  const fromDomain = extractEmailDomain(fromAddress);
+  const replyDomain = extractEmailDomain(clean);
+  if (!replyDomain) return undefined;
+  if (
+    fromDomain &&
+    fromDomain !== replyDomain &&
+    FREE_WEBMAIL_DOMAINS.has(replyDomain)
+  ) {
+    return undefined;
+  }
+  return clean;
+}
+
 export async function sendSecurityEmail(
   db: Firestore | null,
   params: {
@@ -208,6 +249,14 @@ export async function sendSecurityEmail(
     };
   }
 
+  const alignedReplyTo = resolveAlignedReplyTo(
+    transport.fromEmail,
+    params.replyTo
+  );
+  const entityRefId =
+    globalThis.crypto?.randomUUID?.() ??
+    `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
   try {
     if (transport.provider === "resend" && transport.resendApiKey) {
       const res = await fetch("https://api.resend.com/emails", {
@@ -219,10 +268,13 @@ export async function sendSecurityEmail(
         body: JSON.stringify({
           from: transport.fromEmail,
           to: [params.to],
-          ...(params.replyTo ? { reply_to: params.replyTo } : {}),
+          ...(alignedReplyTo ? { reply_to: alignedReplyTo } : {}),
           subject: params.subject,
           text: params.text,
           html: params.html,
+          headers: {
+            "X-Entity-Ref-ID": entityRefId,
+          },
         }),
       });
 
@@ -255,7 +307,7 @@ export async function sendSecurityEmail(
       await mailer.sendMail({
         from: transport.fromEmail,
         to: params.to,
-        ...(params.replyTo ? { replyTo: params.replyTo } : {}),
+        ...(alignedReplyTo ? { replyTo: alignedReplyTo } : {}),
         subject: params.subject,
         text: params.text,
         html: params.html,
@@ -271,6 +323,62 @@ export async function sendSecurityEmail(
       error: err instanceof Error ? err.message : "Email dispatch failed.",
     };
   }
+}
+
+function containsBengali(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
+
+function buildModernEmailLayout(params: {
+  lang: "bn" | "en";
+  badge: string;
+  title: string;
+  bodyHtml: string;
+  footerText: string;
+}): string {
+  const siteUrl = escapeHtml(getSiteUrl());
+  const iconUrl = `${siteUrl}/icon.png`;
+  const orgLabel =
+    params.lang === "en"
+      ? "NCP • Bakalia Thana"
+      : "জাতীয় নাগরিক পার্টি • বাকলিয়া থানা";
+
+  return `<!DOCTYPE html>
+<html lang="${params.lang}">
+<body style="margin:0;padding:24px 12px;background:#F3F6F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Noto Sans Bengali',Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;">
+    <tr>
+      <td style="height:4px;background:#006A4E;background:linear-gradient(90deg,#006A4E 0%,#0D9488 78%,#E63946 100%);font-size:0;line-height:0;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="padding:18px 26px;border-bottom:1px solid #EDF2F7;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="vertical-align:middle;">
+              <img src="${iconUrl}" alt="NCP" width="24" height="24" style="vertical-align:middle;border-radius:999px;margin-right:8px;" />
+              <span style="font-size:12.5px;font-weight:700;color:#004D38;vertical-align:middle;">${orgLabel}</span>
+            </td>
+            <td style="text-align:right;vertical-align:middle;">
+              <span style="display:inline-block;background:#ECFDF5;color:#006A4E;border:1px solid #A7F3D0;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;">${escapeHtml(params.badge)}</span>
+            </td>
+          </tr>
+        </table>
+        <h1 style="margin:12px 0 0;font-size:18px;font-weight:800;color:#0F172A;line-height:1.35;">${escapeHtml(params.title)}</h1>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:24px 26px;font-size:14.5px;line-height:1.7;color:#1E293B;">
+        ${params.bodyHtml}
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:14px 26px;background:#F8FAFC;border-top:1px solid #EDF2F7;font-size:11.5px;line-height:1.5;color:#64748B;">
+        ${params.footerText}
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
 export async function sendPasswordResetEmail(
@@ -289,58 +397,46 @@ export async function sendPasswordResetEmail(
   const safeOtp = escapeHtml(params.otp);
   const safeUrl = escapeHtml(params.resetUrl);
 
-  const subject = `এনসিপি বাকলিয়া এডমিন পাসওয়ার্ড রিসেট কোড / Admin Password Reset (${params.otp})`;
+  const subject = "Password Reset Request — NCP Bakalia";
 
   const text = [
-    `আসসালামু আলাইকুম ${params.fullName},`,
-    "",
-    `আপনার এডমিন অ্যাকাউন্ট (${params.username || params.to})-এর পাসওয়ার্ড রিসেটের অনুরোধ করা হয়েছে।`,
-    `আপনার ৬-অঙ্কের ভেরিফিকেশন কোড: ${params.otp}`,
-    `মেয়াদ: ${params.expiresMinutes} মিনিট।`,
-    "",
-    `সরাসরি রিসেট লিংক: ${params.resetUrl}`,
+    `প্রিয় ${params.fullName} (${params.username || params.to}),`,
+    `পাসওয়ার্ড রিসেট কোড: ${params.otp} (মেয়াদ ${params.expiresMinutes} মিনিট)`,
+    `রিসেট লিংক: ${params.resetUrl}`,
     "",
     `--- English ---`,
-    `A password reset was requested for your NCP Bakalia Admin account (${params.username || params.to}).`,
-    `Your 6-digit verification code: ${params.otp}`,
-    `Valid for ${params.expiresMinutes} minutes.`,
-    `Direct Reset Link: ${params.resetUrl}`,
-    "",
-    `আপনি এই অনুরোধ না করে থাকলে এই ইমেইল উপেক্ষা করুন এবং সুপার এডমিনকে জানান।`,
-    `— ${getSiteUrl()}`,
+    `Password reset code: ${params.otp} (expires in ${params.expiresMinutes} minutes)`,
+    `Reset link: ${params.resetUrl}`,
   ].join("\n");
 
-  const html = `
-<!DOCTYPE html>
-<html lang="bn">
-<body style="margin:0;padding:24px;background:#F1F6F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0D1B16;">
-  <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:16px;border:1px solid #DBE7E1;overflow:hidden;box-shadow:0 8px 24px rgba(0,51,37,0.08);">
-    <div style="background:linear-gradient(135deg,#003325,#006A4E);padding:22px 24px;color:#FFFFFF;">
-      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#6EE7B7;font-weight:700;">NCP BAKALIA • SECURITY GATEWAY</div>
-      <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;">এডমিন পাসওয়ার্ড রিসেট / Password Reset</h1>
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">প্রিয় <strong>${safeName}</strong> (<code style="background:#F1F5F9;padding:2px 6px;border-radius:4px;font-size:13px;">${safeUsername}</code>),</p>
+    <p style="margin:0 0 18px;color:#334155;">
+      পাসওয়ার্ড রিসেটের জন্য নিচের <strong>৬-অঙ্কের কোড</strong> দিন অথবা <strong>রিসেট বাটনে</strong> ক্লিক করুন:<br/>
+      <span style="font-size:13px;color:#64748B;">Enter this 6-digit code or click the button below to reset your password:</span>
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;">
+      <tr>
+        <td style="padding:18px;text-align:center;">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:1.8px;color:#64748B;text-transform:uppercase;margin-bottom:6px;">VERIFICATION CODE • ${params.expiresMinutes} MIN</div>
+          <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#004D38;">${safeOtp}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="text-align:center;margin:0 0 16px;">
+      <a href="${safeUrl}" style="display:inline-block;background:#006A4E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;">পাসওয়ার্ড রিসেট করুন / Reset Password</a>
     </div>
-    <div style="padding:24px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-size:14px;">প্রিয় <strong>${safeName}</strong> (<code style="background:#F1F5F9;padding:2px 6px;border-radius:4px;">${safeUsername}</code>),</p>
-      <p style="margin:0 0 16px;font-size:14px;color:#334155;">
-        আপনার এডমিন ড্যাশবোর্ড পাসওয়ার্ড রিসেটের জন্য নিচের ৬-অঙ্কের কোডটি ব্যবহার করুন অথবা সরাসরি বাটনে ক্লিক করুন:
-        <br/><span style="font-size:12.5px;color:#64748B;">Use this 6-digit security code or direct button below to reset your admin password:</span>
-      </p>
-      <div style="margin:18px 0;padding:18px;border-radius:12px;background:#061410;text-align:center;border:1px solid #0E7490;">
-        <div style="font-size:11px;letter-spacing:2px;color:#67E8F9;text-transform:uppercase;margin-bottom:6px;">SECURITY VERIFICATION OTP</div>
-        <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#34D399;">${safeOtp}</div>
-        <div style="font-size:11px;color:#94A3B8;margin-top:6px;">মেয়াদ: ${params.expiresMinutes} মিনিট • Expires in ${params.expiresMinutes} min</div>
-      </div>
-      <div style="text-align:center;margin:20px 0;">
-        <a href="${safeUrl}" style="display:inline-block;background:#006A4E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">পাসওয়ার্ড রিসেট করুন / Reset Password</a>
-      </div>
-      <p style="margin:16px 0 0;font-size:12px;color:#64748B;border-top:1px solid #E2E8F0;padding-top:14px;">
-        সতর্কতা: আপনি যদি এই অনুরোধ না করে থাকেন, অনুগ্রহ করে ইমেইলটি উপেক্ষা করুন—আপনার পাসওয়ার্ড অপরিবর্তিত রয়েছে।
-        <br/>Warning: If you did not request this, safely ignore this email.
-      </p>
-    </div>
-  </div>
-</body>
-</html>`;
+    <p style="margin:0;font-size:12px;color:#64748B;text-align:center;">
+      <a href="${safeUrl}" style="color:#006A4E;text-decoration:underline;">সরাসরি রিসেট লিংকে যান / Open direct reset link</a>
+    </p>`;
+
+  const html = buildModernEmailLayout({
+    lang: "bn",
+    badge: "Security",
+    title: "পাসওয়ার্ড রিসেট / Reset Password",
+    bodyHtml,
+    footerText: `আপনি এই অনুরোধ না করে থাকলে ইমেইলটি উপেক্ষা করুন। • <a href="${escapeHtml(getSiteUrl())}" style="color:#006A4E;text-decoration:none;">ncpbakalia.site</a>`,
+  });
 
   return sendSecurityEmail(db, {
     to: params.to,
@@ -365,18 +461,25 @@ export async function sendPasswordChangedNoticeEmail(
   const safeIp = escapeHtml(params.maskedIp);
   const safeTime = escapeHtml(params.timestamp);
 
+  const html = buildModernEmailLayout({
+    lang: "bn",
+    badge: "Security Alert",
+    title: "পাসওয়ার্ড পরিবর্তিত হয়েছে / Password Changed",
+    bodyHtml: `
+      <p style="margin:0 0 12px;">প্রিয় <strong>${safeName}</strong> (<code>${safeUser}</code>),</p>
+      <p style="margin:0 0 14px;color:#334155;">আপনার এডমিন পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে এবং পূর্বের সকল সেশন বাতিল করা হয়েছে।</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-size:12.5px;color:#475569;">
+        <tr><td style="padding:12px 14px;"><strong>Time:</strong> ${safeTime}<br/><strong>IP:</strong> ${safeIp}</td></tr>
+      </table>`,
+    footerText:
+      "আপনি এটি না করে থাকলে অবিলম্বে সুপার এডমিনের সাথে যোগাযোগ করুন।",
+  });
+
   await sendSecurityEmail(db, {
     to: params.to,
-    subject:
-      "নিরাপত্তা বিজ্ঞপ্তি: এডমিন পাসওয়ার্ড পরিবর্তিত হয়েছে / Admin Password Changed",
-    text: `প্রিয় ${params.fullName} (${params.username || params.to}), আপনার এডমিন পাসওয়ার্ড সফলভাবে রিসেট করা হয়েছে ও সকল পুরোনো সেশন বন্ধ করা হয়েছে। সময়: ${params.timestamp}, IP: ${params.maskedIp}। আপনি এটি না করলে অবিলম্বে সুপার এডমিনের সাথে যোগাযোগ করুন।`,
-    html: `<div style="font-family:sans-serif;max-width:540px;margin:0 auto;padding:20px;border:1px solid #DBE7E1;border-radius:12px;">
-      <h2 style="margin-top:0;color:#004D38;">পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে</h2>
-      <p>প্রিয় <strong>${safeName}</strong> (<code>${safeUser}</code>),</p>
-      <p>আপনার এডমিন অ্যাকাউন্টের পাসওয়ার্ড ইমেইল রিকভারির মাধ্যমে পরিবর্তন করা হয়েছে এবং নিরাপত্তার স্বার্থে সকল পুরোনো সেশন লগআউট করা হয়েছে।</p>
-      <p style="font-size:13px;color:#475569;"><strong>Time:</strong> ${safeTime}<br/><strong>Source IP:</strong> ${safeIp}</p>
-      <p style="font-size:12px;color:#B91C1C;">আপনি এই পরিবর্তন না করে থাকলে দ্রুত সুপার এডমিনের সাথে যোগাযোগ করুন।</p>
-    </div>`,
+    subject: "নিরাপত্তা বিজ্ঞপ্তি: পাসওয়ার্ড পরিবর্তিত হয়েছে — NCP Bakalia",
+    text: `প্রিয় ${params.fullName}, আপনার এডমিন পাসওয়ার্ড পরিবর্তিত হয়েছে ও পূর্বের সেশন বন্ধ হয়েছে। সময়: ${params.timestamp}, IP: ${params.maskedIp}`,
+    html,
   }).catch(() => {});
 }
 
@@ -396,55 +499,46 @@ export async function sendEmailVerificationEmail(
   const safeOtp = escapeHtml(params.otp);
   const safeUrl = escapeHtml(params.verifyUrl);
 
-  const subject = `এনসিপি বাকলিয়া এডমিন ইমেইল ভেরিফিকেশন (${params.otp}) / Verify Recovery Email`;
+  const subject = "Verify Your Admin Email — NCP Bakalia";
 
   const text = [
-    `আসসালামু আলাইকুম ${params.fullName},`,
-    "",
-    `আপনার এডমিন অ্যাকাউন্ট (${params.username || params.to})-এর রিকভারি ইমেইল ভেরিফাই করতে নিচের যেকোনো একটি পদ্ধতি ব্যবহার করুন:`,
-    `১) ৬-অঙ্কের ভেরিফিকেশন কোড: ${params.otp}`,
-    `২) অথবা সরাসরি ভেরিফিকেশন লিংকে ক্লিক করুন: ${params.verifyUrl}`,
-    `মেয়াদ: ${params.expiresMinutes} মিনিট।`,
+    `প্রিয় ${params.fullName} (${params.username || params.to}),`,
+    `ইমেইল ভেরিফিকেশন কোড: ${params.otp} (মেয়াদ ${params.expiresMinutes} মিনিট)`,
+    `ভেরিফাই লিংক: ${params.verifyUrl}`,
     "",
     `--- English ---`,
-    `Verify your NCP Bakalia Admin recovery email using either option:`,
-    `1) Enter 6-digit verification code: ${params.otp}`,
-    `2) Or click the direct verification link: ${params.verifyUrl}`,
-    `Expires in ${params.expiresMinutes} minutes.`,
-    "",
-    `— ${getSiteUrl()}`,
+    `Email verification code: ${params.otp} (expires in ${params.expiresMinutes} minutes)`,
+    `Verify link: ${params.verifyUrl}`,
   ].join("\n");
 
-  const html = `
-<!DOCTYPE html>
-<html lang="bn">
-<body style="margin:0;padding:24px;background:#F1F6F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0D1B16;">
-  <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:16px;border:1px solid #DBE7E1;overflow:hidden;box-shadow:0 8px 24px rgba(0,51,37,0.08);">
-    <div style="background:linear-gradient(135deg,#003325,#0891B2);padding:22px 24px;color:#FFFFFF;">
-      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#A5F3FC;font-weight:700;">NCP BAKALIA • EMAIL VERIFICATION</div>
-      <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;">ইমেইল ভেরিফিকেশন / Verify Your Email</h1>
+  const bodyHtml = `
+    <p style="margin:0 0 12px;">প্রিয় <strong>${safeName}</strong> (<code style="background:#F1F5F9;padding:2px 6px;border-radius:4px;font-size:13px;">${safeUsername}</code>),</p>
+    <p style="margin:0 0 18px;color:#334155;">
+      আপনার রিকভারি ইমেইল সচল করতে নিচের <strong>৬-অঙ্কের কোড</strong> দিন অথবা <strong>ভেরিফাই বাটনে</strong> ক্লিক করুন:<br/>
+      <span style="font-size:13px;color:#64748B;">Verify your recovery email with this 6-digit code or click the button below:</span>
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;">
+      <tr>
+        <td style="padding:18px;text-align:center;">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:1.8px;color:#64748B;text-transform:uppercase;margin-bottom:6px;">VERIFICATION CODE • ${params.expiresMinutes} MIN</div>
+          <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#004D38;">${safeOtp}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="text-align:center;margin:0 0 16px;">
+      <a href="${safeUrl}" style="display:inline-block;background:#006A4E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:8px;">ইমেইল ভেরিফাই করুন / Verify Email</a>
     </div>
-    <div style="padding:24px;line-height:1.6;">
-      <p style="margin:0 0 12px;font-size:14px;">প্রিয় <strong>${safeName}</strong> (<code style="background:#F1F5F9;padding:2px 6px;border-radius:4px;">${safeUsername}</code>),</p>
-      <p style="margin:0 0 14px;font-size:14px;color:#334155;">
-        পাসওয়ার্ড রিসেট ও অ্যাকাউন্ট নিরাপত্তার জন্য আপনার ইমেইলটি ভেরিফাই করুন। নিচের <strong>৬-অঙ্কের কোডটি</strong> বসান অথবা সরাসরি <strong>ভেরিফাই বাটনে</strong> ক্লিক করুন:
-        <br/><span style="font-size:12.5px;color:#64748B;">Use either the 6-digit code in the admin popup or click the button below to verify immediately:</span>
-      </p>
-      <div style="margin:18px 0;padding:18px;border-radius:12px;background:#061410;text-align:center;border:1px solid #0E7490;">
-        <div style="font-size:11px;letter-spacing:2px;color:#67E8F9;text-transform:uppercase;margin-bottom:6px;">EMAIL VERIFICATION CODE</div>
-        <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#34D399;">${safeOtp}</div>
-        <div style="font-size:11px;color:#94A3B8;margin-top:6px;">মেয়াদ: ${params.expiresMinutes} মিনিট • Expires in ${params.expiresMinutes} min</div>
-      </div>
-      <div style="text-align:center;margin:20px 0;">
-        <a href="${safeUrl}" style="display:inline-block;background:#006A4E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">সরাসরি ইমেইল ভেরিফাই করুন / Verify Email Now</a>
-      </div>
-      <p style="margin:16px 0 0;font-size:12px;color:#64748B;border-top:1px solid #E2E8F0;padding-top:14px;">
-        কোড ও লিংক উভয়ই ${params.expiresMinutes} মিনিট পর্যন্ত কার্যকর থাকবে। যেকোনো একটি ব্যবহার করলেই ভেরিফিকেশন সম্পন্ন হবে।
-      </p>
-    </div>
-  </div>
-</body>
-</html>`;
+    <p style="margin:0;font-size:12px;color:#64748B;text-align:center;">
+      <a href="${safeUrl}" style="color:#006A4E;text-decoration:underline;">সরাসরি ভেরিফিকেশন লিংক খুলুন / Open verification link</a>
+    </p>`;
+
+  const html = buildModernEmailLayout({
+    lang: "bn",
+    badge: "Verify Email",
+    title: "ইমেইল ভেরিফিকেশন / Verify Email",
+    bodyHtml,
+    footerText: `যেকোনো একটি উপায় (কোড বা লিংক) ব্যবহার করলেই ভেরিফিকেশন সম্পন্ন হবে। • <a href="${escapeHtml(getSiteUrl())}" style="color:#006A4E;text-decoration:none;">ncpbakalia.site</a>`,
+  });
 
   return sendSecurityEmail(db, {
     to: params.to,
@@ -467,56 +561,74 @@ export async function sendContactReplyEmail(
     replyToEmail?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
+  const isBn = containsBengali(
+    `${params.replyBody} ${params.originalSubject} ${params.originalMessage}`
+  );
   const safeRecipient = escapeHtml(params.recipientName);
   const safeSubject = escapeHtml(params.originalSubject);
-  const safeOrigMsg = escapeHtml(params.originalMessage);
+  const safeOrigMsg = escapeHtml(params.originalMessage).replace(/\n/g, "<br/>");
   const safeReply = escapeHtml(params.replyBody).replace(/\n/g, "<br/>");
   const safeResponder = escapeHtml(params.responderName);
   const safeRole = escapeHtml(params.responderRole);
+  const siteUrl = escapeHtml(getSiteUrl());
 
-  const subject = `Re: ${params.originalSubject} — এনসিপি বাকলিয়া থানা কমিটি`;
+  const subject = `Re: ${params.originalSubject}`;
+
+  const greetingText = isBn
+    ? `প্রিয় ${params.recipientName},`
+    : `Dear ${params.recipientName},`;
+  const closingText = isBn ? "শুভেচ্ছান্তে," : "Best regards,";
+  const orgFooterText = isBn
+    ? "জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি"
+    : "National Citizen Party (NCP), Bakalia Thana";
+  const origHeaderText = isBn ? "আপনার বার্তা:" : "Original message:";
 
   const text = [
-    `প্রিয় ${params.recipientName},`,
+    greetingText,
     "",
     params.replyBody,
     "",
-    `— ${params.responderName} (${params.responderRole})`,
-    `জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি`,
+    closingText,
+    `${params.responderName} (${params.responderRole})`,
+    orgFooterText,
     `${getSiteUrl()}`,
     "",
-    `--- আপনার মূল বার্তা ---`,
-    `বিষয়: ${params.originalSubject}`,
+    `--- ${origHeaderText} ---`,
     params.originalMessage,
   ].join("\n");
 
-  const html = `
-<!DOCTYPE html>
-<html lang="bn">
-<body style="margin:0;padding:20px;background:#F4F8F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0D1B16;">
-  <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border-radius:16px;border:1px solid #DBE7E1;overflow:hidden;">
-    <div style="background:linear-gradient(135deg,#003325,#006A4E);padding:18px 24px;color:#FFFFFF;">
-      <div style="font-size:11px;letter-spacing:1.2px;color:#A7F3D0;font-weight:700;">জাতীয় নাগরিক পার্টি (এনসিপি) • বাকলিয়া থানা</div>
-      <h2 style="margin:6px 0 0;font-size:17px;font-weight:800;">Re: ${safeSubject}</h2>
+  const bodyHtml = `
+    <p style="margin:0 0 14px;color:#0F172A;">${isBn ? "প্রিয়" : "Dear"} <strong>${safeRecipient}</strong>,</p>
+    <div style="margin:0 0 22px;font-size:15px;line-height:1.75;color:#0F172A;">
+      ${safeReply}
     </div>
-    <div style="padding:22px 24px;line-height:1.65;font-size:14px;">
-      <p style="margin:0 0 12px;">প্রিয় <strong>${safeRecipient}</strong>,</p>
-      <div style="background:#F8FBF9;border-left:4px solid #006A4E;border-radius:8px;padding:14px 16px;margin:12px 0;color:#0F172A;">
-        ${safeReply}
-      </div>
-      <p style="margin:16px 0 0;font-size:13px;color:#334155;">
-        শুভেচ্ছান্তে,<br/>
-        <strong>${safeResponder}</strong><br/>
-        <span style="color:#64748B;">${safeRole} • <a href="${escapeHtml(getSiteUrl())}" style="color:#006A4E;">ncpbakalia.site</a></span>
-      </p>
-      <div style="margin-top:20px;padding-top:12px;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;">
-        <strong>আপনার প্রেরিত বার্তা:</strong><br/>
-        ${safeOrigMsg}
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E2E8F0;padding-top:16px;margin-bottom:20px;">
+      <tr>
+        <td>
+          <div style="font-size:12.5px;color:#64748B;margin-bottom:4px;">${closingText}</div>
+          <div style="font-size:14px;font-weight:700;color:#0F172A;">${safeResponder}</div>
+          <div style="font-size:12.5px;color:#475569;">${safeRole} • <a href="${siteUrl}" style="color:#006A4E;text-decoration:none;font-weight:600;">ncpbakalia.site</a></div>
+        </td>
+      </tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;">
+      <tr>
+        <td style="padding:12px 16px;font-size:12.5px;line-height:1.55;color:#64748B;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#94A3B8;margin-bottom:4px;">${origHeaderText} ${safeSubject}</div>
+          <div>${safeOrigMsg}</div>
+        </td>
+      </tr>
+    </table>`;
+
+  const html = buildModernEmailLayout({
+    lang: isBn ? "bn" : "en",
+    badge: isBn ? "উত্তর" : "Official Reply",
+    title: `Re: ${params.originalSubject}`,
+    bodyHtml,
+    footerText: isBn
+      ? `সরাসরি উত্তর দিতে এই ইমেইলে Reply করুন অথবা ভিজিট করুন <a href="${siteUrl}" style="color:#006A4E;text-decoration:none;">ncpbakalia.site</a>`
+      : `Reply directly to this email or visit <a href="${siteUrl}" style="color:#006A4E;text-decoration:none;">ncpbakalia.site</a>`,
+  });
 
   return sendSecurityEmail(db, {
     to: params.to,

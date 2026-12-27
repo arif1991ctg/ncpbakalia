@@ -170,8 +170,8 @@ export function AdminDashboardClient({
 
   const workspaceTiles = [
     {
-      title: isEn ? "News & Updates" : "সংবাদ ও আপডেট",
-      desc: isEn ? "Write & publish news" : "সংবাদ তৈরি ও প্রকাশনা",
+      title: isEn ? "News" : "সংবাদ",
+      desc: isEn ? "Write & publish" : "সংবাদ ও প্রকাশ",
       href: "/admin/news",
       icon: Newspaper,
       tone: "bg-emerald-50 text-[#006A4E]",
@@ -179,15 +179,15 @@ export function AdminDashboardClient({
     },
     {
       title: isEn ? "Notices & Programs" : "নোটিশ ও কর্মসূচি",
-      desc: isEn ? "Official notices & events" : "সাংগঠনিক বিজ্ঞপ্তি",
+      desc: isEn ? "Notices & events" : "বিজ্ঞপ্তি ও কর্মসূচি",
       href: "/admin/notices",
       icon: Bell,
       tone: "bg-red-50 text-[#E63946]",
       allowed: canNotices,
     },
     {
-      title: isEn ? "Announcement Ticker" : "চলমান ঘোষণা",
-      desc: isEn ? "Top breaking marquee" : "শীর্ষ টিকার বার্তা",
+      title: isEn ? "Ticker" : "ঘোষণা বার",
+      desc: isEn ? "Top marquee" : "টিকার বার্তা",
       href: "/admin/ticker",
       icon: Megaphone,
       tone: "bg-amber-50 text-amber-700",
@@ -195,55 +195,55 @@ export function AdminDashboardClient({
     },
     {
       title: isEn ? "Photo Gallery" : "ফটো গ্যালারি",
-      desc: isEn ? "Event photo archive" : "কার্যক্রমের ছবি",
+      desc: isEn ? "Event photos" : "কার্যক্রমের ছবি",
       href: "/admin/gallery",
       icon: ImageIcon,
       tone: "bg-purple-50 text-purple-700",
       allowed: canGallery,
     },
     {
-      title: isEn ? "Photocard Maker" : "ফটোকার্ড মেকার",
-      desc: isEn ? "1-click poster studio" : "কাস্টম পোস্টার তৈরি",
+      title: isEn ? "Photocard" : "ফটোকার্ড",
+      desc: isEn ? "Poster maker" : "পোস্টার তৈরি",
       href: "/admin/photocard",
       icon: FileImage,
       tone: "bg-amber-50 text-amber-800",
       allowed: true,
     },
     {
-      title: isEn ? "Membership Apps" : "সদস্যপদ আবেদন",
-      desc: isEn ? "Join NCP review & IDs" : "Join NCP যাচাই ও অনুমোদন",
+      title: isEn ? "Membership" : "সদস্যপদ আবেদন",
+      desc: isEn ? "Review & IDs" : "আবেদন ও আইডি",
       href: "/admin/membership",
       icon: UserPlus,
       tone: "bg-emerald-50 text-[#006A4E]",
       allowed: canMembership,
     },
     {
-      title: isEn ? "Voter List Lookup" : "ভোটার তালিকা যাচাই",
-      desc: isEn ? "Smart EC search & print" : "স্মার্ট সার্চ ও প্রিন্ট",
+      title: isEn ? "Voter List" : "ভোটার তালিকা",
+      desc: isEn ? "Search & print" : "সার্চ ও প্রিন্ট",
       href: "/admin/voter-lookup",
       icon: SearchCheck,
       tone: "bg-amber-50 text-[#004D38]",
       allowed: canVoterList,
     },
     {
-      title: isEn ? "Treasury & Funds" : "কোষাধ্যক্ষ ও তহবিল",
-      desc: isEn ? "Accounts, dues & audit (View)" : "আয়-ব্যয়, চাঁদা ও অডিট (দেখুন)",
+      title: isEn ? "Treasury" : "কোষাধ্যক্ষ",
+      desc: isEn ? "Funds & audit" : "আয়-ব্যয় ও অডিট",
       href: "/admin/treasury",
       icon: Landmark,
       tone: "bg-emerald-50 text-[#006A4E]",
       allowed: hasTreasuryAccess,
     },
     {
-      title: isEn ? "Committee & Leaders" : "কমিটি ও নেতৃবৃন্দ",
-      desc: isEn ? "Members & ID cards" : "সদস্য ও ছবি আপলোড",
+      title: isEn ? "Committee" : "কমিটি সদস্য",
+      desc: isEn ? "Members list" : "সদস্য তালিকা",
       href: "/admin/members",
       icon: Users,
       tone: "bg-teal-50 text-teal-700",
       allowed: canMembers,
     },
     {
-      title: isEn ? "Citizen Messages" : "নাগরিক বার্তা",
-      desc: isEn ? "Contact form inbox" : "যোগাযোগ ইনবক্স",
+      title: isEn ? "Citizen Inbox" : "নাগরিক বার্তা",
+      desc: isEn ? "Messages & reply" : "বার্তা ও উত্তর",
       href: "/admin/messages",
       icon: Mail,
       tone: "bg-sky-50 text-sky-700",
@@ -251,31 +251,31 @@ export function AdminDashboardClient({
     },
     {
       title: isEn ? "Hero Banner" : "হিরো ব্যানার",
-      desc: isEn ? "Banner slides & popup" : "হোম ব্যানার ও শিরোনাম",
+      desc: isEn ? "Slides & popup" : "ব্যানার ও পপআপ",
       href: "/admin/hero",
       icon: Sparkles,
       tone: "bg-indigo-50 text-indigo-700",
       allowed: canHero,
     },
     {
-      title: isEn ? "Users & Roles" : "ব্যবহারকারী ও রোল",
-      desc: isEn ? "Permissions & passwords" : "টিক/আনটিক ও পাসওয়ার্ড",
+      title: isEn ? "Users & Roles" : "ইউজার ও রোল",
+      desc: isEn ? "Roles & passwords" : "রোল ও পাসওয়ার্ড",
       href: "/admin/users",
       icon: UserCog,
       tone: "bg-rose-50 text-[#C81E2B]",
       allowed: canUsers,
     },
     {
-      title: isEn ? "Site Settings" : "সাইট সেটিংস",
-      desc: isEn ? "Org bio, email & social" : "পরিচিতি, ইমেইল ও লিংক",
+      title: isEn ? "Settings" : "সাইট সেটিংস",
+      desc: isEn ? "Info & links" : "তথ্য ও লিংক",
       href: "/admin/settings",
       icon: Settings,
       tone: "bg-slate-100 text-slate-700",
       allowed: canSettings,
     },
     {
-      title: isEn ? "Security & Password" : "নিরাপত্তা ও পাসওয়ার্ড",
-      desc: isEn ? "Your ID & password" : "নিজের ID ও পাসওয়ার্ড",
+      title: isEn ? "Security" : "নিরাপত্তা",
+      desc: isEn ? "ID & password" : "আইডি ও পাসওয়ার্ড",
       href: "/admin/account",
       icon: KeyRound,
       tone: "bg-[#006A4E]/10 text-[#004D38]",
@@ -417,20 +417,13 @@ export function AdminDashboardClient({
       </section>
 
       {!isApprover && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3.5 text-sm text-amber-950 sm:px-5 sm:py-4">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-          <div className="min-w-0">
-            <p className="font-bold">
-              {isEn
-                ? "Super Admin Authorization Active"
-                : "সুপার এডমিন অনুমোদন (Authorization) সক্রিয়"}
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-amber-900">
-              {isEn
-                ? "Every post, edit, or deletion request you submit goes live after final approval from Super Admin."
-                : "আপনার পাঠানো প্রতিটি পোস্ট, পরিবর্তন ও মুছে ফেলার অনুরোধ সুপার এডমিনের চূড়ান্ত অনুমোদনের পরই মূল ওয়েবসাইট ও ডাটাবেসে কার্যকর হবে।"}
-            </p>
-          </div>
+        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs font-semibold text-amber-950 sm:px-5">
+          <Info className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            {isEn
+              ? "Edits go live after Super Admin approval."
+              : "পোস্ট ও পরিবর্তন সুপার এডমিনের অনুমোদনের পর লাইভ হবে।"}
+          </span>
         </div>
       )}
 
@@ -624,16 +617,9 @@ export function AdminDashboardClient({
       {/* Personalized Quick Workspace Launchpad */}
       <section className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-xs sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold text-[#0D1B16] sm:text-lg">
-              {isEn ? "Quick Workspace Shortcuts" : "দ্রুত কাজের শর্টকাট"}
-            </h3>
-            <p className="truncate text-[11px] text-slate-500 sm:text-xs">
-              {isEn
-                ? "Jump directly into your permitted modules"
-                : "আপনার অনুমোদিত বিভাগসমূহে সরাসরি প্রবেশ করুন"}
-            </p>
-          </div>
+          <h3 className="text-sm font-bold text-[#0D1B16] sm:text-lg">
+            {isEn ? "Quick Shortcuts" : "দ্রুত কাজের শর্টকাট"}
+          </h3>
           <span className="shrink-0 rounded-full bg-[#F4F8F6] px-2.5 py-1 text-[10.5px] font-bold text-[#006A4E] sm:text-[11px]">
             {isEn
               ? `${workspaceTiles.length} items`
@@ -679,15 +665,8 @@ export function AdminDashboardClient({
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#0D1B16]">
-                  {isEn
-                    ? "7-Day Visitor Trend"
-                    : "সাম্প্রতিক ৭ দিনের ভিজিটর প্রবণতা"}
+                  {isEn ? "7-Day Views" : "৭ দিনের ভিজিটর"}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {isEn
-                    ? "Daily website page view overview"
-                    : "দৈনিক ওয়েবসাইট পেজ ভিউ চিত্র"}
-                </p>
               </div>
             </div>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#006A4E]">
@@ -892,9 +871,7 @@ export function AdminDashboardClient({
 
           <div className="rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
             <h3 className="mb-3 text-base font-bold text-[#0D1B16]">
-              {isEn
-                ? "Popular Pages (Recent Visits)"
-                : "জনপ্রিয় পাতাসমূহ (সাম্প্রতিক ভিজিট)"}
+              {isEn ? "Popular Pages" : "জনপ্রিয় পাতাসমূহ"}
             </h3>
             {stats.topPages.length === 0 ? (
               <p className="text-sm text-slate-500">

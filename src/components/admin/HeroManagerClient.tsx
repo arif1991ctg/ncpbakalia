@@ -191,11 +191,6 @@ export function HeroManagerClient({
           <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
             {isEn ? "Hero Banner & Popup" : "হিরো ব্যানার ও পপআপ"}
           </h2>
-          <p className="text-xs text-slate-600">
-            {isEn
-              ? "Manage homepage photo slider and announcement popup / ads"
-              : "হোমপেজের ছবি স্লাইডার এবং পপআপ বিজ্ঞপ্তি / বিজ্ঞাপন নিয়ন্ত্রণ করুন"}
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#DBE7E1] bg-white p-1 shadow-2xs sm:inline-flex">
@@ -248,7 +243,7 @@ export function HeroManagerClient({
             <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-[#02241a] p-3 text-white shadow-sm sm:p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold text-emerald-200">
-                  লাইভ প্রিভিউ (মোবাইলে শুধু এই ছবিটি দেখাবে)
+                  {isEn ? "Live Preview" : "লাইভ প্রিভিউ"}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2.5 py-0.5 font-bold text-amber-200">
                   {form.hero_mode === "single" ? (

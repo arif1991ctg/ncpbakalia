@@ -150,13 +150,8 @@ export function PhotocardStudioClient({
           </span>
           <div>
             <h2 className="text-base font-extrabold text-[#0D1B16] sm:text-lg">
-              {isEn ? "Photocard Maker Studio" : "ফটোকার্ড মেকার স্টুডিও"}
+              {isEn ? "Photocard Studio" : "ফটোকার্ড স্টুডিও"}
             </h2>
-            <p className="text-[11px] text-slate-500">
-              {isEn
-                ? "Create 1-click Facebook/WhatsApp posters with custom image & copy"
-                : "কাস্টম ছবি ও লেখা দিয়ে ১ ক্লিকে Facebook/WhatsApp পোস্টার তৈরি করুন"}
-            </p>
           </div>
         </div>
 

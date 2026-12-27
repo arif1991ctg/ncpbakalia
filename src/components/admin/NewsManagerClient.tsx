@@ -188,12 +188,10 @@ export function NewsManagerClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            {isEn ? "News & Updates Manager" : "সংবাদ ও আপডেট ব্যবস্থাপনা"}
+            {isEn ? "News & Updates" : "সংবাদ ও আপডেট"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? `Total News: ${fmt(articles.length)} articles`
-              : `মোট সংবাদ: ${fmt(articles.length)} টি`}
+            {isEn ? `Total: ${fmt(articles.length)}` : `মোট: ${fmt(articles.length)} টি`}
           </p>
         </div>
 

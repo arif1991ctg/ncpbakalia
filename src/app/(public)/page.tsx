@@ -9,6 +9,7 @@ import {
   HomeNewsSection,
   HomeNoticesAndProgramsSection,
 } from "@/components/home/HomeDynamicSections";
+import { HomeDesktopPortal } from "@/components/home/HomeDesktopPortal";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { getCommitteeMembers, getSiteSettings } from "@/lib/data/public-queries";
 import { getActiveHeroOgImage } from "@/lib/seo/media";
@@ -209,11 +210,18 @@ export default function HomePage() {
       <PageViewTracker pagePath="/" pageTitle="হোম | এনসিপি বাকলিয়া" />
       <HeroSection />
       <HomeQuickServices />
-      <HomeNewsSection />
-      <HomeNoticesAndProgramsSection />
-      <HomeCitizenIssuesSection />
-      <HomeVoterStatsStrip />
-      <HomeGallerySection />
+
+      {/* Mobile & Small Tablet View (< 1024px): Preserved Untouched */}
+      <div className="lg:hidden">
+        <HomeNewsSection />
+        <HomeNoticesAndProgramsSection />
+        <HomeCitizenIssuesSection />
+        <HomeVoterStatsStrip />
+        <HomeGallerySection />
+      </div>
+
+      {/* Desktop Modern Editorial & Civic Bento Portal (1024px+) */}
+      <HomeDesktopPortal />
     </>
   );
 }

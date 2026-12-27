@@ -232,19 +232,10 @@ export function AccountSecurityClient({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            {isEn
-              ? "My Account & Login Security"
-              : "আমার অ্যাকাউন্ট ও লগইন নিরাপত্তা"}
-          </h2>
-          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? "Update your Username, Recovery Email, avatar, and password. Sessions auto-lock after 30 minutes idle."
-              : "ইউজারনেম, পাসওয়ার্ড রিসেট ইমেইল, প্রোফাইল ছবি ও পাসওয়ার্ড আপডেট করুন। নিরাপত্তার জন্য ৩০ মিনিট নিষ্ক্রিয় থাকলে সেশন বন্ধ হবে।"}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
+          {isEn ? "Account & Security" : "অ্যাকাউন্ট ও নিরাপত্তা"}
+        </h2>
 
         <form action={revokeAllOwnSessionsAction}>
           <button
@@ -319,9 +310,7 @@ export function AccountSecurityClient({
               <div className="inline-flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-amber-800">
                 <Clock className="h-3.5 w-3.5 text-amber-600" />
                 <span>
-                  {isEn
-                    ? "Session Protection: 30m idle timeout + browser close logout"
-                    : "সেশন সুরক্ষা: ৩০ মিনিট নিষ্ক্রিয়তায় অটো-লক ও ব্রাউজার বন্ধে লগআউট"}
+                  {isEn ? "Auto-lock: 30m idle" : "অটো-লক: ৩০ মিনিট"}
                 </span>
               </div>
             </div>
@@ -332,18 +321,9 @@ export function AccountSecurityClient({
       {/* Round Profile Picture Upload Card */}
       <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div>
-            <h3 className="text-base font-bold text-[#0D1B16]">
-              {isEn
-                ? "Profile Photo (Top-Right Avatar)"
-                : "প্রোফাইল ছবি (টপ-রাইট গোল আইকন)"}
-            </h3>
-            <p className="text-xs text-slate-500">
-              {isEn
-                ? "Your round photo displays at the top right of the website and admin dashboard."
-                : "ওয়েবসাইট ও ড্যাশবোর্ডের ডান দিকের শীর্ষে আপনার গোল ছবি প্রদর্শিত হবে।"}
-            </p>
-          </div>
+          <h3 className="text-base font-bold text-[#0D1B16]">
+            {isEn ? "Profile Photo" : "প্রোফাইল ছবি"}
+          </h3>
           <UserAvatar
             src={avatarUrl}
             name={profile.full_name}
@@ -396,27 +376,19 @@ export function AccountSecurityClient({
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <KeyRound className="h-5 w-5 text-[#006A4E]" />
           <h3 className="text-base font-bold text-[#0D1B16]">
-            {isEn
-              ? "Change Username, Recovery Email & Password"
-              : "ইউজারনেম, রিকভারি ইমেইল ও পাসওয়ার্ড পরিবর্তন"}
+            {isEn ? "Login & Recovery" : "লগইন ও রিকভারি তথ্য"}
           </h3>
         </div>
 
         <PasswordInput
           id="account-current-password"
           isEn={isEn}
-          label={
-            isEn
-              ? "Current Password (Required to Verify)"
-              : "বর্তমান পাসওয়ার্ড (যাচাইয়ের জন্য আবশ্যক)"
-          }
+          label={isEn ? "Current Password" : "বর্তমান পাসওয়ার্ড"}
           value={currentPassword}
           onChange={setCurrentPassword}
           required
           autoComplete="current-password"
-          placeholder={
-            isEn ? "Enter your current password" : "আপনার বর্তমান পাসওয়ার্ড লিখুন"
-          }
+          placeholder="••••••••"
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -425,9 +397,7 @@ export function AccountSecurityClient({
               htmlFor="account-new-username"
               className="mb-1.5 block text-xs font-bold sm:text-sm"
             >
-              {isEn
-                ? "Username / User ID (Case-Sensitive)"
-                : "ইউজারনেম / User ID (Case-Sensitive)"}
+              {isEn ? "Username" : "ইউজারনেম"}
             </label>
             <div className="flex flex-col gap-2">
               <input
@@ -444,7 +414,7 @@ export function AccountSecurityClient({
                   setUsernameStatus(null);
                 }}
                 onBlur={(e) => void handleCheckUsername(e.target.value)}
-                placeholder={isEn ? "Enter new username" : "নতুন ইউজারনেম দিন"}
+                placeholder={isEn ? "Enter username" : "ইউজারনেম লিখুন"}
                 className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 font-mono text-sm focus:border-[#006A4E] focus:outline-hidden"
               />
               <button
@@ -454,7 +424,7 @@ export function AccountSecurityClient({
               >
                 <UserCheck className="h-3.5 w-3.5 text-[#006A4E]" />
                 <span>
-                  {isEn ? "Check Availability" : "ইউজারনেম যাচাই করুন"}
+                  {isEn ? "Check Availability" : "যাচাই করুন"}
                 </span>
               </button>
             </div>
@@ -474,9 +444,7 @@ export function AccountSecurityClient({
               htmlFor="account-recovery-email"
               className="mb-1.5 block text-xs font-bold sm:text-sm"
             >
-              {isEn
-                ? "Recovery Email (for Password Reset)"
-                : "রিকভারি ইমেইল (পাসওয়ার্ড রিসেটের জন্য)"}
+              {isEn ? "Recovery Email" : "রিকভারি ইমেইল"}
             </label>
             <input
               id="account-recovery-email"
@@ -484,14 +452,9 @@ export function AccountSecurityClient({
               required
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="your-real-email@gmail.com"
+              placeholder="name@gmail.com"
               className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
             />
-            <p className="mt-1.5 text-[11px] text-slate-500">
-              {isEn
-                ? "Forgot-password verification codes & reset links will be sent here."
-                : "পাসওয়ার্ড ভুলে গেলে এই ইমেইলেই ৬-অঙ্কের কোড ও রিসেট লিংক পাঠানো হবে।"}
-            </p>
           </div>
         </div>
 
@@ -499,51 +462,34 @@ export function AccountSecurityClient({
           <PasswordInput
             id="account-new-password"
             isEn={isEn}
-            label={
-              isEn
-                ? "New Password (optional if updating password)"
-                : "নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)"
-            }
+            label={isEn ? "New Password" : "নতুন পাসওয়ার্ড"}
             value={newPassword}
             onChange={setNewPassword}
             minLength={6}
             autoComplete="new-password"
-            placeholder={
-              isEn
-                ? "Minimum 6-character new password"
-                : "কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড"
-            }
+            placeholder="••••••••"
           />
 
           <PasswordInput
             id="account-confirm-password"
             isEn={isEn}
-            label={isEn ? "Confirm New Password" : "নতুন পাসওয়ার্ড নিশ্চিত করুন"}
+            label={isEn ? "Confirm Password" : "পাসওয়ার্ড নিশ্চিত করুন"}
             value={confirmPassword}
             onChange={setConfirmPassword}
             minLength={6}
             autoComplete="new-password"
-            placeholder={
-              isEn ? "Re-enter new password" : "আবার নতুন পাসওয়ার্ড লিখুন"
-            }
+            placeholder="••••••••"
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-          <p className="text-xs text-slate-500">
-            {isEn
-              ? "Saving changes will sign out older sessions on other devices for security."
-              : "নিরাপত্তার জন্য পরিবর্তন সংরক্ষণের সাথে সাথে অন্য ডিভাইসের পুরোনো লগইন সেশন বাতিল হয়ে যাবে।"}
-          </p>
+        <div className="flex justify-end border-t border-slate-100 pt-4">
           <button
             type="submit"
             disabled={isPending}
             className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] disabled:opacity-60"
           >
             {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>
-              {isEn ? "Save Security Settings" : "নিরাপত্তা তথ্য সংরক্ষণ করুন"}
-            </span>
+            <span>{isEn ? "Save Changes" : "সংরক্ষণ করুন"}</span>
           </button>
         </div>
       </form>
@@ -555,18 +501,9 @@ export function AccountSecurityClient({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <Mail className="h-5 w-5 text-[#006A4E]" />
-                <div>
-                  <h3 className="text-base font-bold text-[#0D1B16]">
-                    {isEn
-                      ? "Email Recovery Delivery Setup (SMTP / Resend)"
-                      : "পাসওয়ার্ড রিসেট ইমেইল ডেলিভারি সেটআপ (SMTP / Gmail / Resend)"}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {isEn
-                      ? "AES-256-GCM encrypted server credentials so every user can reset password by email."
-                      : "সার্ভারে এনক্রিপ্টেড অবস্থায় সংরক্ষিত থাকবে যাতে প্রতিটি লগইন ইউজার ইমেইলে রিসেট কোড পান।"}
-                  </p>
-                </div>
+                <h3 className="text-base font-bold text-[#0D1B16]">
+                  {isEn ? "Email Delivery Setup" : "ইমেইল সেটআপ (Resend / SMTP)"}
+                </h3>
               </div>
 
               <span

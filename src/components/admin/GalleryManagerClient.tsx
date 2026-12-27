@@ -67,13 +67,8 @@ export function GalleryManagerClient({
     <div className="space-y-8">
       <div>
         <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-          {isEn ? "Photo Gallery Management" : "ফটো গ্যালারি ব্যবস্থাপনা"}
+          {isEn ? "Photo Gallery" : "ফটো গ্যালারি"}
         </h2>
-        <p className="text-xs text-slate-600 sm:text-sm">
-          {isEn
-            ? "Upload event, rally, and organizational activity photos to Cloudinary"
-            : "সভা, সমাবেশ ও সাংগঠনিক কার্যক্রমের ছবি Cloudinary-তে আপলোড করুন"}
-        </p>
       </div>
 
       {feedback && (

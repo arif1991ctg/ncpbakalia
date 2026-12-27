@@ -683,9 +683,7 @@ export function UsersManagerClient({
               <div className="flex items-center gap-2">
                 <UserCog className="h-5 w-5 text-[#006A4E]" />
                 <h3 className="text-lg font-bold text-[#0D1B16]">
-                  {isEn
-                    ? "Create New User & Assign Permissions"
-                    : "নতুন ব্যবহারকারী তৈরি ও অনুমতি নির্ধারণ"}
+                  {isEn ? "New User" : "নতুন ইউজার"}
                 </h3>
               </div>
               <button
@@ -724,7 +722,7 @@ export function UsersManagerClient({
             >
               <div>
                 <label className="mb-1 block text-xs font-bold">
-                  {isEn ? "Role" : "ভূমিকা (Role)"}{" "}
+                  {isEn ? "Role" : "ভূমিকা"}{" "}
                   <span className="text-[#E63946]">*</span>
                 </label>
                 <select
@@ -767,7 +765,8 @@ export function UsersManagerClient({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold">
-                    পদবি (ড্যাশবোর্ডে দেখাবে) <span className="text-[#E63946]">*</span>
+                    {isEn ? "Designation" : "পদবি"}{" "}
+                    <span className="text-[#E63946]">*</span>
                   </label>
                   <input
                     type="text"
@@ -788,7 +787,8 @@ export function UsersManagerClient({
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-bold">
-                    ইউজারনেম (Case-Sensitive) <span className="text-[#E63946]">*</span>
+                    {isEn ? "Username" : "ইউজারনেম"}{" "}
+                    <span className="text-[#E63946]">*</span>
                   </label>
                   <input
                     type="text"
@@ -807,7 +807,7 @@ export function UsersManagerClient({
                       );
                       setCreateUsernameStatus(st);
                     }}
-                    placeholder="যেমন: FoysalDaptor"
+                    placeholder="FoysalDaptor"
                     className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 font-mono text-sm"
                   />
                   {createUsernameStatus && (
@@ -824,7 +824,8 @@ export function UsersManagerClient({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-bold">
-                    পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) <span className="text-[#E63946]">*</span>
+                    {isEn ? "Password" : "পাসওয়ার্ড"}{" "}
+                    <span className="text-[#E63946]">*</span>
                   </label>
                   <div className="relative">
                     <input
@@ -858,9 +859,7 @@ export function UsersManagerClient({
 
               <div>
                 <label className="mb-1 block text-xs font-bold">
-                  {isEn
-                    ? "Recovery Email (used for Password Reset)"
-                    : "রিকভারি ইমেইল (পাসওয়ার্ড রিসেটের জন্য)"}
+                  {isEn ? "Recovery Email" : "রিকভারি ইমেইল"}
                 </label>
                 <input
                   type="email"
@@ -868,13 +867,13 @@ export function UsersManagerClient({
                   onChange={(e) =>
                     setCreateForm({ ...createForm, email: e.target.value })
                   }
-                  placeholder="user-real-email@gmail.com"
+                  placeholder="name@gmail.com"
                   className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                 />
               </div>
 
               <ImageUploadField
-                label="প্রোফাইল ছবি (টপ-রাইটে গোল ছবি হিসেবে দেখাবে)"
+                label={isEn ? "Profile Photo" : "প্রোফাইল ছবি"}
                 folder="profiles"
                 value={createForm.photo_url}
                 onChange={(url) =>
@@ -883,9 +882,10 @@ export function UsersManagerClient({
               />
 
               <PermissionTickPanel
-                title="কোন কোন বিভাগের অনুমতি থাকবে (টিক ✓ বা আনটিক করুন)"
+                title={isEn ? "Permissions" : "অনুমতিসমূহ"}
                 role={createForm.role}
                 permissions={createForm.permissions}
+                isEn={isEn}
                 onChange={(next) =>
                   setCreateForm({ ...createForm, permissions: next })
                 }
@@ -900,7 +900,7 @@ export function UsersManagerClient({
                   }
                   className="h-4 w-4 accent-[#006A4E]"
                 />
-                <span>তৈরির সাথে সাথে সক্রিয় (লগইন অনুমোদিত) রাখুন</span>
+                <span>{isEn ? "Active" : "সক্রিয় রাখুন"}</span>
               </label>
 
               <div className="flex justify-end gap-3 pt-2">
@@ -1003,9 +1003,7 @@ export function UsersManagerClient({
 
               <div>
                 <label className="mb-1 block text-xs font-bold">
-                  {isEn
-                    ? "Recovery Email (Password Reset)"
-                    : "রিকভারি ইমেইল (পাসওয়ার্ড রিসেটের জন্য)"}
+                  {isEn ? "Recovery Email" : "রিকভারি ইমেইল"}
                 </label>
                 <input
                   type="email"
@@ -1013,7 +1011,7 @@ export function UsersManagerClient({
                   onChange={(e) =>
                     setEditForm({ ...editForm, email: e.target.value })
                   }
-                  placeholder="user-real-email@gmail.com"
+                  placeholder="name@gmail.com"
                   className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                 />
               </div>
@@ -1021,12 +1019,12 @@ export function UsersManagerClient({
               {isCurrentSuperAdmin && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
                   <div className="text-xs font-bold text-amber-950">
-                    সুপার এডমিন ফোর্স ক্রেডেনশিয়াল নিয়ন্ত্রণ (User ID ও পাসওয়ার্ড)
+                    {isEn ? "Credentials" : "লগইন তথ্য"}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        ইউজারনেম / User ID (Case-Sensitive)
+                        {isEn ? "Username" : "ইউজারনেম"}
                       </label>
                       <input
                         type="text"
@@ -1066,7 +1064,7 @@ export function UsersManagerClient({
 
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        নতুন পাসওয়ার্ড (ফোর্স পরিবর্তন)
+                        {isEn ? "New Password" : "নতুন পাসওয়ার্ড"}
                       </label>
                       <div className="relative">
                         <input
@@ -1162,11 +1160,7 @@ export function UsersManagerClient({
               </div>
 
               <ImageUploadField
-                label={
-                  isEn
-                    ? "User Profile Photo (Round Avatar)"
-                    : "ব্যবহারকারীর প্রোফাইল ছবি (গোল অবতার)"
-                }
+                label={isEn ? "Profile Photo" : "প্রোফাইল ছবি"}
                 folder="profiles"
                 value={editForm.photo_url}
                 onChange={(url) =>
@@ -1175,11 +1169,7 @@ export function UsersManagerClient({
               />
 
               <PermissionTickPanel
-                title={
-                  isEn
-                    ? "Module Permissions (Check / Uncheck)"
-                    : "কাজের অনুমতি (টিক ✓ বা আনটিক করুন)"
-                }
+                title={isEn ? "Permissions" : "অনুমতিসমূহ"}
                 role={editForm.role}
                 permissions={editForm.permissions}
                 isEn={isEn}
@@ -1198,11 +1188,7 @@ export function UsersManagerClient({
                     }
                     className="h-4 w-4 accent-[#006A4E]"
                   />
-                  <span>
-                    {isEn
-                      ? "Keep account active (unblocked)"
-                      : "অ্যাকাউন্ট সক্রিয় (আনব্লক) রাখুন"}
-                  </span>
+                  <span>{isEn ? "Active" : "সক্রিয় রাখুন"}</span>
                 </label>
               )}
 

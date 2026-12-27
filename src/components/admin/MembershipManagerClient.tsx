@@ -875,15 +875,8 @@ export function MembershipManagerClient({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-extrabold text-[#0D1B16] sm:text-2xl">
-            {isEn
-              ? "Membership Applications (Join NCP)"
-              : "সদস্যপদ আবেদন ব্যবস্থাপনা (Join NCP)"}
+            {isEn ? "Membership Applications" : "সদস্যপদ আবেদন"}
           </h2>
-          <p className="text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? "Review, verify, approve, and audit applications from Wards 17, 18, 19 & 35"
-              : "ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ থেকে প্রাপ্ত সদস্যপদ আবেদনসমূহ যাচাই, অনুমোদন ও অডিট করুন"}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

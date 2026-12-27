@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  FileText,
   Loader2,
   Mail,
   MessageCircle,
@@ -55,6 +56,15 @@ export function MessagesManagerClient({
   const [statusOverrides, setStatusOverrides] = useState<
     Record<string, ContactMessageStatus>
   >({});
+  const [replyOverrides, setReplyOverrides] = useState<
+    Record<
+      string,
+      { note: string; channel: "email" | "phone" | "whatsapp" | "note"; at: string }
+    >
+  >({});
+  const [activeChannels, setActiveChannels] = useState<
+    Record<string, "email" | "whatsapp" | "note">
+  >({});
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -62,11 +72,17 @@ export function MessagesManagerClient({
 
   const normalizedMessages = useMemo(
     () =>
-      messages.map((m) => ({
-        ...m,
-        status: statusOverrides[m.id] ?? m.status,
-      })),
-    [messages, statusOverrides]
+      messages.map((m) => {
+        const localReply = replyOverrides[m.id];
+        return {
+          ...m,
+          status: statusOverrides[m.id] ?? m.status,
+          reply_note: localReply ? localReply.note : m.reply_note,
+          reply_channel: localReply ? localReply.channel : m.reply_channel,
+          replied_at: localReply ? localReply.at : m.replied_at,
+        };
+      }),
+    [messages, statusOverrides, replyOverrides]
   );
 
   const unreadCount = normalizedMessages.filter(
@@ -128,6 +144,14 @@ export function MessagesManagerClient({
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
         setStatusOverrides((prev) => ({ ...prev, [msg.id]: "replied" }));
+        setReplyOverrides((prev) => ({
+          ...prev,
+          [msg.id]: {
+            note: text,
+            channel,
+            at: new Date().toISOString(),
+          },
+        }));
         setReplyDrafts((prev) => ({ ...prev, [msg.id]: "" }));
       }
     });
@@ -433,89 +457,216 @@ export function MessagesManagerClient({
                         </div>
                       )}
 
-                      {/* Smart Inline Reply Composer */}
-                      <div className="space-y-2.5 rounded-xl border border-[#DBE7E1] bg-white p-3">
-                        <textarea
-                          rows={2}
-                          value={draft}
-                          onChange={(e) =>
-                            setReplyDrafts((prev) => ({
-                              ...prev,
-                              [msg.id]: e.target.value,
-                            }))
-                          }
-                          placeholder={
-                            isEn ? "Write your reply..." : "উত্তর লিখুন..."
-                          }
-                          className="w-full resize-y rounded-lg border border-[#DBE7E1] bg-[#F9FBFA] px-3 py-2 text-sm text-[#0D1B16] focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-                        />
+                      {/* Smart Channel-Aware Reply Composer */}
+                      {(() => {
+                        const defaultChan: "email" | "whatsapp" | "note" =
+                          msg.email
+                            ? "email"
+                            : msg.phone
+                              ? "whatsapp"
+                              : "note";
+                        const activeChan =
+                          activeChannels[msg.id] ?? defaultChan;
+                        const citizenIsBn = /[\u0980-\u09FF]/.test(
+                          `${msg.subject} ${msg.message}`
+                        );
+                        const presets = citizenIsBn
+                          ? [
+                              {
+                                label: "প্রাপ্তি স্বীকার",
+                                text: "আপনার বার্তার জন্য ধন্যবাদ। বিষয়টি আমরা গুরুত্বসহকারে পর্যালোচনা করছি।",
+                              },
+                              {
+                                label: "সরাসরি যোগাযোগ",
+                                text: "অনুগ্রহ করে বিস্তারিত আলোচনার জন্য অফিস সময়ে ফোনে যোগাযোগ করুন।",
+                              },
+                              {
+                                label: "সমাধান",
+                                text: "আপনার প্রদত্ত বিষয়টি সমাধান করা হয়েছে। পাশে থাকার জন্য ধন্যবাদ।",
+                              },
+                            ]
+                          : [
+                              {
+                                label: "Acknowledge",
+                                text: "Thank you for contacting us. We have received your message and are reviewing it.",
+                              },
+                              {
+                                label: "Follow-up",
+                                text: "Thank you for reaching out. Please feel free to call our office during working hours for further discussion.",
+                              },
+                              {
+                                label: "Resolved",
+                                text: "We are glad to let you know that your request has been addressed. Thank you.",
+                              },
+                            ];
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {msg.email && (
-                            <button
-                              type="button"
-                              disabled={isPending || !emailConfigured}
-                              title={
-                                !emailConfigured
-                                  ? isEn
-                                    ? "Email service not configured"
-                                    : "ইমেইল সার্ভিস সেটআপ নেই"
-                                  : undefined
+                        return (
+                          <div className="space-y-2.5 rounded-xl border border-[#DBE7E1] bg-white p-3">
+                            {/* Method Selector + Quick Presets */}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="inline-flex rounded-lg border border-[#DBE7E1] bg-[#F4F8F6] p-0.5 text-[11px] font-bold">
+                                {msg.email && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveChannels((prev) => ({
+                                        ...prev,
+                                        [msg.id]: "email",
+                                      }))
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                                      activeChan === "email"
+                                        ? "bg-[#006A4E] text-white shadow-2xs"
+                                        : "text-slate-600 hover:text-[#0D1B16]"
+                                    }`}
+                                  >
+                                    <Mail className="h-3 w-3" />
+                                    <span>{isEn ? "Email" : "ইমেইল"}</span>
+                                  </button>
+                                )}
+                                {msg.phone && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActiveChannels((prev) => ({
+                                        ...prev,
+                                        [msg.id]: "whatsapp",
+                                      }))
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                                      activeChan === "whatsapp"
+                                        ? "bg-emerald-700 text-white shadow-2xs"
+                                        : "text-slate-600 hover:text-[#0D1B16]"
+                                    }`}
+                                  >
+                                    <MessageCircle className="h-3 w-3" />
+                                    <span>WhatsApp</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setActiveChannels((prev) => ({
+                                      ...prev,
+                                      [msg.id]: "note",
+                                    }))
+                                  }
+                                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                                    activeChan === "note"
+                                      ? "bg-slate-700 text-white shadow-2xs"
+                                      : "text-slate-600 hover:text-[#0D1B16]"
+                                  }`}
+                                >
+                                  <FileText className="h-3 w-3" />
+                                  <span>{isEn ? "Note" : "নোট"}</span>
+                                </button>
+                              </div>
+
+                              <div className="flex flex-wrap gap-1">
+                                {presets.map((p) => (
+                                  <button
+                                    key={p.label}
+                                    type="button"
+                                    onClick={() =>
+                                      setReplyDrafts((prev) => ({
+                                        ...prev,
+                                        [msg.id]: p.text,
+                                      }))
+                                    }
+                                    className="rounded-full border border-[#DBE7E1] bg-[#F4F8F6] px-2.5 py-0.5 text-[10.5px] font-bold text-[#004D38] hover:border-[#006A4E] hover:bg-emerald-50"
+                                  >
+                                    + {p.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <textarea
+                              rows={2}
+                              value={draft}
+                              onChange={(e) =>
+                                setReplyDrafts((prev) => ({
+                                  ...prev,
+                                  [msg.id]: e.target.value,
+                                }))
                               }
-                              onClick={() => handleReply(msg, "email")}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#004D38] disabled:opacity-50"
-                            >
-                              {isPending ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Send className="h-3.5 w-3.5" />
+                              placeholder={
+                                activeChan === "email"
+                                  ? `${isEn ? "Reply to" : "ইমেইল উত্তর"} (${msg.email})...`
+                                  : isEn
+                                    ? "Write reply..."
+                                    : "উত্তর লিখুন..."
+                              }
+                              className="w-full resize-y rounded-lg border border-[#DBE7E1] bg-[#F9FBFA] px-3 py-2 text-sm text-[#0D1B16] focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
+                            />
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {activeChan === "email" && msg.email ? (
+                                  <button
+                                    type="button"
+                                    disabled={isPending || !emailConfigured}
+                                    onClick={() => handleReply(msg, "email")}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#004D38] disabled:opacity-50"
+                                  >
+                                    {isPending ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Send className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>
+                                      {isEn ? "Send Email" : "ইমেইলে পাঠান"}
+                                    </span>
+                                  </button>
+                                ) : activeChan === "whatsapp" && msg.phone ? (
+                                  <a
+                                    href={formatWhatsappHref(msg.phone, draft)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      if (draft.trim().length >= 2) {
+                                        handleReply(msg, "whatsapp");
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" />
+                                    <span>
+                                      {isEn
+                                        ? "Send on WhatsApp"
+                                        : "WhatsApp-এ পাঠান"}
+                                    </span>
+                                  </a>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      isPending || draft.trim().length < 2
+                                    }
+                                    onClick={() => handleReply(msg, "note")}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E] px-4 py-2 text-xs font-bold text-white hover:bg-[#004D38] disabled:opacity-50"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>
+                                      {isEn ? "Save Reply" : "উত্তর সেভ করুন"}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {msg.phone && (
+                                <a
+                                  href={`tel:${msg.phone.replace(/[^+\d]/g, "")}`}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 text-xs font-bold text-[#004D38] hover:bg-slate-50"
+                                >
+                                  <Phone className="h-3.5 w-3.5" />
+                                  <span>{isEn ? "Call" : "কল"}</span>
+                                </a>
                               )}
-                              <span>
-                                {isEn ? "Send Email" : "ইমেইলে উত্তর পাঠান"}
-                              </span>
-                            </button>
-                          )}
-
-                          {msg.phone && (
-                            <a
-                              href={formatWhatsappHref(msg.phone, draft)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => {
-                                if (draft.trim().length >= 2) {
-                                  handleReply(msg, "whatsapp");
-                                }
-                              }}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-                            >
-                              <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
-                              <span>WhatsApp</span>
-                            </a>
-                          )}
-
-                          {msg.phone && (
-                            <a
-                              href={`tel:${msg.phone.replace(/[^+\d]/g, "")}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-white px-3 py-1.5 text-xs font-bold text-[#004D38] hover:bg-slate-50"
-                            >
-                              <Phone className="h-3.5 w-3.5" />
-                              <span>{isEn ? "Call" : "কল"}</span>
-                            </a>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isPending || draft.trim().length < 2}
-                            onClick={() => handleReply(msg, "note")}
-                            className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#DBE7E1] bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#006A4E]" />
-                            <span>
-                              {isEn ? "Save Reply" : "উত্তর সেভ করুন"}
-                            </span>
-                          </button>
-                        </div>
-                      </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

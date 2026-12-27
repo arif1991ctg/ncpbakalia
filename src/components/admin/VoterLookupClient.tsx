@@ -465,8 +465,8 @@ export function VoterLookupClient({
               </div>
               <p className="mt-0.5 text-xs text-emerald-100/90 sm:text-[13px]">
                 {isEn
-                  ? "Bakalia Thana • Wards 17, 18, 19 & 35 • Matches partial words & Bengali spelling variants automatically"
-                  : "বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ • যেকোনো একটা শব্দ বা বানান-সাদৃশ্য মিললেই ফলাফল দেখাবে"}
+                  ? "Bakalia Thana • Wards 17, 18, 19 & 35"
+                  : "বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫"}
               </p>
             </div>
           </div>

@@ -214,11 +214,11 @@ export function PushPromptBanner() {
   if (!visible) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center px-3 sm:top-4 print:hidden">
+    <div className="pointer-events-none fixed inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex justify-center px-3 sm:top-4 lg:inset-x-auto lg:bottom-5 lg:left-6 lg:top-auto lg:justify-start lg:px-0 print:hidden">
       <div
         role="dialog"
         aria-label="নোটিফিকেশন সাবস্ক্রিপশন"
-        className="pointer-events-auto animate-fade-up w-full max-w-md overflow-hidden rounded-2xl border border-emerald-300/30 bg-[linear-gradient(135deg,rgba(2,44,32,0.97)_0%,rgba(5,78,57,0.97)_100%)] text-white shadow-2xl shadow-emerald-950/45 ring-1 ring-white/15 backdrop-blur-md"
+        className="pointer-events-auto animate-fade-up w-full max-w-md overflow-hidden rounded-2xl border border-emerald-300/30 bg-[linear-gradient(135deg,rgba(2,44,32,0.97)_0%,rgba(5,78,57,0.97)_100%)] text-white shadow-2xl shadow-emerald-950/45 ring-1 ring-white/15 backdrop-blur-md lg:w-[390px]"
       >
         <div
           aria-hidden="true"

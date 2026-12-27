@@ -79,15 +79,8 @@ export function SettingsManagerClient({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            {isEn
-              ? "Website Settings, Contact & About"
-              : "ওয়েবসাইট সেটিংস, যোগাযোগ ও পরিচিতি"}
+            {isEn ? "Site Settings" : "ওয়েবসাইট সেটিংস"}
           </h2>
-          <p className="text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? "Update contact info, social links, About Us, and committee introduction here"
-              : "সংগঠনের যোগাযোগের তথ্য, সামাজিক লিঙ্ক, আমাদের সম্পর্কে এবং কমিটি পরিচিতি এখান থেকে হালনাগাদ করুন"}
-          </p>
         </div>
 
         {!settings && (

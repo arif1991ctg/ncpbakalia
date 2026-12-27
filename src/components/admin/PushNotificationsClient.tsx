@@ -184,15 +184,8 @@ export function PushNotificationsClient({
           </span>
           <div>
             <h1 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-              {isEn
-                ? "Browser Push Notifications"
-                : "ব্রাউজার পুশ নোটিফিকেশন"}
+              {isEn ? "Push Notifications" : "পুশ নোটিফিকেশন"}
             </h1>
-            <p className="text-xs text-slate-600">
-              {isEn
-                ? "Broadcast announcements, news, or notices to all subscribed browsers in one click (Super Admin)."
-                : "যেকোনো ঘোষণা, সংবাদ বা নোটিশ এক ক্লিকে সাবস্ক্রাইবকৃত সকল ব্রাউজারে পাঠান (সুপার এডমিন)।"}
-            </p>
           </div>
         </div>
       </div>

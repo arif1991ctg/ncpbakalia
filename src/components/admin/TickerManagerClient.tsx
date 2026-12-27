@@ -79,15 +79,8 @@ export function TickerManagerClient({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            {isEn
-              ? "Scrolling Announcement Ticker"
-              : "চলমান ঘোষণা বার (বাম থেকে ডানে স্ক্রল)"}
+            {isEn ? "Announcement Ticker" : "চলমান ঘোষণা বার"}
           </h2>
-          <p className="text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? "Control breaking announcements scrolling across the top of public pages"
-              : "হোমপেজ ও সকল পাতার শীর্ষে বাম থেকে ডানে চলমান ঘোষণা বার্তা নিয়ন্ত্রণ করুন"}
-          </p>
         </div>
 
         <button

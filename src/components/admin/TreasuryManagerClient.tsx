@@ -873,7 +873,7 @@ export function TreasuryManagerClient({
               {!canEdit && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-400/20 px-3 py-1 text-[11px] font-extrabold text-sky-100">
                   <Eye className="h-3.5 w-3.5 text-sky-200" />
-                  <span>{isEn ? "View Only Mode" : "শুধুমাত্র দেখুন (View Only)"}</span>
+                  <span>{isEn ? "View Only" : "ভিউ অনলি"}</span>
                 </span>
               )}
 

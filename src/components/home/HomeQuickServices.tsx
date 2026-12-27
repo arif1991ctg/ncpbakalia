@@ -65,11 +65,11 @@ export function HomeQuickServices() {
   return (
     <section
       aria-label="দ্রুত নাগরিক সেবা"
-      className="relative z-10 -mt-5 pb-2 sm:-mt-6 sm:pb-3 lg:-mt-8"
+      className="relative z-10 -mt-5 pb-2 sm:-mt-6 sm:pb-3 lg:-mt-9 lg:pb-4"
     >
       <div className="mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#D4E3DC] bg-white p-2.5 shadow-[0_14px_34px_-12px_rgba(3,42,31,0.16)] sm:rounded-3xl sm:p-3.5">
-          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 lg:gap-3.5">
+        <div className="rounded-2xl border border-[#D4E3DC] bg-white p-2.5 shadow-[0_14px_34px_-12px_rgba(3,42,31,0.16)] sm:rounded-3xl sm:p-3.5 lg:border-[#C7DBD1] lg:p-3.5 lg:shadow-[0_20px_44px_-16px_rgba(3,42,31,0.18)]">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
             {QUICK_SERVICES.map((item) => {
               const Icon = item.icon;
               return (

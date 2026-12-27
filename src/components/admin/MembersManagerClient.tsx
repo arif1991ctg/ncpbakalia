@@ -188,14 +188,10 @@ export function MembersManagerClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            {isEn
-              ? "Committee Members & Leadership"
-              : "কমিটি সদস্য ও নেতৃত্ব ব্যবস্থাপনা"}
+            {isEn ? "Committee Members" : "কমিটি সদস্য"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            {isEn
-              ? `Total: ${fmt(members.length)} members • Use arrow buttons to reorder`
-              : `মোট সদস্য: ${fmt(members.length)} জন • তীর বাটনে ক্লিক করে ক্রম পরিবর্তন করুন`}
+            {isEn ? `Total: ${fmt(members.length)}` : `মোট: ${fmt(members.length)} জন`}
           </p>
         </div>
 

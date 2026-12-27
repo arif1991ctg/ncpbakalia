@@ -218,17 +218,7 @@ export function AdminShell({
       items: [
         {
           href: "/admin",
-          label: isTreasurer
-            ? isEn
-              ? "Treasurer Dashboard"
-              : "কোষাধ্যক্ষ ড্যাশবোর্ড"
-            : canApprove
-              ? isEn
-                ? "Dashboard & Approvals"
-                : "ড্যাশবোর্ড ও অনুমোদন"
-              : isEn
-                ? "My Dashboard"
-                : "আমার ড্যাশবোর্ড",
+          label: isEn ? "Dashboard" : "ড্যাশবোর্ড",
           shortLabel: isEn ? "Dashboard" : "ড্যাশবোর্ড",
           icon: LayoutDashboard,
           allowed: true,
@@ -243,24 +233,18 @@ export function AdminShell({
     },
     {
       id: "treasury",
-      title: isEn ? "Treasury Office" : "কোষাধ্যক্ষ দপ্তর",
+      title: isEn ? "Treasury" : "কোষাধ্যক্ষ",
       items: [
         {
           href: "/admin/treasury",
-          label: isTreasurer
-            ? isEn
-              ? "Funds, Dues & Ledger"
-              : "তহবিল, চাঁদা ও লেজার"
-            : isEn
-              ? "Treasury (View Only)"
-              : "কোষাধ্যক্ষ (দেখুন)",
+          label: isEn ? "Treasury" : "কোষাধ্যক্ষ",
           shortLabel: isEn ? "Treasury" : "কোষাধ্যক্ষ",
           icon: Landmark,
           allowed: canTreasury,
         },
         {
           href: "/admin/treasury/report",
-          label: isEn ? "Audit Report (PDF)" : "অডিট প্রতিবেদন (PDF)",
+          label: isEn ? "Audit PDF" : "অডিট প্রতিবেদন",
           shortLabel: isEn ? "Report" : "রিপোর্ট",
           icon: Printer,
           allowed: canTreasury,
@@ -270,11 +254,11 @@ export function AdminShell({
     },
     {
       id: "content",
-      title: isEn ? "Content & Media" : "কন্টেন্ট ও প্রচার",
+      title: isEn ? "Content" : "কন্টেন্ট",
       items: [
         {
           href: "/admin/news",
-          label: isEn ? "News & Updates" : "সংবাদ ও আপডেট",
+          label: isEn ? "News" : "সংবাদ",
           shortLabel: isEn ? "News" : "সংবাদ",
           icon: Newspaper,
           allowed: canNews,
@@ -288,29 +272,29 @@ export function AdminShell({
         },
         {
           href: "/admin/ticker",
-          label: isEn ? "Announcement Ticker" : "চলমান ঘোষণা বার",
+          label: isEn ? "Ticker" : "ঘোষণা বার",
           shortLabel: isEn ? "Ticker" : "ঘোষণা",
           icon: Megaphone,
           allowed: canTicker,
         },
         {
           href: "/admin/photocard",
-          label: isEn ? "Photocard Maker" : "ফটোকার্ড মেকার",
+          label: isEn ? "Photocard" : "ফটোকার্ড",
           shortLabel: isEn ? "Photocard" : "ফটোকার্ড",
           icon: FileImage,
           allowed: !isTreasurer,
         },
         {
           href: "/admin/gallery",
-          label: isEn ? "Photo Gallery" : "ফটো গ্যালারি",
+          label: isEn ? "Gallery" : "ফটো গ্যালারি",
           shortLabel: isEn ? "Gallery" : "গ্যালারি",
           icon: ImageIcon,
           allowed: canGallery,
         },
         {
           href: "/admin/messages",
-          label: isEn ? "Citizen Messages" : "নাগরিক বার্তা",
-          shortLabel: isEn ? "Messages" : "বার্তা",
+          label: isEn ? "Citizen Inbox" : "নাগরিক বার্তা",
+          shortLabel: isEn ? "Inbox" : "বার্তা",
           icon: Mail,
           allowed: canMessages,
           badge: canMessages ? badges.unreadMessagesCount : 0,
@@ -318,7 +302,7 @@ export function AdminShell({
         },
         {
           href: "/admin/issues",
-          label: isEn ? "Citizen Issues Board" : "নাগরিক সমস্যা বোর্ড",
+          label: isEn ? "Issues Board" : "সমস্যা বোর্ড",
           shortLabel: isEn ? "Issues" : "সমস্যা",
           icon: Wrench,
           allowed: canMessages || isSuperAdmin,
@@ -327,12 +311,12 @@ export function AdminShell({
     },
     {
       id: "organization",
-      title: isEn ? "Organization & Control" : "সংগঠন ও নিয়ন্ত্রণ",
+      title: isEn ? "Organization" : "সংগঠন",
       items: [
         {
           href: "/admin/membership",
-          label: isEn ? "Membership Apps" : "সদস্যপদ আবেদন",
-          shortLabel: isEn ? "Join Apps" : "সদস্য আবেদন",
+          label: isEn ? "Membership" : "সদস্যপদ আবেদন",
+          shortLabel: isEn ? "Apps" : "আবেদন",
           icon: UserPlus,
           allowed: canMembership,
           badge: canMembership ? (badges.pendingMembershipCount ?? 0) : 0,
@@ -340,15 +324,15 @@ export function AdminShell({
         },
         {
           href: "/admin/members",
-          label: isEn ? "Committee & Leaders" : "কমিটি ও নেতৃবৃন্দ",
+          label: isEn ? "Committee" : "কমিটি সদস্য",
           shortLabel: isEn ? "Leaders" : "সদস্য",
           icon: Users,
           allowed: canMembers,
         },
         {
           href: "/verify",
-          label: isEn ? "Verify QR Card" : "QR কার্ড যাচাই",
-          shortLabel: isEn ? "Verify QR" : "QR যাচাই",
+          label: isEn ? "Verify QR" : "QR যাচাই",
+          shortLabel: isEn ? "QR" : "QR যাচাই",
           icon: QrCode,
           allowed: true,
         },
@@ -361,35 +345,35 @@ export function AdminShell({
         },
         {
           href: "/admin/users",
-          label: isEn ? "Users & Permissions" : "ব্যবহারকারী ও ভূমিকা",
+          label: isEn ? "Users & Roles" : "ইউজার ও রোল",
           shortLabel: isEn ? "Users" : "ইউজার",
           icon: UserCog,
           allowed: canUsers,
         },
         {
           href: "/admin/analytics",
-          label: isEn ? "Visitor Analytics" : "ভিজিটর ও অ্যানালিটিক্স",
+          label: isEn ? "Analytics" : "ভিজিটর",
           shortLabel: isEn ? "Analytics" : "ভিজিটর",
           icon: Activity,
           allowed: isSuperAdmin,
         },
         {
           href: "/admin/push",
-          label: isEn ? "Push Notifications" : "পুশ নোটিফিকেশন",
+          label: isEn ? "Push" : "পুশ নোটিফিকেশন",
           shortLabel: isEn ? "Push" : "পুশ",
           icon: BellRing,
           allowed: isSuperAdmin,
         },
         {
           href: "/admin/voter-lookup",
-          label: isEn ? "Voter List Lookup" : "ভোটার তালিকা যাচাই",
+          label: isEn ? "Voter List" : "ভোটার তালিকা",
           shortLabel: isEn ? "Voters" : "ভোটার",
           icon: SearchCheck,
           allowed: canVoterList,
         },
         {
           href: "/admin/settings",
-          label: isEn ? "Site Settings" : "সাইট সেটিংস ও পরিচিতি",
+          label: isEn ? "Settings" : "সাইট সেটিংস",
           shortLabel: isEn ? "Settings" : "সেটিংস",
           icon: Settings,
           allowed: canSettings,
@@ -398,11 +382,11 @@ export function AdminShell({
     },
     {
       id: "account",
-      title: isEn ? "Personal Security" : "ব্যক্তিগত নিরাপত্তা",
+      title: isEn ? "Account" : "নিরাপত্তা",
       items: [
         {
           href: "/admin/account",
-          label: isEn ? "Username & Password" : "ইউজারনেম ও পাসওয়ার্ড",
+          label: isEn ? "Account Security" : "অ্যাকাউন্ট নিরাপত্তা",
           shortLabel: isEn ? "Account" : "অ্যাকাউন্ট",
           icon: KeyRound,
           allowed: true,
@@ -714,9 +698,8 @@ export function AdminShell({
                       (isEn ? "Dashboard" : "ড্যাশবোর্ড")}
                   </span>
                   <span className="hidden lg:inline">
-                    {isEn ? "NCP Bakalia — " : "এনসিপি বাকলিয়া — "}
                     {activeItem?.label ||
-                      (isEn ? "Control Panel" : "কন্ট্রোল প্যানেল")}
+                      (isEn ? "Dashboard" : "ড্যাশবোর্ড")}
                   </span>
                 </h1>
               </div>
