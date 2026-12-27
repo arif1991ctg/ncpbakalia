@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { reviewAuthorizationRequestAction } from "@/app/actions/authorization";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 import type { AdminAuthorizationRequest } from "@/types/database";
 
@@ -54,6 +55,8 @@ export function PendingAuthRequestsPanel({
 }: {
   items: AdminAuthorizationRequest[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [rows, setRows] = useState<AdminAuthorizationRequest[]>(items);
   const [isPending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -96,11 +99,15 @@ export function PendingAuthRequestsPanel({
             <ShieldAlert className="h-4 w-4" />
           </div>
           <h3 className="text-sm font-extrabold text-[#7F1D1D] sm:text-base">
-            অ্যাডমিন অনুমোদন অনুরোধ ({toBengaliDigits(rows.length)})
+            {isEn
+              ? `Admin Authorization Requests (${rows.length})`
+              : `অ্যাডমিন অনুমোদন অনুরোধ (${toBengaliDigits(rows.length)})`}
           </h3>
         </div>
         <span className="text-[11px] font-semibold text-red-900/75">
-          ট্র্যাকিংয়ে ক্লিক করলে মূল আবেদনে যাবে
+          {isEn
+            ? "Click title to inspect target record"
+            : "ট্র্যাকিংয়ে ক্লিক করলে মূল আবেদনে যাবে"}
         </span>
       </div>
 
@@ -139,7 +146,7 @@ export function PendingAuthRequestsPanel({
                   <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
                     <UserCheck className="h-3 w-3 text-[#E63946]" />
                     <span>
-                      অনুরোধ: {req.requested_by_name} (
+                      {isEn ? "Requested by:" : "অনুরোধ:"} {req.requested_by_name} (
                       {req.requested_by_designation})
                     </span>
                   </span>
@@ -152,7 +159,14 @@ export function PendingAuthRequestsPanel({
                 </div>
 
                 <div className="text-[11px] text-slate-500">
-                  {formatBengaliDate(req.created_at, { includeTime: true })}
+                  {isEn
+                    ? new Date(req.created_at).toLocaleString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
+                    : formatBengaliDate(req.created_at, { includeTime: true })}
                 </div>
               </div>
 
@@ -168,7 +182,7 @@ export function PendingAuthRequestsPanel({
                   ) : (
                     <CheckCircle2 className="h-3.5 w-3.5" />
                   )}
-                  <span>অনুমোদন</span>
+                  <span>{isEn ? "Approve" : "অনুমোদন"}</span>
                 </button>
 
                 <button
@@ -178,7 +192,7 @@ export function PendingAuthRequestsPanel({
                   className="inline-flex items-center gap-1 rounded-lg border border-[#E63946]/30 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] transition hover:bg-[#E63946] hover:text-white disabled:opacity-50"
                 >
                   <XCircle className="h-3.5 w-3.5" />
-                  <span>বাতিল</span>
+                  <span>{isEn ? "Reject" : "বাতিল"}</span>
                 </button>
               </div>
             </div>

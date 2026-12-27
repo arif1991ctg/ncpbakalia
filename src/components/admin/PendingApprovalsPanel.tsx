@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { PendingReviewItem } from "@/types/database";
 import { reviewPendingContentAction } from "@/app/actions/admin";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 
 export function PendingApprovalsPanel({
@@ -18,6 +19,8 @@ export function PendingApprovalsPanel({
 }: {
   items: PendingReviewItem[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -49,7 +52,9 @@ export function PendingApprovalsPanel({
             <Clock className="h-4 w-4" />
           </div>
           <h3 className="text-sm font-extrabold text-amber-950 sm:text-base">
-            পোস্ট / কন্টেন্ট অনুমোদন অপেক্ষমাণ ({toBengaliDigits(items.length)})
+            {isEn
+              ? `Pending Content Approvals (${items.length})`
+              : `পোস্ট / কন্টেন্ট অনুমোদন অপেক্ষমাণ (${toBengaliDigits(items.length)})`}
           </h3>
         </div>
       </div>
@@ -81,7 +86,14 @@ export function PendingApprovalsPanel({
                   {item.submittedByName} ({item.submittedByDesignation})
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  {formatBengaliDate(item.createdAt, { includeTime: true })}
+                  {isEn
+                    ? new Date(item.createdAt).toLocaleString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
+                    : formatBengaliDate(item.createdAt, { includeTime: true })}
                 </span>
               </div>
 
@@ -96,7 +108,7 @@ export function PendingApprovalsPanel({
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-                <span>দেখুন</span>
+                <span>{isEn ? "View" : "দেখুন"}</span>
               </Link>
 
               <button
@@ -110,7 +122,7 @@ export function PendingApprovalsPanel({
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 )}
-                <span>প্রকাশ করুন</span>
+                <span>{isEn ? "Publish" : "প্রকাশ করুন"}</span>
               </button>
 
               <button
@@ -120,7 +132,7 @@ export function PendingApprovalsPanel({
                 className="inline-flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs font-bold text-[#E63946] transition hover:bg-[#E63946] hover:text-white disabled:opacity-50"
               >
                 <XCircle className="h-3.5 w-3.5" />
-                <span>বাতিল</span>
+                <span>{isEn ? "Reject" : "বাতিল"}</span>
               </button>
             </div>
           </div>

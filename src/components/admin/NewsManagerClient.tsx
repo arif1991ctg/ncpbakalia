@@ -35,6 +35,7 @@ import {
   useActiveTickerUrls,
 } from "@/components/admin/SendToTickerButton";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 interface NewsFormState {
   id?: string;
@@ -74,6 +75,9 @@ export function NewsManagerClient({
   activeTickerUrls?: string[];
   savedCategories?: string[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
   const { isUrlInTicker, applyTickerOverride } =
     useActiveTickerUrls(activeTickerUrls);
@@ -184,10 +188,12 @@ export function NewsManagerClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            সংবাদ ও আপডেট ব্যবস্থাপনা
+            {isEn ? "News & Updates Manager" : "সংবাদ ও আপডেট ব্যবস্থাপনা"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            মোট সংবাদ: {toBengaliDigits(articles.length)} টি
+            {isEn
+              ? `Total News: ${fmt(articles.length)} articles`
+              : `মোট সংবাদ: ${fmt(articles.length)} টি`}
           </p>
         </div>
 
@@ -197,7 +203,7 @@ export function NewsManagerClient({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
-          <span>নতুন সংবাদ যোগ করুন</span>
+          <span>{isEn ? "Add New Article" : "নতুন সংবাদ যোগ করুন"}</span>
         </button>
       </div>
 
@@ -220,7 +226,11 @@ export function NewsManagerClient({
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="শিরোনাম বা বিভাগ দিয়ে খুঁজুন..."
+          placeholder={
+            isEn
+              ? "Search by headline or category..."
+              : "শিরোনাম বা বিভাগ দিয়ে খুঁজুন..."
+          }
           className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2.5 pl-10 pr-4 text-sm focus:border-[#006A4E] focus:outline-hidden"
         />
       </div>
@@ -229,7 +239,9 @@ export function NewsManagerClient({
       <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
         {filtered.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
-            কোনো সংবাদ পাওয়া যায়নি। উপরে &ldquo;নতুন সংবাদ যোগ করুন&rdquo; বাটনে ক্লিক করুন।
+            {isEn
+              ? 'No news found. Click "Add New Article" above.'
+              : "কোনো সংবাদ পাওয়া যায়নি। উপরে “নতুন সংবাদ যোগ করুন” বাটনে ক্লিক করুন।"}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

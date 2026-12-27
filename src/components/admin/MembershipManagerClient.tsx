@@ -59,6 +59,7 @@ import {
 } from "@/lib/membership/validation";
 import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import {
   NcpCardModal,
   type AdminCardSubject,
@@ -173,6 +174,9 @@ export function MembershipManagerClient({
   initialSelectedId?: string | null;
   initialStatusFilter?: string;
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const initialSelectedApp = initialSelectedId
     ? applications.find((a) => a.id === initialSelectedId) ?? null
     : null;
@@ -871,11 +875,14 @@ export function MembershipManagerClient({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-xl font-extrabold text-[#0D1B16] sm:text-2xl">
-            সদস্যপদ আবেদন ব্যবস্থাপনা (Join NCP)
+            {isEn
+              ? "Membership Applications (Join NCP)"
+              : "সদস্যপদ আবেদন ব্যবস্থাপনা (Join NCP)"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ থেকে প্রাপ্ত সদস্যপদ আবেদনসমূহ যাচাই,
-            অনুমোদন ও অডিট করুন
+            {isEn
+              ? "Review, verify, approve, and audit applications from Wards 17, 18, 19 & 35"
+              : "ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ থেকে প্রাপ্ত সদস্যপদ আবেদনসমূহ যাচাই, অনুমোদন ও অডিট করুন"}
           </p>
         </div>
 
@@ -890,7 +897,11 @@ export function MembershipManagerClient({
             }`}
           >
             <ClipboardList className="h-4 w-4" />
-            <span>আবেদন ({toBengaliDigits(stats.total)})</span>
+            <span>
+              {isEn
+                ? `Applications (${fmt(stats.total)})`
+                : `আবেদন (${fmt(stats.total)})`}
+            </span>
           </button>
 
           {isSuperAdmin && (
@@ -904,7 +915,11 @@ export function MembershipManagerClient({
               }`}
             >
               <Trash2 className="h-4 w-4" />
-              <span>ডিলিটকৃত ({toBengaliDigits(stats.deleted)})</span>
+              <span>
+                {isEn
+                  ? `Deleted (${fmt(stats.deleted)})`
+                  : `ডিলিটকৃত (${fmt(stats.deleted)})`}
+              </span>
             </button>
           )}
 
@@ -918,7 +933,11 @@ export function MembershipManagerClient({
             }`}
           >
             <History className="h-4 w-4" />
-            <span>অডিট লগ ({toBengaliDigits(logs.length)})</span>
+            <span>
+              {isEn
+                ? `Audit Log (${fmt(logs.length)})`
+                : `অডিট লগ (${fmt(logs.length)})`}
+            </span>
           </button>
 
           <button
@@ -928,7 +947,7 @@ export function MembershipManagerClient({
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#006A4E]/30 bg-white px-3.5 py-2 text-xs font-bold text-[#004D38] shadow-2xs transition hover:bg-emerald-50 disabled:opacity-50"
           >
             <FileSpreadsheet className="h-4 w-4 text-[#006A4E]" />
-            <span>CSV / Excel ({toBengaliDigits(filtered.length)})</span>
+            <span>CSV / Excel ({fmt(filtered.length)})</span>
           </button>
         </div>
       </div>
@@ -937,9 +956,9 @@ export function MembershipManagerClient({
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs font-semibold text-amber-950 sm:text-sm">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            আপনি আবেদনসমূহ দেখতে, প্রিন্ট ও ডাউনলোড করতে পারবেন। আবেদন সম্পাদনা
-            করা যাবে না এবং কোনো আবেদন মুছে ফেলার অনুরোধ করলে সুপার এডমিনের
-            অনুমোদনের (Authorization) পর তা কার্যকর হবে।
+            {isEn
+              ? "You can view, print, and download applications. Editing requires Super Admin authorization, and delete requests await Super Admin approval."
+              : "আপনি আবেদনসমূহ দেখতে, প্রিন্ট ও ডাউনলোড করতে পারবেন। আবেদন সম্পাদনা করা যাবে না এবং কোনো আবেদন মুছে ফেলার অনুরোধ করলে সুপার এডমিনের অনুমোদনের (Authorization) পর তা কার্যকর হবে।"}
           </span>
         </div>
       )}
@@ -949,31 +968,31 @@ export function MembershipManagerClient({
         {[
           {
             id: "all",
-            label: "মোট আবেদন",
+            label: isEn ? "Total Apps" : "মোট আবেদন",
             val: stats.total,
             tone: "border-[#DBE7E1] bg-white text-[#0D1B16]",
           },
           {
             id: "pending",
-            label: "অপেক্ষমাণ",
+            label: isEn ? "Pending" : "অপেক্ষমাণ",
             val: stats.pending,
             tone: "border-amber-200 bg-amber-50/70 text-amber-900",
           },
           {
             id: "under_review",
-            label: "পর্যালোচনাধীন",
+            label: isEn ? "Under Review" : "পর্যালোচনাধীন",
             val: stats.under_review,
             tone: "border-sky-200 bg-sky-50/70 text-sky-900",
           },
           {
             id: "approved",
-            label: "অনুমোদিত",
+            label: isEn ? "Approved" : "অনুমোদিত",
             val: stats.approved,
             tone: "border-emerald-200 bg-emerald-50/70 text-emerald-900",
           },
           {
             id: "rejected",
-            label: "বাতিল",
+            label: isEn ? "Rejected" : "বাতিল",
             val: stats.rejected,
             tone: "border-red-200 bg-red-50/70 text-red-900",
           },
@@ -991,7 +1010,7 @@ export function MembershipManagerClient({
           >
             <div className="text-[11px] font-bold opacity-80">{card.label}</div>
             <div className="mt-1 text-xl font-black sm:text-2xl">
-              {toBengaliDigits(card.val)}
+              {fmt(card.val)}
             </div>
           </button>
         ))}
@@ -1066,7 +1085,11 @@ export function MembershipManagerClient({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="নাম, মোবাইল নম্বর, আবেদন আইডি বা এলাকা দিয়ে খুঁজুন..."
+                  placeholder={
+                    isEn
+                      ? "Search by name, mobile, application ID, or area..."
+                      : "নাম, মোবাইল নম্বর, আবেদন আইডি বা এলাকা দিয়ে খুঁজুন..."
+                  }
                   className="w-full rounded-xl border border-[#DBE7E1] bg-[#F8FBFA] py-2 pl-9 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden sm:text-sm"
                 />
               </div>

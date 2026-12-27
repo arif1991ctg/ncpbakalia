@@ -30,6 +30,7 @@ import type {
 import { saveHeroBannerAction } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 const DEFAULT_POPUP: HeroPopupConfig = {
   enabled: false,
@@ -51,6 +52,8 @@ export function HeroManagerClient({
   initialHero: HeroSettings | null;
   galleryImages?: GalleryImage[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [isPending, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<"hero" | "popup">("hero");
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
@@ -186,10 +189,12 @@ export function HeroManagerClient({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-            হিরো ব্যানার ও পপআপ
+            {isEn ? "Hero Banner & Popup" : "হিরো ব্যানার ও পপআপ"}
           </h2>
           <p className="text-xs text-slate-600">
-            হোমপেজের ছবি স্লাইডার এবং পপআপ বিজ্ঞপ্তি / বিজ্ঞাপন নিয়ন্ত্রণ করুন
+            {isEn
+              ? "Manage homepage photo slider and announcement popup / ads"
+              : "হোমপেজের ছবি স্লাইডার এবং পপআপ বিজ্ঞপ্তি / বিজ্ঞাপন নিয়ন্ত্রণ করুন"}
           </p>
         </div>
 
@@ -204,7 +209,7 @@ export function HeroManagerClient({
             }`}
           >
             <Images className="h-3.5 w-3.5" />
-            <span>হিরো ব্যানার</span>
+            <span>{isEn ? "Hero Banner" : "হিরো ব্যানার"}</span>
           </button>
           <button
             type="button"
@@ -216,7 +221,7 @@ export function HeroManagerClient({
             }`}
           >
             <Bell className="h-3.5 w-3.5" />
-            <span>পপআপ / বিজ্ঞাপন</span>
+            <span>{isEn ? "Popup / Ad" : "পপআপ / বিজ্ঞাপন"}</span>
             {popup.enabled && (
               <span className="h-2 w-2 rounded-full bg-amber-300" />
             )}

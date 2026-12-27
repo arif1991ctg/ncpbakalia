@@ -29,6 +29,7 @@ import {
   type VoterSearchMode,
 } from "@/lib/supabase/voters";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 const WARD_META: Record<number, { label: string; short: string }> = {
   17: { label: "১৭নং পশ্চিম বাকলিয়া", short: "পশ্চিম বাকলিয়া" },
@@ -172,6 +173,9 @@ export function VoterLookupClient({
     ward?: string;
   };
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? n.toLocaleString("en-IN") : toBengaliDigits(n));
   const [q, setQ] = useState(initialParams?.q ?? "");
   const [voterNo, setVoterNo] = useState(initialParams?.voterNo ?? "");
   const [name, setName] = useState(initialParams?.name ?? "");
@@ -452,32 +456,38 @@ export function VoterLookupClient({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-extrabold tracking-tight sm:text-xl">
-                  ভোটার তালিকা যাচাই
+                  {isEn ? "Voter List Verification" : "ভোটার তালিকা যাচাই"}
                 </h1>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/20 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-200 ring-1 ring-amber-300/30">
                   <Sparkles className="h-3 w-3" />
-                  <span>স্মার্ট সার্চ</span>
+                  <span>{isEn ? "Smart Search" : "স্মার্ট সার্চ"}</span>
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-emerald-100/90 sm:text-[13px]">
-                বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ • যেকোনো একটা শব্দ বা বানান-সাদৃশ্য মিললেই ফলাফল দেখাবে
+                {isEn
+                  ? "Bakalia Thana • Wards 17, 18, 19 & 35 • Matches partial words & Bengali spelling variants automatically"
+                  : "বাকলিয়া থানা • ওয়ার্ড ১৭, ১৮, ১৯ ও ৩৫ • যেকোনো একটা শব্দ বা বানান-সাদৃশ্য মিললেই ফলাফল দেখাবে"}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2 text-xs">
             <div className="rounded-2xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur-xs">
-              <div className="text-[10px] font-semibold text-emerald-200">মোট ভোটার</div>
+              <div className="text-[10px] font-semibold text-emerald-200">
+                {isEn ? "Total Voters" : "মোট ভোটার"}
+              </div>
               <div className="text-base font-black tabular-nums">
-                {toBengaliDigits(stats.grandTotal || 153365)}
+                {fmt(stats.grandTotal || 153365)}
               </div>
             </div>
             <div className="rounded-2xl bg-white/10 px-3.5 py-2 ring-1 ring-white/15 backdrop-blur-xs">
-              <div className="text-[10px] font-semibold text-emerald-200">পুরুষ / নারী</div>
+              <div className="text-[10px] font-semibold text-emerald-200">
+                {isEn ? "Male / Female" : "পুরুষ / নারী"}
+              </div>
               <div className="mt-0.5 flex items-center gap-1.5 text-xs font-extrabold tabular-nums">
-                <span className="text-sky-200">{toBengaliDigits(stats.male)}</span>
+                <span className="text-sky-200">{fmt(stats.male)}</span>
                 <span className="opacity-40">/</span>
-                <span className="text-rose-200">{toBengaliDigits(stats.female)}</span>
+                <span className="text-rose-200">{fmt(stats.female)}</span>
               </div>
             </div>
           </div>
@@ -488,16 +498,23 @@ export function VoterLookupClient({
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 sm:text-sm">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-extrabold">Supabase সংযোগ কনফিগার করা হয়নি</p>
+            <p className="font-extrabold">
+              {isEn
+                ? "Supabase Connection Not Configured"
+                : "Supabase সংযোগ কনফিগার করা হয়নি"}
+            </p>
             <p className="mt-1">
+              {isEn ? "Add " : ""}
               <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
                 SUPABASE_URL
               </code>{" "}
-              এবং{" "}
+              {isEn ? "and " : "এবং "}
               <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
                 SUPABASE_SERVICE_ROLE_KEY
               </code>{" "}
-              `.env.local` ও Vercel Environment Variables-এ যোগ করুন।
+              {isEn
+                ? "in `.env.local` and Vercel Environment Variables."
+                : "`.env.local` ও Vercel Environment Variables-এ যোগ করুন।"}
             </p>
           </div>
         </div>
@@ -601,7 +618,9 @@ export function VoterLookupClient({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>স্মার্ট মিল (যেকোনোটি)</span>
+              <span>
+                {isEn ? "Smart Match (Any)" : "স্মার্ট মিল (যেকোনোটি)"}
+              </span>
             </button>
             <button
               type="button"
@@ -618,13 +637,27 @@ export function VoterLookupClient({
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
-              <span>সব মিল (নির্ভুল)</span>
+              <span>{isEn ? "Exact Match (All)" : "সব মিল (নির্ভুল)"}</span>
             </button>
           </div>
 
           <span className="hidden text-[11px] font-medium text-slate-500 sm:inline">
-            টিপ: <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">/</code> চেপে দ্রুত সার্চ •{" "}
-            <strong className="text-[#004D38]">মোঃ / মো: / ঈ / ী / ণ</strong> স্বয়ংক্রিয়ভাবে মিলে যায়
+            {isEn ? (
+              <>
+                Tip: Press{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">
+                  /
+                </code>{" "}
+                to quick-search •{" "}
+                <strong className="text-[#004D38]">মোঃ / মো: / ঈ / ী / ণ</strong>{" "}
+                auto-normalized
+              </>
+            ) : (
+              <>
+                টিপ: <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">/</code> চেপে দ্রুত সার্চ •{" "}
+                <strong className="text-[#004D38]">মোঃ / মো: / ঈ / ী / ণ</strong> স্বয়ংক্রিয়ভাবে মিলে যায়
+              </>
+            )}
           </span>
         </div>
 
@@ -637,7 +670,11 @@ export function VoterLookupClient({
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="নাম, পিতা, মাতা, জন্মতারিখ, ভোটার নং বা ঠিকানা একসাথে লিখুন..."
+              placeholder={
+                isEn
+                  ? "Search by name, father, mother, DOB, voter no, or address..."
+                  : "নাম, পিতা, মাতা, জন্মতারিখ, ভোটার নং বা ঠিকানা একসাথে লিখুন..."
+              }
               className="w-full rounded-2xl border-2 border-[#DBE7E1] bg-[#F8FBFA] py-3 pl-11 pr-4 text-sm font-medium text-[#0D1B16] transition placeholder:text-slate-400 focus:border-[#006A4E] focus:bg-white focus:outline-hidden focus:ring-4 focus:ring-emerald-500/10"
             />
           </div>
@@ -652,18 +689,18 @@ export function VoterLookupClient({
               ) : (
                 <Search className="h-4 w-4" />
               )}
-              <span>খুঁজুন</span>
+              <span>{isEn ? "Search" : "খুঁজুন"}</span>
             </button>
             {hasAnyInput && (
               <button
                 type="button"
                 onClick={handleClear}
-                aria-label="রিসেট"
-                title="সব রিসেট করুন"
+                aria-label={isEn ? "Reset" : "রিসেট"}
+                title={isEn ? "Reset all filters" : "সব রিসেট করুন"}
                 className="inline-flex items-center justify-center gap-1 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-bold text-[#C81E2B] transition hover:bg-red-100"
               >
                 <X className="h-4 w-4" />
-                <span className="sm:hidden">রিসেট</span>
+                <span className="sm:hidden">{isEn ? "Reset" : "রিসেট"}</span>
               </button>
             )}
           </div>

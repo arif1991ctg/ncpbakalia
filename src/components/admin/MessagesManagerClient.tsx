@@ -8,6 +8,7 @@ import {
   updateMessageStatusAction,
 } from "@/app/actions/admin";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function MessagesManagerClient({
   messages,
@@ -16,6 +17,9 @@ export function MessagesManagerClient({
   messages: ContactMessage[];
   canDelete: boolean;
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
   const [filter, setFilter] = useState<string>("all");
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
@@ -37,24 +41,36 @@ export function MessagesManagerClient({
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-          নাগরিক বার্তা ও যোগাযোগ ইনবক্স
+          {isEn
+            ? "Citizen Messages & Contact Inbox"
+            : "নাগরিক বার্তা ও যোগাযোগ ইনবক্স"}
         </h2>
         <p className="text-xs text-slate-600 sm:text-sm">
-          ওয়েবসাইটের যোগাযোগ পাতা থেকে প্রেরিত নাগরিক ও কর্মীদের বার্তাসমূহ
+          {isEn
+            ? "Messages sent by citizens & supporters from the public contact page"
+            : "ওয়েবসাইটের যোগাযোগ পাতা থেকে প্রেরিত নাগরিক ও কর্মীদের বার্তাসমূহ"}
         </p>
       </div>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {[
-          { id: "all", label: `সকল (${toBengaliDigits(messages.length)})` },
+          {
+            id: "all",
+            label: isEn
+              ? `All (${fmt(messages.length)})`
+              : `সকল (${fmt(messages.length)})`,
+          },
           {
             id: "unread",
-            label: `অপঠিত (${toBengaliDigits(
-              messages.filter((m) => m.status === "unread").length
-            )})`,
+            label: isEn
+              ? `Unread (${fmt(messages.filter((m) => m.status === "unread").length)})`
+              : `অপঠিত (${fmt(messages.filter((m) => m.status === "unread").length)})`,
           },
-          { id: "read", label: "পঠিত" },
-          { id: "replied", label: "উত্তর প্রদান করা হয়েছে" },
+          { id: "read", label: isEn ? "Read" : "পঠিত" },
+          {
+            id: "replied",
+            label: isEn ? "Replied" : "উত্তর প্রদান করা হয়েছে",
+          },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -86,7 +102,7 @@ export function MessagesManagerClient({
       <div className="space-y-4">
         {filtered.length === 0 ? (
           <div className="rounded-2xl border border-[#DBE7E1] bg-white p-10 text-center text-sm text-slate-500">
-            কোনো বার্তা পাওয়া যায়নি।
+            {isEn ? "No messages found." : "কোনো বার্তা পাওয়া যায়নি।"}
           </div>
         ) : (
           filtered.map((msg) => (
@@ -114,9 +130,15 @@ export function MessagesManagerClient({
                       }`}
                     >
                       {msg.status === "unread"
-                        ? "অপঠিত"
+                        ? isEn
+                          ? "Unread"
+                          : "অপঠিত"
                         : msg.status === "replied"
-                        ? "উত্তরকৃত"
+                        ? isEn
+                          ? "Replied"
+                          : "উত্তরকৃত"
+                        : isEn
+                        ? "Read"
                         : "পঠিত"}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-slate-500">

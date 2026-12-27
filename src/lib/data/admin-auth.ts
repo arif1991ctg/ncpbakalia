@@ -6,7 +6,10 @@ import {
   ADMIN_SESSION_COOKIE,
   getFirebaseAdminConfig,
 } from "@/lib/firebase/config";
-import { verifySignedSessionToken } from "@/lib/auth/session";
+import {
+  SESSION_IDLE_TIMEOUT_MS,
+  verifySignedSessionToken,
+} from "@/lib/auth/session";
 import {
   hasPermission,
   isSuperAdminSubject,
@@ -20,6 +23,8 @@ export interface AdminSession {
   userId: string;
   email: string;
   profile: AdminProfile;
+  lastActiveAt: number;
+  expiresAt: number;
 }
 
 export const ROLE_LABELS_BN: Record<AdminRole, string> = {
@@ -35,10 +40,19 @@ export function getRoleLabelBn(role: AdminRole): string {
   return ROLE_LABELS_BN[role] ?? role;
 }
 
+export type SessionReason =
+  | "ok"
+  | "unconfigured"
+  | "unauthenticated"
+  | "not_admin"
+  | "inactive"
+  | "idle_timeout"
+  | "session_expired";
+
 export const getAdminSession = cache(async function getAdminSession(): Promise<{
   session: AdminSession | null;
   isConfigured: boolean;
-  reason: "ok" | "unconfigured" | "unauthenticated" | "not_admin" | "inactive";
+  reason: SessionReason;
 }> {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
@@ -60,19 +74,37 @@ export const getAdminSession = cache(async function getAdminSession(): Promise<{
     let uid: string | null = null;
     let tokenEmail: string | undefined;
     let tokenSessionVersion: number | undefined;
+    let tokenIssuedAt = 0;
+    let tokenExpiresAt = 0;
 
-    if (sessionCookie.startsWith("v1.")) {
+    if (sessionCookie.startsWith("v2.")) {
       const verified = verifySignedSessionToken(sessionCookie);
-      if (verified) {
-        uid = verified.uid;
-        tokenSessionVersion = verified.sv ?? 1;
+      if (!verified) {
+        return {
+          session: null,
+          isConfigured: true,
+          reason: "session_expired",
+        };
       }
+      uid = verified.uid;
+      tokenSessionVersion = verified.sv ?? 1;
+      tokenIssuedAt = verified.iat;
+      tokenExpiresAt = verified.exp;
+    } else if (sessionCookie.startsWith("v1.")) {
+      // Force expiration of legacy 5-day v1 session cookies
+      return {
+        session: null,
+        isConfigured: true,
+        reason: "session_expired",
+      };
     } else {
       const adminAuth = await getAdminAuth();
       if (adminAuth) {
         const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
         uid = decoded.uid;
         tokenEmail = decoded.email;
+        tokenIssuedAt = Number(decoded.auth_time ?? 0) * 1000;
+        tokenExpiresAt = Number(decoded.exp ?? 0) * 1000;
       }
     }
 
@@ -89,13 +121,32 @@ export const getAdminSession = cache(async function getAdminSession(): Promise<{
       password_hash?: string;
       permissions?: Partial<Record<string, unknown>>;
       session_version?: number;
+      last_active_at?: number;
     };
+
     const dbSessionVersion = Number(raw.session_version ?? 1);
     if (
       tokenSessionVersion !== undefined &&
       tokenSessionVersion !== dbSessionVersion
     ) {
-      return { session: null, isConfigured: true, reason: "unauthenticated" };
+      return { session: null, isConfigured: true, reason: "session_expired" };
+    }
+
+    const now = Date.now();
+    const dbLastActive =
+      typeof raw.last_active_at === "number" ? raw.last_active_at : undefined;
+
+    if (dbLastActive === 0) {
+      // Session explicitly signed out / reset
+      return { session: null, isConfigured: true, reason: "session_expired" };
+    }
+
+    const effectiveLastActive = Math.max(dbLastActive ?? 0, tokenIssuedAt);
+    if (
+      effectiveLastActive > 0 &&
+      now - effectiveLastActive > SESSION_IDLE_TIMEOUT_MS
+    ) {
+      return { session: null, isConfigured: true, reason: "idle_timeout" };
     }
 
     const profile: AdminProfile = {
@@ -122,6 +173,8 @@ export const getAdminSession = cache(async function getAdminSession(): Promise<{
         userId: snap.id,
         email: tokenEmail ?? profile.email,
         profile,
+        lastActiveAt: effectiveLastActive || now,
+        expiresAt: tokenExpiresAt || now + SESSION_IDLE_TIMEOUT_MS,
       },
       isConfigured: true,
       reason: "ok",
@@ -137,7 +190,10 @@ export async function requireAdmin(
   const result = await getAdminSession();
   if (!result.isConfigured || !result.session) {
     const reasonParam =
-      result.reason === "not_admin" || result.reason === "inactive"
+      result.reason === "not_admin" ||
+      result.reason === "inactive" ||
+      result.reason === "idle_timeout" ||
+      result.reason === "session_expired"
         ? `?reason=${result.reason}`
         : "";
     redirect(`/admin/login${reasonParam}`);

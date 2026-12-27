@@ -2,8 +2,10 @@ import crypto from "node:crypto";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import type { AdminRole } from "@/types/database";
 
-export const FIVE_DAYS_SECONDS = 5 * 24 * 60 * 60;
-const FIVE_DAYS_MS = FIVE_DAYS_SECONDS * 1000;
+export const SESSION_ABSOLUTE_TTL_SECONDS = 8 * 60 * 60; // 8 hours hard cap
+export const SESSION_ABSOLUTE_TTL_MS = SESSION_ABSOLUTE_TTL_SECONDS * 1000;
+export const SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60; // 30 minutes inactivity timeout
+export const SESSION_IDLE_TIMEOUT_MS = SESSION_IDLE_TIMEOUT_SECONDS * 1000;
 
 export function getSessionSecret(): string {
   const custom = process.env.ADMIN_SESSION_SECRET?.trim();
@@ -16,6 +18,28 @@ export function getSessionSecret(): string {
       .digest("hex");
   }
   return "";
+}
+
+export function hmacSha256Hex(
+  value: string,
+  domain = "ncp-bakalia-auth-hmac"
+): string {
+  const secret = getSessionSecret() || "fallback-ephemeral-hmac-key";
+  return crypto
+    .createHmac("sha256", `${domain}:${secret}`)
+    .update(value)
+    .digest("hex");
+}
+
+export function timingSafeEqualHex(aHex: string, bHex: string): boolean {
+  try {
+    const a = Buffer.from(aHex, "hex");
+    const b = Buffer.from(bHex, "hex");
+    if (a.length === 0 || a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
 }
 
 function deriveCipherKey(domain = "ncp-bakalia-cred-vault"): Buffer | null {
@@ -97,41 +121,48 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 export interface SignedSessionPayload {
   uid: string;
   role: AdminRole;
+  iat: number;
   exp: number;
   sv?: number;
+  sid?: string;
 }
 
 export function createSignedSessionToken(
   uid: string,
   role: AdminRole,
-  ttlMs = FIVE_DAYS_MS,
-  sessionVersion = 1
+  ttlMs = SESSION_ABSOLUTE_TTL_MS,
+  sessionVersion = 1,
+  sessionId?: string
 ): string | null {
   const secret = getSessionSecret();
   if (!secret) return null;
 
+  const now = Date.now();
   const payload: SignedSessionPayload = {
     uid,
     role,
-    exp: Date.now() + ttlMs,
+    iat: now,
+    exp: now + ttlMs,
     sv: sessionVersion,
+    sid: sessionId || crypto.randomBytes(8).toString("hex"),
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString(
     "base64url"
   );
   const sig = crypto
     .createHmac("sha256", secret)
-    .update(encoded)
+    .update(`v2.${encoded}`)
     .digest("base64url");
 
-  return `v1.${encoded}.${sig}`;
+  return `v2.${encoded}.${sig}`;
 }
 
 export function verifySignedSessionToken(
   token: string
 ): SignedSessionPayload | null {
   const secret = getSessionSecret();
-  if (!secret || !token.startsWith("v1.")) return null;
+  // Strictly require v2. tokens so lingering persistent v1. cookies are invalidated immediately
+  if (!secret || !token.startsWith("v2.")) return null;
 
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -141,7 +172,7 @@ export function verifySignedSessionToken(
   try {
     const expectedSig = crypto
       .createHmac("sha256", secret)
-      .update(encoded)
+      .update(`v2.${encoded}`)
       .digest("base64url");
 
     const a = Buffer.from(providedSig, "utf8");
@@ -154,7 +185,12 @@ export function verifySignedSessionToken(
       Buffer.from(encoded, "base64url").toString("utf8")
     ) as SignedSessionPayload;
 
-    if (!parsed.uid || !parsed.role || typeof parsed.exp !== "number") {
+    if (
+      !parsed.uid ||
+      !parsed.role ||
+      typeof parsed.exp !== "number" ||
+      typeof parsed.iat !== "number"
+    ) {
       return null;
     }
     if (Date.now() >= parsed.exp) {

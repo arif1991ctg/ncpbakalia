@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   trailingSlash: false,
+  serverExternalPackages: ["nodemailer"],
   async redirects() {
     return [
       {

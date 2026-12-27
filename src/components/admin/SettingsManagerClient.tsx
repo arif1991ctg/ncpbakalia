@@ -4,6 +4,8 @@ import React, { useState, useTransition } from "react";
 import Link from "next/link";
 import { Save, Loader2, Shield, Sparkles, UserCog } from "lucide-react";
 import type { AdminProfile, AdminRole, SiteSettings } from "@/types/database";
+import { ROLE_META_OPTIONS } from "@/lib/auth/permissions";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import {
   initializeDefaultOrgDataAction,
@@ -22,6 +24,8 @@ export function SettingsManagerClient({
   canManageUsers: boolean;
   currentUserRole: AdminRole;
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -75,11 +79,14 @@ export function SettingsManagerClient({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            ওয়েবসাইট সেটিংস, যোগাযোগ ও পরিচিতি
+            {isEn
+              ? "Website Settings, Contact & About"
+              : "ওয়েবসাইট সেটিংস, যোগাযোগ ও পরিচিতি"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            সংগঠনের যোগাযোগের তথ্য, সামাজিক লিঙ্ক, আমাদের সম্পর্কে এবং কমিটি
-            পরিচিতি এখান থেকে হালনাগাদ করুন
+            {isEn
+              ? "Update contact info, social links, About Us, and committee introduction here"
+              : "সংগঠনের যোগাযোগের তথ্য, সামাজিক লিঙ্ক, আমাদের সম্পর্কে এবং কমিটি পরিচিতি এখান থেকে হালনাগাদ করুন"}
           </p>
         </div>
 
@@ -96,7 +103,11 @@ export function SettingsManagerClient({
             className="inline-flex items-center gap-2 rounded-xl border border-[#006A4E] bg-[#006A4E]/10 px-4 py-2 text-xs font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
           >
             <Sparkles className="h-4 w-4" />
-            <span>প্রাথমিক সাংগঠনিক তথ্য সেটআপ করুন</span>
+            <span>
+              {isEn
+                ? "Initialize Default Org Data"
+                : "প্রাথমিক সাংগঠনিক তথ্য সেটআপ করুন"}
+            </span>
           </button>
         )}
       </div>
@@ -117,12 +128,12 @@ export function SettingsManagerClient({
         {/* Contact & Footer Info */}
         <div className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6">
           <h3 className="border-b border-slate-100 pb-2 text-base font-bold text-[#004D38]">
-            ১. যোগাযোগ ও ফুটার তথ্য
+            {isEn ? "1. Contact & Footer Info" : "১. যোগাযোগ ও ফুটার তথ্য"}
           </h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-bold">
-                ইমেইল ঠিকানা
+                {isEn ? "Email Address" : "ইমেইল ঠিকানা"}
               </label>
               <input
                 type="email"
@@ -133,7 +144,9 @@ export function SettingsManagerClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold">ওয়েবসাইট</label>
+              <label className="mb-1 block text-xs font-bold">
+                {isEn ? "Website" : "ওয়েবসাইট"}
+              </label>
               <input
                 type="text"
                 value={form.website}
@@ -142,7 +155,9 @@ export function SettingsManagerClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold">ফোন নম্বর</label>
+              <label className="mb-1 block text-xs font-bold">
+                {isEn ? "Phone Number" : "ফোন নম্বর"}
+              </label>
               <input
                 type="text"
                 value={form.phone}
@@ -151,7 +166,9 @@ export function SettingsManagerClient({
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-bold">কার্যালয় সময়</label>
+              <label className="mb-1 block text-xs font-bold">
+                {isEn ? "Office Hours" : "কার্যালয় সময়"}
+              </label>
               <input
                 type="text"
                 value={form.office_hours_bn}
@@ -362,7 +379,9 @@ export function SettingsManagerClient({
           ) : (
             <Save className="h-4 w-4" />
           )}
-          <span>সকল সেটিংস সংরক্ষণ করুন</span>
+          <span>
+            {isEn ? "Save All Settings" : "সকল সেটিংস সংরক্ষণ করুন"}
+          </span>
         </button>
       </form>
 
@@ -373,7 +392,9 @@ export function SettingsManagerClient({
             <div className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-[#E63946]" />
               <h3 className="text-base font-bold text-[#0D1B16]">
-                এডমিন ব্যবহারকারী ও ভূমিকা নিয়ন্ত্রণ (RBAC)
+                {isEn
+                  ? "Admin Users & Role Access (RBAC)"
+                  : "এডমিন ব্যবহারকারী ও ভূমিকা নিয়ন্ত্রণ (RBAC)"}
               </h3>
             </div>
             <Link
@@ -381,7 +402,11 @@ export function SettingsManagerClient({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#006A4E]/10 px-3 py-1.5 text-xs font-bold text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
             >
               <UserCog className="h-3.5 w-3.5" />
-              <span>নতুন ইউজার ও বিস্তারিত টিক/আনটিক ব্যবস্থাপনা</span>
+              <span>
+                {isEn
+                  ? "Manage Users & Permissions"
+                  : "নতুন ইউজার ও বিস্তারিত টিক/আনটিক ব্যবস্থাপনা"}
+              </span>
             </Link>
           </div>
           <div className="divide-y divide-slate-100">
@@ -419,15 +444,16 @@ export function SettingsManagerClient({
                       }
                       className="rounded-lg border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50"
                     >
-                      {(currentUserRole === "super_admin" ||
-                        u.role === "super_admin") && (
-                        <option value="super_admin">সুপার এডমিন</option>
-                      )}
-                      <option value="admin">এডমিন</option>
-                      <option value="treasurer">কোষাধ্যক্ষ</option>
-                      <option value="office_secretary">দপ্তর সম্পাদক</option>
-                      <option value="press_secretary">প্রচার ও প্রকাশনা সম্পাদক</option>
-                      <option value="editor">সম্পাদক</option>
+                      {ROLE_META_OPTIONS.filter(
+                        (opt) =>
+                          opt.value !== "super_admin" ||
+                          currentUserRole === "super_admin" ||
+                          u.role === "super_admin"
+                      ).map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {isEn ? opt.labelEn : opt.label}
+                        </option>
+                      ))}
                     </select>
 
                     <button
@@ -449,7 +475,13 @@ export function SettingsManagerClient({
                           : "bg-red-100 text-red-800"
                       }`}
                     >
-                      {u.is_active ? "সক্রিয়" : "নিষ্ক্রিয়"}
+                      {u.is_active
+                        ? isEn
+                          ? "Active"
+                          : "সক্রিয়"
+                        : isEn
+                          ? "Inactive"
+                          : "নিষ্ক্রিয়"}
                     </button>
                   </div>
                 </div>

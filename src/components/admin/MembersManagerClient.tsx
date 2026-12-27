@@ -32,6 +32,7 @@ import { SmartImage } from "@/components/ui/SmartImage";
 import { uploadFileToCloudinary } from "@/lib/cloudinary/client-upload";
 import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 interface MemberFormState {
   id?: string;
@@ -67,6 +68,9 @@ export function MembersManagerClient({
 }: {
   members: CommitteeMember[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -184,11 +188,14 @@ export function MembersManagerClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            কমিটি সদস্য ও নেতৃত্ব ব্যবস্থাপনা
+            {isEn
+              ? "Committee Members & Leadership"
+              : "কমিটি সদস্য ও নেতৃত্ব ব্যবস্থাপনা"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            মোট সদস্য: {toBengaliDigits(members.length)} জন • তীর বাটনে ক্লিক করে
-            ক্রম পরিবর্তন করুন
+            {isEn
+              ? `Total: ${fmt(members.length)} members • Use arrow buttons to reorder`
+              : `মোট সদস্য: ${fmt(members.length)} জন • তীর বাটনে ক্লিক করে ক্রম পরিবর্তন করুন`}
           </p>
         </div>
 
@@ -203,7 +210,7 @@ export function MembersManagerClient({
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#006A4E] bg-white px-4 py-2.5 text-sm font-bold text-[#006A4E] transition hover:bg-[#006A4E]/10 sm:w-auto"
           >
             <Upload className="h-4 w-4" />
-            <span>একাধিক সদস্য ইমপোর্ট</span>
+            <span>{isEn ? "Bulk Import Members" : "একাধিক সদস্য ইমপোর্ট"}</span>
           </button>
 
           <button
@@ -212,7 +219,7 @@ export function MembersManagerClient({
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#004D38] sm:w-auto"
           >
             <Plus className="h-4 w-4" />
-            <span>নতুন সদস্য যোগ করুন</span>
+            <span>{isEn ? "Add Member" : "নতুন সদস্য যোগ করুন"}</span>
           </button>
         </div>
       </div>
@@ -223,8 +230,12 @@ export function MembersManagerClient({
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="সদস্য খুঁজুন (নাম, পদবি, মোবাইল বা ওয়ার্ড)..."
-          aria-label="সদস্য তালিকা খুঁজুন"
+          placeholder={
+            isEn
+              ? "Search member (name, designation, phone, ward)..."
+              : "সদস্য খুঁজুন (নাম, পদবি, মোবাইল বা ওয়ার্ড)..."
+          }
+          aria-label={isEn ? "Search members" : "সদস্য তালিকা খুঁজুন"}
           className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2.5 pl-10 pr-4 text-sm text-[#0D1B16] placeholder:text-slate-400 focus:border-[#006A4E] focus:outline-hidden"
         />
       </div>
@@ -245,8 +256,12 @@ export function MembersManagerClient({
         {visibleMembers.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
             {members.length === 0
-              ? "কোনো কমিটি সদস্য যুক্ত করা হয়নি।"
-              : "আপনার অনুসন্ধানের সাথে কোনো সদস্য মেলেনি।"}
+              ? isEn
+                ? "No committee members added yet."
+                : "কোনো কমিটি সদস্য যুক্ত করা হয়নি।"
+              : isEn
+                ? "No matching members found."
+                : "আপনার অনুসন্ধানের সাথে কোনো সদস্য মেলেনি।"}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

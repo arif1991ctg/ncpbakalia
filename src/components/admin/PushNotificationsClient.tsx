@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export interface PushTemplateItem {
   id: string;
@@ -75,6 +76,9 @@ export function PushNotificationsClient({
   };
 }) {
   const router = useRouter();
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const safeInitialTag = TAG_OPTIONS.includes(
     initialDraft?.tag as (typeof TAG_OPTIONS)[number]
   )
@@ -180,10 +184,14 @@ export function PushNotificationsClient({
           </span>
           <div>
             <h1 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-              ব্রাউজার পুশ নোটিফিকেশন
+              {isEn
+                ? "Browser Push Notifications"
+                : "ব্রাউজার পুশ নোটিফিকেশন"}
             </h1>
             <p className="text-xs text-slate-600">
-              যেকোনো ঘোষণা, সংবাদ বা নোটিশ এক ক্লিকে সাবস্ক্রাইবকৃত সকল ব্রাউজারে পাঠান (সুপার এডমিন)।
+              {isEn
+                ? "Broadcast announcements, news, or notices to all subscribed browsers in one click (Super Admin)."
+                : "যেকোনো ঘোষণা, সংবাদ বা নোটিশ এক ক্লিকে সাবস্ক্রাইবকৃত সকল ব্রাউজারে পাঠান (সুপার এডমিন)।"}
             </p>
           </div>
         </div>
@@ -194,9 +202,11 @@ export function PushNotificationsClient({
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 sm:text-sm">
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
           <div>
-            <p className="font-extrabold">VAPID কী এখনো সেট করা হয়নি</p>
+            <p className="font-extrabold">
+              {isEn ? "VAPID Keys Not Configured" : "VAPID কী এখনো সেট করা হয়নি"}
+            </p>
             <p className="mt-1">
-              Vercel → Settings → Environment Variables-এ{" "}
+              {isEn ? "Set " : "Vercel → Settings → Environment Variables-এ "}
               <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
                 NEXT_PUBLIC_VAPID_PUBLIC_KEY
               </code>
@@ -204,11 +214,11 @@ export function PushNotificationsClient({
               <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
                 VAPID_PRIVATE_KEY
               </code>{" "}
-              এবং{" "}
+              {isEn ? "and " : "এবং "}
               <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
                 VAPID_SUBJECT
               </code>{" "}
-              যুক্ত করুন।
+              {isEn ? "in Vercel Environment Variables." : "যুক্ত করুন।"}
             </p>
           </div>
         </div>
@@ -218,11 +228,11 @@ export function PushNotificationsClient({
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>মোট সাবস্ক্রাইবার</span>
+            <span>{isEn ? "Total Subscribers" : "মোট সাবস্ক্রাইবার"}</span>
             <BellRing className="h-4 w-4 text-[#006A4E]" />
           </div>
           <div className="mt-1 text-2xl font-extrabold text-[#004D38] tabular-nums">
-            {toBengaliDigits(stats.total)}
+            {fmt(stats.total)}
           </div>
         </div>
         <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
@@ -231,7 +241,7 @@ export function PushNotificationsClient({
             <Smartphone className="h-4 w-4 text-emerald-600" />
           </div>
           <div className="mt-1 text-2xl font-extrabold text-[#0D1B16] tabular-nums">
-            {toBengaliDigits(stats.android)}
+            {fmt(stats.android)}
           </div>
         </div>
         <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
@@ -240,16 +250,16 @@ export function PushNotificationsClient({
             <Laptop className="h-4 w-4 text-blue-600" />
           </div>
           <div className="mt-1 text-2xl font-extrabold text-[#0D1B16] tabular-nums">
-            {toBengaliDigits(stats.desktop)}
+            {fmt(stats.desktop)}
           </div>
         </div>
         <div className="rounded-2xl border border-[#DBE7E1] bg-white p-3.5 shadow-2xs">
           <div className="flex items-center justify-between text-xs font-semibold text-slate-500">
-            <span>iOS / অন্যান্য</span>
+            <span>{isEn ? "iOS / Other" : "iOS / অন্যান্য"}</span>
             <Sparkles className="h-4 w-4 text-purple-600" />
           </div>
           <div className="mt-1 text-2xl font-extrabold text-[#0D1B16] tabular-nums">
-            {toBengaliDigits(stats.ios + stats.other)}
+            {fmt(stats.ios + stats.other)}
           </div>
         </div>
       </div>

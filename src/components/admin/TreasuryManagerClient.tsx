@@ -52,6 +52,7 @@ import {
 } from "@/components/admin/treasury/TreasuryEntryForm";
 import { TreasuryOverviewTab } from "@/components/admin/treasury/TreasuryOverviewTab";
 import type { AdminTreasuryBundle } from "@/lib/data/treasury-queries";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import {
   applyPostedTransactionToTotals,
   formatBdt,
@@ -203,6 +204,9 @@ export function TreasuryManagerClient({
   initialEntryMode?: string;
 }) {
   const router = useRouter();
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
 
   const resolvedInitTab: TreasuryTab =
@@ -820,23 +824,29 @@ export function TreasuryManagerClient({
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: "overview", label: "সারসংক্ষেপ", icon: TrendingUp },
+    { id: "overview", label: isEn ? "Overview" : "সারসংক্ষেপ", icon: TrendingUp },
     ...(canEdit
-      ? ([{ id: "entry", label: "নতুন এন্ট্রি", icon: Plus }] as const)
+      ? ([{ id: "entry", label: isEn ? "New Entry" : "নতুন এন্ট্রি", icon: Plus }] as const)
       : []),
     {
       id: "dues",
-      label: `চাঁদা (${toBengaliDigits(duesStats.paidCount)}/${toBengaliDigits(
-        duesStats.totalRoster
-      )})`,
+      label: isEn
+        ? `Dues (${fmt(duesStats.paidCount)}/${fmt(duesStats.totalRoster)})`
+        : `চাঁদা (${fmt(duesStats.paidCount)}/${fmt(duesStats.totalRoster)})`,
       icon: UserCheck,
     },
     {
       id: "ledger",
-      label: `হিসাব খাতা (${toBengaliDigits(bundle.transactions.length)})`,
+      label: isEn
+        ? `Ledger (${fmt(bundle.transactions.length)})`
+        : `হিসাব খাতা (${fmt(bundle.transactions.length)})`,
       icon: ClipboardList,
     },
-    { id: "accounts", label: "ওয়ালেট ও অডিট", icon: Settings },
+    {
+      id: "accounts",
+      label: isEn ? "Wallets & Audit" : "ওয়ালেট ও অডিট",
+      icon: Settings,
+    },
   ];
 
   return (
@@ -857,30 +867,30 @@ export function TreasuryManagerClient({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-amber-300/15 px-3 py-1 text-[11px] font-extrabold text-amber-200">
                 <Landmark className="h-3.5 w-3.5" />
-                <span>কোষাধ্যক্ষ ও তহবিল</span>
+                <span>{isEn ? "Treasury & Funds" : "কোষাধ্যক্ষ ও তহবিল"}</span>
               </span>
 
               {!canEdit && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/40 bg-sky-400/20 px-3 py-1 text-[11px] font-extrabold text-sky-100">
                   <Eye className="h-3.5 w-3.5 text-sky-200" />
-                  <span>শুধুমাত্র দেখুন (View Only)</span>
+                  <span>{isEn ? "View Only Mode" : "শুধুমাত্র দেখুন (View Only)"}</span>
                 </span>
               )}
 
               {lockedSet.has(currentMonthKey) && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-500/30 px-2.5 py-1 text-[10px] font-bold text-red-100">
                   <Lock className="h-3 w-3" />
-                  <span>চলতি মাস লক</span>
+                  <span>{isEn ? "Month Locked" : "চলতি মাস লক"}</span>
                 </span>
               )}
             </div>
 
             <div>
               <h1 className="text-xl font-black tracking-tight sm:text-2xl">
-                সাংগঠনিক আর্থিক হিসাব
+                {isEn ? "Organizational Financial Ledger" : "সাংগঠনিক আর্থিক হিসাব"}
               </h1>
               <p className="mt-0.5 text-xs text-emerald-100/85 sm:text-sm">
-                এনসিপি বাকলিয়া থানা • {viewerRoleLabel}:{" "}
+                {isEn ? "NCP Bakalia Thana" : "এনসিপি বাকলিয়া থানা"} • {viewerRoleLabel}:{" "}
                 <strong className="text-amber-200">{currentUserName}</strong>
               </p>
             </div>
@@ -894,7 +904,7 @@ export function TreasuryManagerClient({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-[#022C22] shadow-sm transition hover:bg-amber-300 active:scale-95"
                   >
                     <ArrowDownLeft className="h-4 w-4" />
-                    <span>আয় জমা</span>
+                    <span>{isEn ? "Add Income" : "আয় জমা"}</span>
                   </button>
                   <button
                     type="button"
@@ -902,7 +912,7 @@ export function TreasuryManagerClient({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300/40 bg-rose-500/25 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-rose-500/35 active:scale-95"
                   >
                     <ArrowUpRight className="h-4 w-4 text-rose-200" />
-                    <span>ব্যয়</span>
+                    <span>{isEn ? "Add Expense" : "ব্যয়"}</span>
                   </button>
                   <button
                     type="button"
@@ -910,7 +920,7 @@ export function TreasuryManagerClient({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-emerald-50 transition hover:bg-white/20"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5 text-sky-300" />
-                    <span>ট্রান্সফার</span>
+                    <span>{isEn ? "Transfer" : "ট্রান্সফার"}</span>
                   </button>
                 </>
               ) : (
@@ -920,7 +930,7 @@ export function TreasuryManagerClient({
                   className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-extrabold text-white transition hover:bg-white/25"
                 >
                   <ClipboardList className="h-3.5 w-3.5 text-amber-300" />
-                  <span>হিসাব খাতা দেখুন</span>
+                  <span>{isEn ? "View Ledger" : "হিসাব খাতা দেখুন"}</span>
                 </button>
               )}
 
@@ -930,7 +940,7 @@ export function TreasuryManagerClient({
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
               >
                 <Printer className="h-3.5 w-3.5 text-amber-300" />
-                <span>অডিট PDF</span>
+                <span>{isEn ? "Audit PDF" : "অডিট PDF"}</span>
               </Link>
             </div>
           </div>
@@ -939,7 +949,7 @@ export function TreasuryManagerClient({
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:w-[400px] lg:shrink-0">
             <div className="col-span-2 rounded-2xl border border-amber-300/30 bg-white/12 p-3.5 backdrop-blur-xs sm:col-span-1 lg:col-span-3">
               <div className="flex items-center justify-between text-[11px] font-bold text-amber-200">
-                <span>মোট তহবিল</span>
+                <span>{isEn ? "Total Fund Balance" : "মোট তহবিল"}</span>
                 <Wallet className="h-4 w-4" />
               </div>
               <div className="mt-1 font-mono text-2xl font-black text-white tabular-nums sm:text-3xl">
@@ -948,7 +958,7 @@ export function TreasuryManagerClient({
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/10 p-3">
               <div className="text-[10px] font-bold text-emerald-200">
-                চলতি মাস আয় (+)
+                {isEn ? "Month Income (+)" : "চলতি মাস আয় (+)"}
               </div>
               <div className="mt-0.5 font-mono text-base font-black text-emerald-300 tabular-nums sm:text-lg">
                 {formatBdt(analytics.monthIncome)}
@@ -956,14 +966,15 @@ export function TreasuryManagerClient({
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/10 p-3 lg:col-span-2">
               <div className="text-[10px] font-bold text-rose-200">
-                চলতি মাস ব্যয় (−)
+                {isEn ? "Month Expense (−)" : "চলতি মাস ব্যয় (−)"}
               </div>
               <div className="mt-0.5 flex items-baseline justify-between gap-1">
                 <span className="font-mono text-base font-black text-rose-300 tabular-nums sm:text-lg">
                   {formatBdt(analytics.monthExpense)}
                 </span>
                 <span className="text-[10px] font-bold text-amber-200">
-                  নিট: {formatBdt(analytics.monthIncome - analytics.monthExpense)}
+                  {isEn ? "Net:" : "নিট:"}{" "}
+                  {formatBdt(analytics.monthIncome - analytics.monthExpense)}
                 </span>
               </div>
             </div>

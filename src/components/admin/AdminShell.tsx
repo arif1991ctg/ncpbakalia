@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Newspaper,
@@ -31,12 +31,22 @@ import {
   SearchCheck,
   Landmark,
   Printer,
+  Clock,
+  ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
 import type { AdminProfile } from "@/types/database";
-import { getRoleLabelBn, hasPermission, isSuperAdminSubject } from "@/lib/auth/permissions";
+import {
+  getRoleLabel,
+  hasPermission,
+  isSuperAdminSubject,
+} from "@/lib/auth/permissions";
 import { toBengaliDigits } from "@/lib/utils/bengali";
 import { NcpLogo } from "@/components/brand/NcpLogo";
+import {
+  LanguageSwitch,
+  useSiteLanguage,
+} from "@/components/i18n/LanguageProvider";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { signOutAdminAction } from "@/app/actions/admin";
 
@@ -77,8 +87,102 @@ export function AdminShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [compactRail, setCompactRail] = useState(false);
+  const [idleWarningSeconds, setIdleWarningSeconds] = useState<number | null>(null);
+  const [idleMinutesLeft, setIdleMinutesLeft] = useState(30);
+
+  const IDLE_LIMIT_MS = 30 * 60 * 1000;
+  const IDLE_WARN_AT_MS = 28 * 60 * 1000;
+  const KEEPALIVE_INTERVAL_MS = 3 * 60 * 1000;
+
+  const lastActivityRef = useRef<number>(0);
+  const lastKeepaliveRef = useRef<number>(0);
+  const lockingOutRef = useRef<boolean>(false);
+
+  const triggerIdleLockout = useCallback(async () => {
+    if (lockingOutRef.current) return;
+    lockingOutRef.current = true;
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {}
+    router.replace("/admin/login?reason=idle_timeout");
+  }, [router]);
+
+  const extendActiveSession = useCallback(async () => {
+    lastActivityRef.current = Date.now();
+    lastKeepaliveRef.current = Date.now();
+    setIdleWarningSeconds(null);
+    setIdleMinutesLeft(30);
+    try {
+      const res = await fetch("/api/auth/session/keepalive", {
+        method: "POST",
+        cache: "no-store",
+      });
+      if (res.status === 401) {
+        await triggerIdleLockout();
+      }
+    } catch {}
+  }, [triggerIdleLockout]);
+
+  useEffect(() => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    lastKeepaliveRef.current = now;
+
+    const markActivity = () => {
+      const ts = Date.now();
+      // If modal is NOT yet open, user activity silently refreshes idle timer
+      if (ts - lastActivityRef.current < IDLE_WARN_AT_MS) {
+        lastActivityRef.current = ts;
+        if (ts - lastKeepaliveRef.current >= KEEPALIVE_INTERVAL_MS) {
+          lastKeepaliveRef.current = ts;
+          void fetch("/api/auth/session/keepalive", {
+            method: "POST",
+            cache: "no-store",
+          }).then((res) => {
+            if (res.status === 401) {
+              void triggerIdleLockout();
+            }
+          });
+        }
+      }
+    };
+
+    const checkIdleState = () => {
+      const ts = Date.now();
+      const elapsed = ts - lastActivityRef.current;
+      if (elapsed >= IDLE_LIMIT_MS) {
+        void triggerIdleLockout();
+        return;
+      }
+      const minsLeft = Math.max(1, Math.ceil((IDLE_LIMIT_MS - elapsed) / 60000));
+      setIdleMinutesLeft(minsLeft);
+      if (elapsed >= IDLE_WARN_AT_MS) {
+        setIdleWarningSeconds(Math.max(1, Math.ceil((IDLE_LIMIT_MS - elapsed) / 1000)));
+      } else {
+        setIdleWarningSeconds(null);
+      }
+    };
+
+    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    events.forEach((evt) =>
+      window.addEventListener(evt, markActivity, { passive: true })
+    );
+    window.addEventListener("visibilitychange", checkIdleState);
+    const intervalId = window.setInterval(checkIdleState, 1000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, markActivity));
+      window.removeEventListener("visibilitychange", checkIdleState);
+      window.clearInterval(intervalId);
+    };
+  }, [IDLE_LIMIT_MS, IDLE_WARN_AT_MS, KEEPALIVE_INTERVAL_MS, triggerIdleLockout]);
+
+  const fmtNum = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
 
   const role = profile.role;
   const canApprove = hasPermission(profile, "approve_publish");
@@ -97,22 +201,29 @@ export function AdminShell({
   const isTreasurer = role === "treasurer";
   const isSuperAdmin = isSuperAdminSubject(profile);
 
+  const roleLabel = getRoleLabel(role, lang);
   const displayDesignation =
-    profile.designation || getRoleLabelBn(role);
+    isEn || !profile.designation ? roleLabel : profile.designation;
 
   const rawNavGroups: NavGroup[] = [
     {
       id: "overview",
-      title: "মূল কেন্দ্র",
+      title: isEn ? "Overview" : "মূল কেন্দ্র",
       items: [
         {
           href: "/admin",
           label: isTreasurer
-            ? "কোষাধ্যক্ষ ড্যাশবোর্ড"
+            ? isEn
+              ? "Treasurer Dashboard"
+              : "কোষাধ্যক্ষ ড্যাশবোর্ড"
             : canApprove
-              ? "ড্যাশবোর্ড ও অনুমোদন"
-              : "আমার ড্যাশবোর্ড",
-          shortLabel: "ড্যাশবোর্ড",
+              ? isEn
+                ? "Dashboard & Approvals"
+                : "ড্যাশবোর্ড ও অনুমোদন"
+              : isEn
+                ? "My Dashboard"
+                : "আমার ড্যাশবোর্ড",
+          shortLabel: isEn ? "Dashboard" : "ড্যাশবোর্ড",
           icon: LayoutDashboard,
           allowed: true,
           badge: canApprove
@@ -126,19 +237,25 @@ export function AdminShell({
     },
     {
       id: "treasury",
-      title: "কোষাধ্যক্ষ দপ্তর",
+      title: isEn ? "Treasury Office" : "কোষাধ্যক্ষ দপ্তর",
       items: [
         {
           href: "/admin/treasury",
-          label: isTreasurer ? "তহবিল, চাঁদা ও লেজার" : "কোষাধ্যক্ষ (দেখুন)",
-          shortLabel: "কোষাধ্যক্ষ",
+          label: isTreasurer
+            ? isEn
+              ? "Funds, Dues & Ledger"
+              : "তহবিল, চাঁদা ও লেজার"
+            : isEn
+              ? "Treasury (View Only)"
+              : "কোষাধ্যক্ষ (দেখুন)",
+          shortLabel: isEn ? "Treasury" : "কোষাধ্যক্ষ",
           icon: Landmark,
           allowed: canTreasury,
         },
         {
           href: "/admin/treasury/report",
-          label: "অডিট প্রতিবেদন (PDF)",
-          shortLabel: "রিপোর্ট",
+          label: isEn ? "Audit Report (PDF)" : "অডিট প্রতিবেদন (PDF)",
+          shortLabel: isEn ? "Report" : "রিপোর্ট",
           icon: Printer,
           allowed: canTreasury,
           newTab: true,
@@ -147,47 +264,47 @@ export function AdminShell({
     },
     {
       id: "content",
-      title: "কন্টেন্ট ও প্রচার",
+      title: isEn ? "Content & Media" : "কন্টেন্ট ও প্রচার",
       items: [
         {
           href: "/admin/news",
-          label: "সংবাদ ও আপডেট",
-          shortLabel: "সংবাদ",
+          label: isEn ? "News & Updates" : "সংবাদ ও আপডেট",
+          shortLabel: isEn ? "News" : "সংবাদ",
           icon: Newspaper,
           allowed: canNews,
         },
         {
           href: "/admin/notices",
-          label: "নোটিশ ও কর্মসূচি",
-          shortLabel: "নোটিশ",
+          label: isEn ? "Notices & Programs" : "নোটিশ ও কর্মসূচি",
+          shortLabel: isEn ? "Notices" : "নোটিশ",
           icon: Bell,
           allowed: canNotices,
         },
         {
           href: "/admin/ticker",
-          label: "চলমান ঘোষণা বার",
-          shortLabel: "ঘোষণা",
+          label: isEn ? "Announcement Ticker" : "চলমান ঘোষণা বার",
+          shortLabel: isEn ? "Ticker" : "ঘোষণা",
           icon: Megaphone,
           allowed: canTicker,
         },
         {
           href: "/admin/photocard",
-          label: "ফটোকার্ড মেকার",
-          shortLabel: "ফটোকার্ড",
+          label: isEn ? "Photocard Maker" : "ফটোকার্ড মেকার",
+          shortLabel: isEn ? "Photocard" : "ফটোকার্ড",
           icon: FileImage,
           allowed: !isTreasurer,
         },
         {
           href: "/admin/gallery",
-          label: "ফটো গ্যালারি",
-          shortLabel: "গ্যালারি",
+          label: isEn ? "Photo Gallery" : "ফটো গ্যালারি",
+          shortLabel: isEn ? "Gallery" : "গ্যালারি",
           icon: ImageIcon,
           allowed: canGallery,
         },
         {
           href: "/admin/messages",
-          label: "নাগরিক বার্তা",
-          shortLabel: "বার্তা",
+          label: isEn ? "Citizen Messages" : "নাগরিক বার্তা",
+          shortLabel: isEn ? "Messages" : "বার্তা",
           icon: Mail,
           allowed: canMessages,
           badge: canMessages ? badges.unreadMessagesCount : 0,
@@ -195,8 +312,8 @@ export function AdminShell({
         },
         {
           href: "/admin/issues",
-          label: "নাগরিক সমস্যা বোর্ড",
-          shortLabel: "সমস্যা",
+          label: isEn ? "Citizen Issues Board" : "নাগরিক সমস্যা বোর্ড",
+          shortLabel: isEn ? "Issues" : "সমস্যা",
           icon: Wrench,
           allowed: canMessages || isSuperAdmin,
         },
@@ -204,12 +321,12 @@ export function AdminShell({
     },
     {
       id: "organization",
-      title: "সংগঠন ও নিয়ন্ত্রণ",
+      title: isEn ? "Organization & Control" : "সংগঠন ও নিয়ন্ত্রণ",
       items: [
         {
           href: "/admin/membership",
-          label: "সদস্যপদ আবেদন",
-          shortLabel: "সদস্য আবেদন",
+          label: isEn ? "Membership Apps" : "সদস্যপদ আবেদন",
+          shortLabel: isEn ? "Join Apps" : "সদস্য আবেদন",
           icon: UserPlus,
           allowed: canMembership,
           badge: canMembership ? (badges.pendingMembershipCount ?? 0) : 0,
@@ -217,57 +334,57 @@ export function AdminShell({
         },
         {
           href: "/admin/members",
-          label: "কমিটি ও নেতৃবৃন্দ",
-          shortLabel: "সদস্য",
+          label: isEn ? "Committee & Leaders" : "কমিটি ও নেতৃবৃন্দ",
+          shortLabel: isEn ? "Leaders" : "সদস্য",
           icon: Users,
           allowed: canMembers,
         },
         {
           href: "/verify",
-          label: "QR কার্ড যাচাই",
-          shortLabel: "QR যাচাই",
+          label: isEn ? "Verify QR Card" : "QR কার্ড যাচাই",
+          shortLabel: isEn ? "Verify QR" : "QR যাচাই",
           icon: QrCode,
           allowed: true,
         },
         {
           href: "/admin/hero",
-          label: "হিরো ব্যানার",
-          shortLabel: "হিরো",
+          label: isEn ? "Hero Banner" : "হিরো ব্যানার",
+          shortLabel: isEn ? "Hero" : "হিরো",
           icon: Sparkles,
           allowed: canHero,
         },
         {
           href: "/admin/users",
-          label: "ব্যবহারকারী ও ভূমিকা",
-          shortLabel: "ইউজার",
+          label: isEn ? "Users & Permissions" : "ব্যবহারকারী ও ভূমিকা",
+          shortLabel: isEn ? "Users" : "ইউজার",
           icon: UserCog,
           allowed: canUsers,
         },
         {
           href: "/admin/analytics",
-          label: "ভিজিটর ও অ্যানালিটিক্স",
-          shortLabel: "ভিজিটর",
+          label: isEn ? "Visitor Analytics" : "ভিজিটর ও অ্যানালিটিক্স",
+          shortLabel: isEn ? "Analytics" : "ভিজিটর",
           icon: Activity,
           allowed: isSuperAdmin,
         },
         {
           href: "/admin/push",
-          label: "পুশ নোটিফিকেশন",
-          shortLabel: "পুশ",
+          label: isEn ? "Push Notifications" : "পুশ নোটিফিকেশন",
+          shortLabel: isEn ? "Push" : "পুশ",
           icon: BellRing,
           allowed: isSuperAdmin,
         },
         {
           href: "/admin/voter-lookup",
-          label: "ভোটার তালিকা যাচাই",
-          shortLabel: "ভোটার",
+          label: isEn ? "Voter List Lookup" : "ভোটার তালিকা যাচাই",
+          shortLabel: isEn ? "Voters" : "ভোটার",
           icon: SearchCheck,
           allowed: canVoterList,
         },
         {
           href: "/admin/settings",
-          label: "সাইট সেটিংস ও পরিচিতি",
-          shortLabel: "সেটিংস",
+          label: isEn ? "Site Settings" : "সাইট সেটিংস ও পরিচিতি",
+          shortLabel: isEn ? "Settings" : "সেটিংস",
           icon: Settings,
           allowed: canSettings,
         },
@@ -275,12 +392,12 @@ export function AdminShell({
     },
     {
       id: "account",
-      title: "ব্যক্তিগত নিরাপত্তা",
+      title: isEn ? "Personal Security" : "ব্যক্তিগত নিরাপত্তা",
       items: [
         {
           href: "/admin/account",
-          label: "ইউজারনেম ও পাসওয়ার্ড",
-          shortLabel: "অ্যাকাউন্ট",
+          label: isEn ? "Username & Password" : "ইউজারনেম ও পাসওয়ার্ড",
+          shortLabel: isEn ? "Account" : "অ্যাকাউন্ট",
           icon: KeyRound,
           allowed: true,
         },
@@ -307,9 +424,7 @@ export function AdminShell({
     flatNavItems[0],
     ...flatNavItems
       .filter(
-        (item) =>
-          item.href !== "/admin" &&
-          item.href !== "/admin/account"
+        (item) => item.href !== "/admin" && item.href !== "/admin/account"
       )
       .slice(0, 2),
   ];
@@ -325,7 +440,7 @@ export function AdminShell({
 
     return (
       <div className="flex h-full flex-col bg-gradient-to-b from-[#002B1F] via-[#003325] to-[#00241A] text-emerald-50">
-        {/* Top Brand + Collapse Control */}
+        {/* Top Brand + Collapse / Language Control */}
         <div
           className={`border-b border-white/10 ${
             collapsed ? "px-2.5 py-4" : "p-4 sm:p-5"
@@ -338,30 +453,49 @@ export function AdminShell({
               className={`flex min-w-0 items-center ${
                 collapsed ? "mx-auto justify-center" : ""
               }`}
-              title="ড্যাশবোর্ড"
+              title={isEn ? "Dashboard" : "ড্যাশবোর্ড"}
             >
               {collapsed ? (
-                <NcpLogo variant="light" compact iconOnly />
+                <NcpLogo variant="light" compact iconOnly translate />
               ) : (
-                <NcpLogo variant="light" compact />
+                <NcpLogo variant="light" compact translate />
               )}
             </Link>
 
             {isMobileDrawer ? (
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(false)}
-                aria-label="সাইডবার বন্ধ করুন"
-                className="shrink-0 rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20"
-              >
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <LanguageSwitch surface="dark" compact />
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(false)}
+                  aria-label={isEn ? "Close menu" : "সাইডবার বন্ধ করুন"}
+                  className="shrink-0 rounded-xl bg-white/10 p-2 text-white transition hover:bg-white/20"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setCompactRail((v) => !v)}
-                aria-label={collapsed ? "সাইডবার বড় করুন" : "সাইডবার ছোট করুন"}
-                title={collapsed ? "সাইডবার বড় করুন" : "সাইডবার ছোট করুন"}
+                aria-label={
+                  collapsed
+                    ? isEn
+                      ? "Expand sidebar"
+                      : "সাইডবার বড় করুন"
+                    : isEn
+                      ? "Collapse sidebar"
+                      : "সাইডবার ছোট করুন"
+                }
+                title={
+                  collapsed
+                    ? isEn
+                      ? "Expand sidebar"
+                      : "সাইডবার বড় করুন"
+                    : isEn
+                      ? "Collapse sidebar"
+                      : "সাইডবার ছোট করুন"
+                }
                 className="hidden shrink-0 rounded-lg bg-white/10 p-1.5 text-emerald-200 transition hover:bg-white/20 hover:text-white lg:inline-flex"
               >
                 {collapsed ? (
@@ -396,7 +530,7 @@ export function AdminShell({
                 </div>
                 <div className="flex items-center gap-1.5 pt-0.5">
                   <span className="inline-block rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
-                    {getRoleLabelBn(role)}
+                    {roleLabel}
                   </span>
                   {profile.username && (
                     <span className="truncate font-mono text-[10px] text-emerald-300/80">
@@ -411,7 +545,7 @@ export function AdminShell({
 
         {/* Categorized Navigation */}
         <nav
-          aria-label="এডমিন নেভিগেশন"
+          aria-label={isEn ? "Admin navigation" : "এডমিন নেভিগেশন"}
           className={`flex-1 overflow-y-auto ${
             collapsed ? "space-y-3 px-2 py-3" : "space-y-4 p-3"
           }`}
@@ -470,7 +604,7 @@ export function AdminShell({
                             : "bg-[#E63946] text-white"
                         }`}
                       >
-                        {toBengaliDigits(badgeCount)}
+                        {fmtNum(badgeCount)}
                       </span>
                     )}
 
@@ -499,25 +633,27 @@ export function AdminShell({
           <Link
             href="/"
             target="_blank"
-            title="মূল ওয়েবসাইট দেখুন"
+            title={isEn ? "View Live Site" : "মূল ওয়েবসাইট দেখুন"}
             className={`flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 ${
               collapsed ? "px-2 py-2.5" : "px-3 py-2"
             } text-xs font-bold text-white transition hover:bg-white/15`}
           >
             <ExternalLink className="h-3.5 w-3.5 shrink-0" />
-            {!collapsed && <span>মূল ওয়েবসাইট দেখুন</span>}
+            {!collapsed && (
+              <span>{isEn ? "View Live Site" : "মূল ওয়েবসাইট দেখুন"}</span>
+            )}
           </Link>
 
           <form action={signOutAdminAction}>
             <button
               type="submit"
-              title="লগআউট করুন"
+              title={isEn ? "Log Out" : "লগআউট করুন"}
               className={`flex w-full items-center justify-center gap-2 rounded-xl bg-[#E63946] ${
                 collapsed ? "px-2 py-2.5" : "px-3 py-2"
               } text-xs font-bold text-white transition hover:bg-[#C81E2B]`}
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed && <span>লগআউট করুন</span>}
+              {!collapsed && <span>{isEn ? "Log Out" : "লগআউট করুন"}</span>}
             </button>
           </form>
         </div>
@@ -559,7 +695,7 @@ export function AdminShell({
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              aria-label="মেনু খুলুন"
+              aria-label={isEn ? "Open menu" : "মেনু খুলুন"}
               className="shrink-0 rounded-xl border border-white/20 bg-white/12 p-2 text-white transition active:scale-95 hover:bg-white/20 lg:hidden"
             >
               <Menu className="h-5 w-5" />
@@ -568,23 +704,43 @@ export function AdminShell({
               <div className="flex items-center gap-2">
                 <h1 className="truncate text-[13.5px] font-extrabold text-white sm:text-base lg:text-lg lg:text-[#0D1B16]">
                   <span className="lg:hidden">
-                    {activeItem?.shortLabel || "ড্যাশবোর্ড"}
+                    {activeItem?.shortLabel ||
+                      (isEn ? "Dashboard" : "ড্যাশবোর্ড")}
                   </span>
                   <span className="hidden lg:inline">
-                    এনসিপি বাকলিয়া — {activeItem?.label || "কন্ট্রোল প্যানেল"}
+                    {isEn ? "NCP Bakalia — " : "এনসিপি বাকলিয়া — "}
+                    {activeItem?.label ||
+                      (isEn ? "Control Panel" : "কন্ট্রোল প্যানেল")}
                   </span>
                 </h1>
               </div>
               <p className="truncate text-[10.5px] font-medium text-amber-200 sm:text-xs lg:text-slate-500">
                 <span className="lg:hidden">{displayDesignation}</span>
                 <span className="hidden lg:inline">
-                  {profile.full_name} • {displayDesignation} ({getRoleLabelBn(role)})
+                  {profile.full_name} • {displayDesignation} ({roleLabel})
                 </span>
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Persistent EN / BN Language Toggle Bar */}
+            <LanguageSwitch surface="responsive" compact />
+
+            {/* Session Auto-Lock Indicator */}
+            <Link
+              href="/admin/account"
+              title={
+                isEn
+                  ? "Auto-locks after 30m inactivity or browser close"
+                  : "৩০ মিনিট নিষ্ক্রিয় থাকলে বা ব্রাউজার বন্ধ করলে সেশন লক হবে"
+              }
+              className="hidden items-center gap-1 rounded-full border border-emerald-300/35 bg-white/10 px-2.5 py-1 font-mono text-[10.5px] font-bold text-emerald-100 transition hover:bg-white/20 xl:inline-flex lg:border-[#DBE7E1] lg:bg-[#F4F8F6] lg:text-[#004D38]"
+            >
+              <Clock className="h-3 w-3 text-amber-300 lg:text-[#006A4E]" />
+              <span>{fmtNum(idleMinutesLeft)}m</span>
+            </Link>
+
             {/* Compact unified alert pill on mobile */}
             {((canApprove && badges.pendingCount > 0) ||
               (canMembership && (badges.pendingMembershipCount ?? 0) > 0) ||
@@ -597,14 +753,16 @@ export function AdminShell({
                       ? "/admin/membership?status=pending"
                       : "/admin/messages"
                 }
-                aria-label="নোটিফিকেশন দেখুন"
+                aria-label={isEn ? "View notifications" : "নোটিফিকেশন দেখুন"}
                 className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-[#E63946] px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs transition active:scale-95 sm:hidden"
               >
                 <BellRing className="h-3.5 w-3.5 text-amber-200" />
                 <span>
-                  {toBengaliDigits(
+                  {fmtNum(
                     (canApprove ? badges.pendingCount : 0) +
-                      (canMembership ? (badges.pendingMembershipCount ?? 0) : 0) +
+                      (canMembership
+                        ? (badges.pendingMembershipCount ?? 0)
+                        : 0) +
                       (canMessages ? badges.unreadMessagesCount : 0)
                   )}
                 </span>
@@ -615,7 +773,11 @@ export function AdminShell({
             {canApprove && badges.pendingCount > 0 && (
               <Link
                 href="/admin#pending-authorizations"
-                title="সুপার এডমিনের অনুমোদনের অপেক্ষায় থাকা কাজ"
+                title={
+                  isEn
+                    ? "Tasks awaiting Super Admin approval"
+                    : "সুপার এডমিনের অনুমোদনের অপেক্ষায় থাকা কাজ"
+                }
                 data-testid="super-admin-pending-bell"
                 className="hidden items-center gap-1.5 rounded-full border border-amber-300/80 bg-[#E63946] px-3 py-1 text-[11px] font-extrabold text-white shadow-2xs transition hover:brightness-110 sm:inline-flex lg:border-[#E63946]/35 lg:bg-red-50 lg:text-[#C81E2B] lg:hover:bg-red-100"
               >
@@ -624,42 +786,44 @@ export function AdminShell({
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-white lg:bg-[#E63946]" />
                 </span>
                 <BellRing className="h-3.5 w-3.5 text-amber-200 lg:text-[#E63946]" />
-                <span>অনুমোদন বাকি:</span>
-                <span>{toBengaliDigits(badges.pendingCount)}</span>
+                <span>{isEn ? "Pending:" : "অনুমোদন বাকি:"}</span>
+                <span>{fmtNum(badges.pendingCount)}</span>
               </Link>
             )}
 
             {canMembership && (badges.pendingMembershipCount ?? 0) > 0 && (
               <Link
                 href="/admin/membership?status=pending"
-                title="নতুন সদস্যপদ আবেদন"
+                title={
+                  isEn ? "New membership applications" : "নতুন সদস্যপদ আবেদন"
+                }
                 className="hidden items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-[#004D38] transition hover:bg-emerald-100 sm:inline-flex"
               >
                 <UserPlus className="h-3 w-3 text-[#006A4E]" />
-                <span>আবেদন:</span>
-                <span>{toBengaliDigits(badges.pendingMembershipCount ?? 0)}</span>
+                <span>{isEn ? "Apps:" : "আবেদন:"}</span>
+                <span>{fmtNum(badges.pendingMembershipCount ?? 0)}</span>
               </Link>
             )}
 
             {canMessages && badges.unreadMessagesCount > 0 && (
               <Link
                 href="/admin/messages"
-                title="অপঠিত নাগরিক বার্তা"
+                title={isEn ? "Unread citizen messages" : "অপঠিত নাগরিক বার্তা"}
                 className="hidden items-center gap-1 rounded-full border border-[#E63946]/25 bg-red-50 px-2.5 py-1 text-[11px] font-bold text-[#C81E2B] transition hover:bg-red-100 sm:inline-flex"
               >
                 <Mail className="h-3 w-3" />
-                <span>{toBengaliDigits(badges.unreadMessagesCount)}</span>
+                <span>{fmtNum(badges.unreadMessagesCount)}</span>
               </Link>
             )}
 
             <Link
               href="/"
               target="_blank"
-              title="মূল ওয়েবসাইট দেখুন"
+              title={isEn ? "View Live Site" : "মূল ওয়েবসাইট দেখুন"}
               className="hidden items-center gap-1 rounded-full border border-white/25 bg-white/12 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/20 sm:inline-flex lg:border-[#DBE7E1] lg:bg-white lg:text-[#004D38] lg:hover:border-[#006A4E]"
             >
               <Globe className="h-3.5 w-3.5 text-amber-200 lg:text-[#006A4E]" />
-              <span>সাইট</span>
+              <span>{isEn ? "Site" : "সাইট"}</span>
             </Link>
 
             <div className="hidden text-right md:block">
@@ -673,8 +837,16 @@ export function AdminShell({
 
             <Link
               href="/admin/account"
-              title={`${profile.full_name} (${displayDesignation}) — প্রোফাইল ছবি ও নিরাপত্তা`}
-              aria-label={`${profile.full_name} প্রোফাইল ও অ্যাকাউন্ট`}
+              title={
+                isEn
+                  ? `${profile.full_name} (${displayDesignation}) — Profile & Security`
+                  : `${profile.full_name} (${displayDesignation}) — প্রোফাইল ছবি ও নিরাপত্তা`
+              }
+              aria-label={
+                isEn
+                  ? `${profile.full_name} profile & account`
+                  : `${profile.full_name} প্রোফাইল ও অ্যাকাউন্ট`
+              }
               className="inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-amber-300/85 transition active:scale-95 hover:scale-105 lg:ring-[#006A4E]/25 lg:hover:ring-[#006A4E]"
             >
               <UserAvatar
@@ -692,9 +864,62 @@ export function AdminShell({
         </main>
       </div>
 
+      {/* Idle Session Auto-Lock Warning Modal */}
+      {idleWarningSeconds !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-md rounded-2xl border-2 border-amber-400/50 bg-[#081914] p-6 text-white shadow-2xl">
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+                <ShieldAlert className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-white">
+                  {isEn
+                    ? "Session Expiring Due to Inactivity"
+                    : "নিষ্ক্রিয়তার কারণে সেশন বন্ধ হচ্ছে"}
+                </h3>
+                <p className="font-mono text-xs font-bold text-amber-300">
+                  {isEn
+                    ? `Auto-lock in ${idleWarningSeconds}s`
+                    : `${fmtNum(idleWarningSeconds)} সেকেন্ড পর অটো-লক হবে`}
+                </p>
+              </div>
+            </div>
+            <p className="mb-5 text-xs leading-relaxed text-slate-300">
+              {isEn
+                ? "For account security, admin sessions automatically sign out after 30 minutes of inactivity."
+                : "নিরাপত্তার জন্য ৩০ মিনিট নিষ্ক্রিয় থাকলে এডমিন সেশন স্বয়ংক্রিয়ভাবে বন্ধ হয়ে যায়। কাজ চালিয়ে যেতে নিচের বাটনে ক্লিক করুন।"}
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => void extendActiveSession()}
+                className="flex-1 rounded-xl bg-gradient-to-r from-[#10B981] to-[#06B6D4] px-4 py-2.5 text-xs font-extrabold text-[#031711] hover:brightness-110"
+              >
+                {isEn ? "Continue Session" : "সেশন চালু রাখুন"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void triggerIdleLockout()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-400/35 bg-red-500/15 px-4 py-2.5 text-xs font-bold text-red-200 hover:bg-red-500/25"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{isEn ? "Log Out Now" : "লগআউট করুন"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lightweight Mobile Bottom Smart App Bar */}
       <nav
-        aria-label="মোবাইল দ্রুত নেভিগেশন"
+        aria-label={
+          isEn ? "Mobile quick navigation" : "মোবাইল দ্রুত নেভিগেশন"
+        }
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[#DBE7E1] bg-white px-1.5 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,51,37,0.08)] lg:hidden"
       >
         {mobileQuickItems.map((item) => {
@@ -727,7 +952,7 @@ export function AdminShell({
                         : "bg-[#E63946] text-white"
                     }`}
                   >
-                    {toBengaliDigits(badgeCount)}
+                    {fmtNum(badgeCount)}
                   </span>
                 )}
               </div>
@@ -744,7 +969,7 @@ export function AdminShell({
           <div className="flex h-7 w-10 items-center justify-center rounded-full bg-slate-100 text-[#004D38]">
             <Menu className="h-4 w-4" />
           </div>
-          <span>সব মেনু</span>
+          <span>{isEn ? "All Menu" : "সব মেনু"}</span>
         </button>
       </nav>
     </div>

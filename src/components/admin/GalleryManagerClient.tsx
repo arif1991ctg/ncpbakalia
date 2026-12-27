@@ -12,6 +12,7 @@ import {
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { SmartImage } from "@/components/ui/SmartImage";
 import { formatBengaliDate } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function GalleryManagerClient({
   images,
@@ -20,6 +21,8 @@ export function GalleryManagerClient({
   images: GalleryImage[];
   canPublishDirectly?: boolean;
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
@@ -64,10 +67,12 @@ export function GalleryManagerClient({
     <div className="space-y-8">
       <div>
         <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-          ফটো গ্যালারি ব্যবস্থাপনা
+          {isEn ? "Photo Gallery Management" : "ফটো গ্যালারি ব্যবস্থাপনা"}
         </h2>
         <p className="text-xs text-slate-600 sm:text-sm">
-          সভা, সমাবেশ ও সাংগঠনিক কার্যক্রমের ছবি Cloudinary-তে আপলোড করুন
+          {isEn
+            ? "Upload event, rally, and organizational activity photos to Cloudinary"
+            : "সভা, সমাবেশ ও সাংগঠনিক কার্যক্রমের ছবি Cloudinary-তে আপলোড করুন"}
         </p>
       </div>
 
@@ -89,24 +94,31 @@ export function GalleryManagerClient({
         className="space-y-4 rounded-2xl border border-[#DBE7E1] bg-white p-4 shadow-xs sm:p-6"
       >
         <h3 className="text-base font-bold text-[#0D1B16]">
-          নতুন ছবি গ্যালারিতে যুক্ত করুন
+          {isEn ? "Add New Photo to Gallery" : "নতুন ছবি গ্যালারিতে যুক্ত করুন"}
         </h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-bold">
-              ছবির শিরোনাম <span className="text-[#E63946]">*</span>
+              {isEn ? "Photo Title" : "ছবির শিরোনাম"}{" "}
+              <span className="text-[#E63946]">*</span>
             </label>
             <input
               type="text"
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="যেমন: বাকলিয়া কর্মী সম্মেলন ২০২৬"
+              placeholder={
+                isEn
+                  ? "e.g. Bakalia Workers Conference 2026"
+                  : "যেমন: বাকলিয়া কর্মী সম্মেলন ২০২৬"
+              }
               className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold">বিভাগ</label>
+            <label className="mb-1 block text-xs font-bold">
+              {isEn ? "Category" : "বিভাগ"}
+            </label>
             <input
               type="text"
               value={form.category}
@@ -115,7 +127,9 @@ export function GalleryManagerClient({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold">তারিখ</label>
+            <label className="mb-1 block text-xs font-bold">
+              {isEn ? "Date" : "তারিখ"}
+            </label>
             <input
               type="date"
               value={form.event_date}

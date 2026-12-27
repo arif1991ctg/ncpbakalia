@@ -42,6 +42,7 @@ import {
   getPriorityMeta,
   getProgramStatusMeta,
 } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function NoticesProgramsManagerClient({
   notices,
@@ -54,6 +55,8 @@ export function NoticesProgramsManagerClient({
   canPublishDirectly?: boolean;
   activeTickerUrls?: string[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [activeTab, setActiveTab] = useState<"notices" | "programs">("notices");
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -189,7 +192,9 @@ export function NoticesProgramsManagerClient({
             }`}
           >
             <Bell className="h-4 w-4 shrink-0" />
-            <span className="truncate">নোটিশ ({notices.length})</span>
+            <span className="truncate">
+              {isEn ? `Notices (${notices.length})` : `নোটিশ (${notices.length})`}
+            </span>
           </button>
           <button
             type="button"
@@ -201,7 +206,11 @@ export function NoticesProgramsManagerClient({
             }`}
           >
             <Calendar className="h-4 w-4 shrink-0" />
-            <span className="truncate">কর্মসূচি ({programs.length})</span>
+            <span className="truncate">
+              {isEn
+                ? `Programs (${programs.length})`
+                : `কর্মসূচি (${programs.length})`}
+            </span>
           </button>
         </div>
 
@@ -214,7 +223,13 @@ export function NoticesProgramsManagerClient({
         >
           <Plus className="h-4 w-4" />
           <span>
-            {activeTab === "notices" ? "নতুন নোটিশ প্রকাশ" : "নতুন কর্মসূচি যোগ"}
+            {activeTab === "notices"
+              ? isEn
+                ? "Publish Notice"
+                : "নতুন নোটিশ প্রকাশ"
+              : isEn
+                ? "Add Program"
+                : "নতুন কর্মসূচি যোগ"}
           </span>
         </button>
       </div>
@@ -236,7 +251,7 @@ export function NoticesProgramsManagerClient({
         <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
           {notices.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500">
-              কোনো নোটিশ প্রকাশিত হয়নি।
+              {isEn ? "No notices published yet." : "কোনো নোটিশ প্রকাশিত হয়নি।"}
             </div>
           ) : (
             <div className="divide-y divide-slate-100">

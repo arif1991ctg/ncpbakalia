@@ -6,21 +6,41 @@ import {
   ADMIN_PRESENCE_COOKIE,
   ADMIN_SESSION_COOKIE,
 } from "@/lib/firebase/config";
-
-const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+import {
+  SESSION_ABSOLUTE_TTL_MS,
+  SESSION_IDLE_TIMEOUT_SECONDS,
+} from "@/lib/auth/session";
+import {
+  LOGIN_MAX_IP_ATTEMPTS,
+  LOGIN_WINDOW_MS,
+  consumeEndpointRateLimit,
+  getClientIp,
+  logAuthSecurityEvent,
+  maskIp,
+} from "@/lib/auth/rate-limit";
 
 export async function GET() {
   const auth = await getAdminSession();
   if (!auth.session) {
+    const cookieStore = await cookies();
+    if (cookieStore.get(ADMIN_SESSION_COOKIE)?.value) {
+      cookieStore.delete(ADMIN_SESSION_COOKIE);
+    }
+    if (cookieStore.get(ADMIN_PRESENCE_COOKIE)?.value) {
+      cookieStore.delete(ADMIN_PRESENCE_COOKIE);
+    }
     return NextResponse.json(
-      { authenticated: false, user: null },
+      { authenticated: false, reason: auth.reason, user: null },
       { headers: { "Cache-Control": "no-store" } }
     );
   }
-  const { profile } = auth.session;
+  const { profile, lastActiveAt, expiresAt } = auth.session;
   return NextResponse.json(
     {
       authenticated: true,
+      lastActiveAt,
+      expiresAt,
+      idleTimeoutSeconds: SESSION_IDLE_TIMEOUT_SECONDS,
       user: {
         fullName: profile.full_name,
         designation: profile.designation || getRoleLabelBn(profile.role),
@@ -39,6 +59,30 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Firebase Admin SDK কনফিগার করা হয়নি।" },
       { status: 503 }
+    );
+  }
+
+  const clientIp = getClientIp(request);
+  const ipGate = await consumeEndpointRateLimit(
+    db,
+    "session_ip",
+    clientIp,
+    LOGIN_MAX_IP_ATTEMPTS,
+    LOGIN_WINDOW_MS
+  );
+  if (!ipGate.allowed) {
+    return NextResponse.json(
+      {
+        error: `অনেকবার অনুরোধ করা হয়েছে। ${ipGate.retryAfterSeconds} সেকেন্ড পর চেষ্টা করুন।`,
+        retryAfterSeconds: ipGate.retryAfterSeconds,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(ipGate.retryAfterSeconds),
+          "Cache-Control": "no-store",
+        },
+      }
     );
   }
 
@@ -61,24 +105,28 @@ export async function POST(request: Request) {
 
     const profileRef = db.collection("admin_profiles").doc(uid);
     const profileSnap = await profileRef.get();
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
 
     if (!profileSnap.exists) {
-      // Optional first-time bootstrap when admin_profiles is empty and ADMIN_BOOTSTRAP_EMAIL matches
       const bootstrapEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL ?? "")
         .trim()
         .toLowerCase();
       const existingSnap = await db.collection("admin_profiles").limit(1).get();
 
       if (existingSnap.empty && bootstrapEmail && email === bootstrapEmail) {
-        const now = new Date().toISOString();
         await profileRef.set({
           full_name: decoded.name || "সুপার এডমিন",
           email,
           role: "super_admin",
           designation: "সুপার এডমিন",
+          session_version: 1,
+          last_active_at: now,
+          last_login_at: nowIso,
+          last_login_ip: maskIp(clientIp),
           is_active: true,
-          created_at: now,
-          updated_at: now,
+          created_at: nowIso,
+          updated_at: nowIso,
         });
       } else {
         return NextResponse.json(
@@ -97,10 +145,17 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+      await profileRef
+        .update({
+          last_active_at: now,
+          last_login_at: nowIso,
+          last_login_ip: maskIp(clientIp),
+        })
+        .catch(() => {});
     }
 
     const sessionCookie = await adminAuth.createSessionCookie(idToken, {
-      expiresIn: FIVE_DAYS_MS,
+      expiresIn: SESSION_ABSOLUTE_TTL_MS,
     });
 
     const isHttps =
@@ -113,14 +168,12 @@ export async function POST(request: Request) {
       secure: isHttps,
       sameSite: "lax",
       path: "/",
-      maxAge: Math.floor(FIVE_DAYS_MS / 1000),
     });
     cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
       httpOnly: false,
       secure: isHttps,
       sameSite: "lax",
       path: "/",
-      maxAge: Math.floor(FIVE_DAYS_MS / 1000),
     });
 
     return NextResponse.json({ ok: true });
@@ -131,9 +184,35 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const auth = await getAdminSession();
+  const db = getAdminFirestore();
+
+  if (auth.session && db) {
+    const nextSv = Number(auth.session.profile.session_version ?? 1) + 1;
+    await db
+      .collection("admin_profiles")
+      .doc(auth.session.userId)
+      .update({
+        session_version: nextSv,
+        last_active_at: 0,
+        updated_at: new Date().toISOString(),
+      })
+      .catch(() => {});
+
+    await logAuthSecurityEvent(db, {
+      type: "sessions_revoked",
+      identifier_hint:
+        auth.session.profile.username || auth.session.profile.email,
+      ip_masked: maskIp(getClientIp(request)),
+    });
+  }
+
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_SESSION_COOKIE);
   cookieStore.delete(ADMIN_PRESENCE_COOKIE);
-  return NextResponse.json({ ok: true });
+  return NextResponse.json(
+    { ok: true },
+    { headers: { "Cache-Control": "no-store" } }
+  );
 }

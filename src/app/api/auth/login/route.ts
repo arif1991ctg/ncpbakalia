@@ -7,12 +7,47 @@ import {
   getFirebaseClientConfig,
 } from "@/lib/firebase/config";
 import {
-  FIVE_DAYS_SECONDS,
+  SESSION_ABSOLUTE_TTL_MS,
+  SESSION_ABSOLUTE_TTL_SECONDS,
+  SESSION_IDLE_TIMEOUT_SECONDS,
   createSignedSessionToken,
   encryptAdminPassword,
   verifyPassword,
 } from "@/lib/auth/session";
+import {
+  checkLoginRateLimit,
+  clearLoginRateLimit,
+  getClientIp,
+  maskIp,
+  recordFailedLoginAttempt,
+} from "@/lib/auth/rate-limit";
 import type { AdminProfile } from "@/types/database";
+
+function rateLimitLockedResponse(
+  retryAfterSeconds: number,
+  maxAttempts: number,
+  lockedUntil: number | null
+) {
+  const mins = Math.ceil(retryAfterSeconds / 60);
+  return NextResponse.json(
+    {
+      ok: false,
+      locked: true,
+      retryAfterSeconds,
+      remainingAttempts: 0,
+      maxAttempts,
+      lockedUntil,
+      error: `নিরাপত্তার জন্য লগইন সাময়িকভাবে ব্লক করা হয়েছে। ${mins} মিনিট (${retryAfterSeconds} সেকেন্ড) পর আবার চেষ্টা করুন।`,
+    },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(retryAfterSeconds),
+        "Cache-Control": "no-store",
+      },
+    }
+  );
+}
 
 export async function POST(request: Request) {
   const db = getAdminFirestore();
@@ -32,6 +67,7 @@ export async function POST(request: Request) {
 
   const identifier = (body.identifier ?? "").trim();
   const password = body.password ?? "";
+  const clientIp = getClientIp(request);
 
   if (!identifier || !password) {
     return NextResponse.json(
@@ -41,6 +77,16 @@ export async function POST(request: Request) {
   }
 
   try {
+    // 1. Check persistent rate limits (both IP & target identifier) BEFORE auth check
+    const preCheck = await checkLoginRateLimit(db, clientIp, identifier);
+    if (!preCheck.allowed || preCheck.locked) {
+      return rateLimitLockedResponse(
+        preCheck.retryAfterSeconds,
+        preCheck.maxAttempts,
+        preCheck.lockedUntil
+      );
+    }
+
     const isEmail = identifier.includes("@");
     const profilesCol = db.collection("admin_profiles");
 
@@ -61,9 +107,27 @@ export async function POST(request: Request) {
     });
 
     if (!matchedDoc) {
+      const failDecision = await recordFailedLoginAttempt(
+        db,
+        clientIp,
+        identifier
+      );
+      if (failDecision.locked) {
+        return rateLimitLockedResponse(
+          failDecision.retryAfterSeconds,
+          failDecision.maxAttempts,
+          failDecision.lockedUntil
+        );
+      }
       return NextResponse.json(
-        { error: "ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয় (বড়/ছোট অক্ষর মিলিয়ে লিখুন)।" },
-        { status: 401 }
+        {
+          ok: false,
+          locked: false,
+          remainingAttempts: failDecision.remainingAttempts,
+          maxAttempts: failDecision.maxAttempts,
+          error: `ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয় (বড়/ছোট অক্ষর মিলিয়ে লিখুন)। বাকি সুযোগ: ${failDecision.remainingAttempts} বার।`,
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
       );
     }
 
@@ -74,20 +138,38 @@ export async function POST(request: Request) {
     };
 
     if (!profileData.is_active) {
+      const failDecision = await recordFailedLoginAttempt(
+        db,
+        clientIp,
+        identifier
+      );
+      if (failDecision.locked) {
+        return rateLimitLockedResponse(
+          failDecision.retryAfterSeconds,
+          failDecision.maxAttempts,
+          failDecision.lockedUntil
+        );
+      }
       return NextResponse.json(
-        { error: "আপনার এডমিন অ্যাকাউন্টটি সাময়িকভাবে নিষ্ক্রিয় করা হয়েছে।" },
-        { status: 403 }
+        {
+          ok: false,
+          locked: false,
+          remainingAttempts: failDecision.remainingAttempts,
+          maxAttempts: failDecision.maxAttempts,
+          error: "আপনার এডমিন অ্যাকাউন্টটি সাময়িকভাবে নিষ্ক্রিয় করা হয়েছে।",
+        },
+        { status: 403, headers: { "Cache-Control": "no-store" } }
       );
     }
 
     let authenticated = false;
 
-    // 1. Verify against scrypt password_hash stored in Firestore
+    // Verify against scrypt password_hash stored in Firestore
     if (profileData.password_hash) {
       authenticated = verifyPassword(password, profileData.password_hash);
     }
 
-    // 2. Fallback: if no password_hash on record, verify via Firebase Auth REST API
+    // Legacy Firebase Auth fallback when password_hash is absent
     if (!authenticated && !profileData.password_hash && profileData.email) {
       const apiKey = getFirebaseClientConfig().apiKey;
       if (apiKey) {
@@ -112,27 +194,57 @@ export async function POST(request: Request) {
     }
 
     if (!authenticated) {
+      const failDecision = await recordFailedLoginAttempt(
+        db,
+        clientIp,
+        identifier
+      );
+      if (failDecision.locked) {
+        return rateLimitLockedResponse(
+          failDecision.retryAfterSeconds,
+          failDecision.maxAttempts,
+          failDecision.lockedUntil
+        );
+      }
       return NextResponse.json(
-        { error: "ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়।" },
-        { status: 401 }
+        {
+          ok: false,
+          locked: false,
+          remainingAttempts: failDecision.remainingAttempts,
+          maxAttempts: failDecision.maxAttempts,
+          error: `ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। বাকি সুযোগ: ${failDecision.remainingAttempts} বার।`,
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
       );
     }
 
-    // Backfill AES-256-GCM encrypted copy for legacy accounts cleanly on verified login
+    // Successful authentication: clear rate-limit counters & stamp fresh activity
+    await clearLoginRateLimit(db, clientIp, identifier);
+    if (profileData.username && profileData.username !== identifier) {
+      await clearLoginRateLimit(db, clientIp, profileData.username);
+    }
+    if (profileData.email && profileData.email !== identifier) {
+      await clearLoginRateLimit(db, clientIp, profileData.email);
+    }
+
+    const now = Date.now();
+    const nowIso = new Date(now).toISOString();
+    const profileUpdate: Record<string, unknown> = {
+      last_active_at: now,
+      last_login_at: nowIso,
+      last_login_ip: maskIp(clientIp),
+    };
     if (!profileData.password_encrypted) {
       const encrypted = encryptAdminPassword(password);
-      if (encrypted) {
-        await matchedDoc.ref
-          .update({ password_encrypted: encrypted })
-          .catch(() => {});
-      }
+      if (encrypted) profileUpdate.password_encrypted = encrypted;
     }
+    await matchedDoc.ref.update(profileUpdate).catch(() => {});
 
     const sessionVersion = Number(profileData.session_version ?? 1);
     const token = createSignedSessionToken(
       matchedDoc.id,
       profileData.role,
-      FIVE_DAYS_SECONDS * 1000,
+      SESSION_ABSOLUTE_TTL_MS,
       sessionVersion
     );
     if (!token) {
@@ -146,23 +258,29 @@ export async function POST(request: Request) {
       request.headers.get("x-forwarded-proto") === "https" ||
       request.url.startsWith("https://");
 
+    // Deliberately omit maxAge so browser closes clear cookies (prevents persistent stay-logged-in)
     const cookieStore = await cookies();
     cookieStore.set(ADMIN_SESSION_COOKIE, token, {
       httpOnly: true,
       secure: isHttps,
       sameSite: "lax",
       path: "/",
-      maxAge: FIVE_DAYS_SECONDS,
     });
     cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
       httpOnly: false,
       secure: isHttps,
       sameSite: "lax",
       path: "/",
-      maxAge: FIVE_DAYS_SECONDS,
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(
+      {
+        ok: true,
+        idleTimeoutSeconds: SESSION_IDLE_TIMEOUT_SECONDS,
+        maxSessionSeconds: SESSION_ABSOLUTE_TTL_SECONDS,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     const msg =
       err instanceof Error ? err.message : "লগইন যাচাইকরণ ব্যর্থ হয়েছে।";

@@ -14,6 +14,7 @@ import {
   type PhotocardFormat,
   type PhotocardTheme,
 } from "@/lib/photocard/render";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export interface PhotocardPresetSource {
   id: string;
@@ -46,6 +47,8 @@ export function PhotocardStudioClient({
   defaultDateText: string;
   sources: PhotocardPresetSource[];
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [format, setFormat] = useState<PhotocardFormat>("square");
   const [theme, setTheme] = useState<PhotocardTheme>("emerald");
@@ -147,10 +150,12 @@ export function PhotocardStudioClient({
           </span>
           <div>
             <h2 className="text-base font-extrabold text-[#0D1B16] sm:text-lg">
-              ফটোকার্ড মেকার স্টুডিও
+              {isEn ? "Photocard Maker Studio" : "ফটোকার্ড মেকার স্টুডিও"}
             </h2>
             <p className="text-[11px] text-slate-500">
-              কাস্টম ছবি ও লেখা দিয়ে ১ ক্লিকে Facebook/WhatsApp পোস্টার তৈরি করুন
+              {isEn
+                ? "Create 1-click Facebook/WhatsApp posters with custom image & copy"
+                : "কাস্টম ছবি ও লেখা দিয়ে ১ ক্লিকে Facebook/WhatsApp পোস্টার তৈরি করুন"}
             </p>
           </div>
         </div>
@@ -161,7 +166,7 @@ export function PhotocardStudioClient({
           className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          <span>রিসেট</span>
+          <span>{isEn ? "Reset" : "রিসেট"}</span>
         </button>
       </div>
 
@@ -171,7 +176,7 @@ export function PhotocardStudioClient({
           {/* Quick Presets */}
           <div>
             <div className="mb-1.5 text-[11px] font-bold text-slate-500">
-              কুইক টেমপ্লেট বেছে নিন
+              {isEn ? "Choose a Quick Template" : "কুইক টেমপ্লেট বেছে নিন"}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {BADGE_PRESETS.map((p) => (

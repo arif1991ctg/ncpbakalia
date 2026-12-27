@@ -12,12 +12,21 @@ import {
   getFirebaseClientConfig,
 } from "@/lib/firebase/config";
 import {
-  FIVE_DAYS_SECONDS,
+  SESSION_ABSOLUTE_TTL_MS,
   createSignedSessionToken,
   encryptAdminPassword,
+  encryptSensitiveText,
   hashPassword,
   verifyPassword,
 } from "@/lib/auth/session";
+import {
+  EMAIL_CONFIG_COLLECTION,
+  EMAIL_CONFIG_DOC_ID,
+  EMAIL_VAULT_DOMAIN,
+  sendSecurityEmail,
+  type EmailProviderKind,
+} from "@/lib/auth/mailer";
+import { logAuthSecurityEvent, maskIp } from "@/lib/auth/rate-limit";
 import {
   canAccessGallery,
   canAccessMessages,
@@ -29,6 +38,7 @@ import {
   canManageMembers,
   canManageSiteConfig,
   canManageUsers,
+  getAdminSession,
   getRoleLabelBn,
   isSuperAdmin,
   requireAdmin,
@@ -91,10 +101,24 @@ export interface TickerToggleActionResult extends ActionResult {
 }
 
 export async function signOutAdminAction(): Promise<void> {
+  const auth = await getAdminSession();
+  const db = getAdminFirestore();
+  if (auth.session && db) {
+    const nextSv = Number(auth.session.profile.session_version ?? 1) + 1;
+    await db
+      .collection("admin_profiles")
+      .doc(auth.session.userId)
+      .update({
+        session_version: nextSv,
+        last_active_at: 0,
+        updated_at: new Date().toISOString(),
+      })
+      .catch(() => {});
+  }
   const cookieStore = await cookies();
   cookieStore.delete(ADMIN_SESSION_COOKIE);
   cookieStore.delete(ADMIN_PRESENCE_COOKIE);
-  redirect("/admin/login");
+  redirect("/admin/login?reason=logged_out");
 }
 
 const ALL_PUBLIC_TAGS = [
@@ -1734,7 +1758,7 @@ async function refreshSessionCookie(
   const token = createSignedSessionToken(
     uid,
     role,
-    FIVE_DAYS_SECONDS * 1000,
+    SESSION_ABSOLUTE_TTL_MS,
     sessionVersion
   );
   if (!token) return;
@@ -1746,14 +1770,12 @@ async function refreshSessionCookie(
     secure: isHttps,
     sameSite: "lax",
     path: "/",
-    maxAge: FIVE_DAYS_SECONDS,
   });
   cookieStore.set(ADMIN_PRESENCE_COOKIE, "1", {
     httpOnly: false,
     secure: isHttps,
     sameSite: "lax",
     path: "/",
-    maxAge: FIVE_DAYS_SECONDS,
   });
 }
 
@@ -1844,6 +1866,7 @@ export async function updateOwnAvatarAction(
 export async function updateOwnCredentialsAction(payload: {
   current_password: string;
   new_username: string;
+  new_email?: string;
   new_password: string;
   confirm_password: string;
 }): Promise<ActionResult> {
@@ -1933,18 +1956,52 @@ export async function updateOwnCredentialsAction(payload: {
     }
   }
 
+  const normalizedNewEmail =
+    payload.new_email !== undefined
+      ? payload.new_email.trim().toLowerCase()
+      : (userData.email ?? "").trim().toLowerCase();
+
+  if (payload.new_email !== undefined) {
+    if (!normalizedNewEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedNewEmail)) {
+      return {
+        success: false,
+        message: "সঠিক রিকভারি ইমেইল ঠিকানা দিন।",
+      };
+    }
+    if (normalizedNewEmail !== (userData.email ?? "").trim().toLowerCase()) {
+      const emailSnap = await db
+        .collection("admin_profiles")
+        .where("email", "==", normalizedNewEmail)
+        .limit(5)
+        .get();
+      const taken = emailSnap.docs.some((d) => d.id !== session.userId);
+      if (taken) {
+        return {
+          success: false,
+          message: "এই ইমেইলটি ইতিমধ্যেই অন্য অ্যাকাউন্টে ব্যবহৃত হচ্ছে।",
+        };
+      }
+    }
+  }
+
+  const emailChanged =
+    payload.new_email !== undefined &&
+    normalizedNewEmail !== (userData.email ?? "").trim().toLowerCase();
+
   const usernameChanged = usernameCheck.username !== (userData.username ?? "");
-  if (!usernameChanged && !wantsPasswordChange) {
+  if (!usernameChanged && !wantsPasswordChange && !emailChanged) {
     return {
       success: false,
-      message: "পরিবর্তনের জন্য নতুন ইউজারনেম অথবা নতুন পাসওয়ার্ড দিন।",
+      message: "পরিবর্তনের জন্য নতুন ইউজারনেম, ইমেইল অথবা নতুন পাসওয়ার্ড দিন।",
     };
   }
 
   const nextSessionVersion = Number(userData.session_version ?? 1) + 1;
   const updates: Record<string, unknown> = {
     username: usernameCheck.username,
+    ...(emailChanged ? { email: normalizedNewEmail } : {}),
     session_version: nextSessionVersion,
+    last_active_at: Date.now(),
     updated_at: new Date().toISOString(),
   };
 
@@ -2077,6 +2134,7 @@ export async function updateAdminUserAction(payload: {
   username?: string;
   full_name?: string;
   designation?: string;
+  email?: string;
   photo_url?: string | null;
   new_password?: string;
   permissions?: Partial<AdminPermissions>;
@@ -2177,6 +2235,27 @@ export async function updateAdminUserAction(payload: {
   if (payload.designation !== undefined && payload.designation.trim()) {
     updates.designation = payload.designation.trim();
   }
+  if (payload.email !== undefined) {
+    const cleanEmail = payload.email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return {
+        success: false,
+        message: "সঠিক রিকভারি ইমেইল ঠিকানা লিখুন।",
+      };
+    }
+    const dupEmailSnap = await db
+      .collection("admin_profiles")
+      .where("email", "==", cleanEmail)
+      .limit(5)
+      .get();
+    if (dupEmailSnap.docs.some((d) => d.id !== payload.id)) {
+      return {
+        success: false,
+        message: "এই ইমেইলটি ইতিমধ্যেই অন্য ব্যবহারকারীর জন্য ব্যবহৃত হচ্ছে।",
+      };
+    }
+    updates.email = cleanEmail;
+  }
   if (payload.photo_url !== undefined) {
     updates.photo_url = payload.photo_url?.trim() || null;
   }
@@ -2196,6 +2275,9 @@ export async function updateAdminUserAction(payload: {
   if (mustInvalidateSession) {
     nextSessionVersion += 1;
     updates.session_version = nextSessionVersion;
+    if (payload.id !== session.userId) {
+      updates.last_active_at = 0;
+    }
   }
 
   try {
@@ -2222,6 +2304,156 @@ export async function deleteAdminUserAction(id: string): Promise<ActionResult> {
     message:
       "ব্যবহারকারী মুছে ফেলা যাবে না। শুধুমাত্র সক্রিয় (Enable) বা নিষ্ক্রিয় (Disable) করা যাবে।",
   };
+}
+
+export async function revokeAllOwnSessionsAction(): Promise<void> {
+  const session = await requireAdmin();
+  const db = getAdminFirestore();
+  if (db) {
+    const nextSv = Number(session.profile.session_version ?? 1) + 1;
+    await db
+      .collection("admin_profiles")
+      .doc(session.userId)
+      .update({
+        session_version: nextSv,
+        last_active_at: 0,
+        updated_at: new Date().toISOString(),
+      })
+      .catch(() => {});
+
+    const hdrs = await headers();
+    const fwd =
+      hdrs.get("cf-connecting-ip") ||
+      hdrs.get("x-forwarded-for")?.split(",")[0] ||
+      "unknown";
+    await logAuthSecurityEvent(db, {
+      type: "sessions_revoked",
+      identifier_hint: session.profile.username || session.profile.email,
+      ip_masked: maskIp(fwd),
+    });
+  }
+  const cookieStore = await cookies();
+  cookieStore.delete(ADMIN_SESSION_COOKIE);
+  cookieStore.delete(ADMIN_PRESENCE_COOKIE);
+  redirect("/admin/login?reason=session_expired");
+}
+
+export async function saveEmailTransportConfigAction(payload: {
+  provider: EmailProviderKind;
+  from_email: string;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_user?: string;
+  smtp_pass?: string;
+  resend_api_key?: string;
+}): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন ইমেইল ডেলিভারি সেটআপ পরিবর্তন করতে পারবেন।",
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const docRef = db
+    .collection(EMAIL_CONFIG_COLLECTION)
+    .doc(EMAIL_CONFIG_DOC_ID);
+  const existingSnap = await docRef.get();
+  const existing = existingSnap.exists ? existingSnap.data() : undefined;
+
+  const updates: Record<string, unknown> = {
+    provider: payload.provider,
+    from_email: payload.from_email.trim(),
+    updated_at: new Date().toISOString(),
+    updated_by: session.userId,
+  };
+
+  if (payload.provider === "smtp") {
+    const smtpUser = (payload.smtp_user ?? "").trim();
+    if (!smtpUser) {
+      return { success: false, message: "SMTP / Gmail ইউজার ইমেইল লিখুন।" };
+    }
+    updates.smtp_host = (payload.smtp_host ?? "smtp.gmail.com").trim() || "smtp.gmail.com";
+    updates.smtp_port = Number(payload.smtp_port || 465);
+    updates.smtp_user = smtpUser;
+
+    const rawPass = (payload.smtp_pass ?? "").trim();
+    if (rawPass) {
+      const enc = encryptSensitiveText(rawPass, EMAIL_VAULT_DOMAIN);
+      if (!enc) {
+        return { success: false, message: "এনক্রিপশন কী কনফিগার করা নেই।" };
+      }
+      updates.smtp_pass_encrypted = enc;
+    } else if (!existing?.smtp_pass_encrypted) {
+      return {
+        success: false,
+        message: "SMTP পাসওয়ার্ড / Gmail App Password প্রদান করুন।",
+      };
+    }
+  } else {
+    const rawKey = (payload.resend_api_key ?? "").trim();
+    if (rawKey) {
+      const enc = encryptSensitiveText(rawKey, EMAIL_VAULT_DOMAIN);
+      if (!enc) {
+        return { success: false, message: "এনক্রিপশন কী কনফিগার করা নেই।" };
+      }
+      updates.resend_api_key_encrypted = enc;
+    } else if (!existing?.resend_api_key_encrypted) {
+      return { success: false, message: "Resend API Key প্রদান করুন।" };
+    }
+  }
+
+  try {
+    await docRef.set(updates, { merge: true });
+    revalidatePath("/admin/account");
+    revalidatePath("/admin/login");
+    return {
+      success: true,
+      message: "এনক্রিপ্টেড ইমেইল ডেলিভারি কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
+export async function sendTestResetEmailAction(
+  recipientEmail: string
+): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!isSuperAdmin(session.profile)) {
+    return {
+      success: false,
+      message: "শুধুমাত্র সুপার এডমিন টেস্ট ইমেইল পাঠাতে পারবেন।",
+    };
+  }
+  const cleanTo = recipientEmail.trim().toLowerCase();
+  if (!cleanTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo)) {
+    return { success: false, message: "সঠিক টেস্ট ইমেইল ঠিকানা লিখুন।" };
+  }
+
+  const db = getAdminFirestore();
+  const res = await sendSecurityEmail(db, {
+    to: cleanTo,
+    subject: "এনসিপি বাকলিয়া — ইমেইল রিসেট সিস্টেম টেস্ট সফল / Test Email Verified",
+    text: `অভিনন্দন ${session.profile.full_name}! আপনার এনসিপি বাকলিয়া এডমিন প্যানেলের পাসওয়ার্ড রিসেট ইমেইল সার্ভিস সফলভাবে কাজ করছে।`,
+    html: `<div style="font-family:sans-serif;padding:20px;border:1px solid #DBE7E1;border-radius:12px;">
+      <h2 style="color:#006A4E;margin-top:0;">ইমেইল সিস্টেম সফলভাবে যাচাই হয়েছে</h2>
+      <p>প্রিয় <strong>${session.profile.full_name}</strong>, আপনার এডমিন পাসওয়ার্ড রিসেট ও নিরাপত্তা সতর্কবার্তা ইমেইল ডেলিভারি সচল রয়েছে।</p>
+    </div>`,
+  });
+
+  return res.ok
+    ? {
+        success: true,
+        message: `${cleanTo} ঠিকানায় টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে (${res.provider})।`,
+      }
+    : {
+        success: false,
+        message: `টেস্ট ইমেইল পাঠানো যায়নি: ${res.error}`,
+      };
 }
 
 export async function initializeDefaultOrgDataAction(): Promise<ActionResult> {

@@ -20,6 +20,7 @@ import {
   toggleTickerAction,
   upsertTickerAction,
 } from "@/app/actions/admin";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function TickerManagerClient({
   messages,
@@ -28,6 +29,8 @@ export function TickerManagerClient({
   messages: TickerMessage[];
   canPublishDirectly?: boolean;
 }) {
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
   const [isPending, startTransition] = useTransition();
   const [modalOpen, setModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
@@ -76,11 +79,14 @@ export function TickerManagerClient({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#0D1B16] sm:text-2xl">
-            চলমান ঘোষণা বার (বাম থেকে ডানে স্ক্রল)
+            {isEn
+              ? "Scrolling Announcement Ticker"
+              : "চলমান ঘোষণা বার (বাম থেকে ডানে স্ক্রল)"}
           </h2>
           <p className="text-xs text-slate-600 sm:text-sm">
-            হোমপেজ ও সকল পাতার শীর্ষে বাম থেকে ডানে চলমান ঘোষণা বার্তা নিয়ন্ত্রণ
-            করুন
+            {isEn
+              ? "Control breaking announcements scrolling across the top of public pages"
+              : "হোমপেজ ও সকল পাতার শীর্ষে বাম থেকে ডানে চলমান ঘোষণা বার্তা নিয়ন্ত্রণ করুন"}
           </p>
         </div>
 
@@ -90,7 +96,7 @@ export function TickerManagerClient({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
-          <span>নতুন ঘোষণা যোগ করুন</span>
+          <span>{isEn ? "Add Announcement" : "নতুন ঘোষণা যোগ করুন"}</span>
         </button>
       </div>
 
@@ -109,7 +115,9 @@ export function TickerManagerClient({
       <div className="overflow-hidden rounded-2xl border border-[#DBE7E1] bg-white shadow-xs">
         {messages.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
-            কোনো টিকার ঘোষণা নেই। নতুন ঘোষণা যোগ করুন।
+            {isEn
+              ? "No ticker announcements yet. Add a new announcement."
+              : "কোনো টিকার ঘোষণা নেই। নতুন ঘোষণা যোগ করুন।"}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

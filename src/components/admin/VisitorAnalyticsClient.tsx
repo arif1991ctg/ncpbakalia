@@ -35,6 +35,7 @@ import type {
 } from "@/lib/analytics/parse";
 import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 type PanelTab = "overview" | "visitors" | "pages" | "breakdown";
 
@@ -295,6 +296,9 @@ const UTM_PRESETS = [
 
 export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData }) {
   const router = useRouter();
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<PanelTab>("overview");
   const [showRules, setShowRules] = useState(false);
@@ -545,7 +549,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
             <Activity className="h-4 w-4" />
           </span>
           <h2 className="truncate text-base font-extrabold text-[#0D1B16] sm:text-lg">
-            ভিজিটর ও অ্যানালিটিক্স
+            {isEn ? "Visitor Analytics" : "ভিজিটর ও অ্যানালিটিক্স"}
           </h2>
         </div>
 
@@ -556,8 +560,10 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
             className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100"
           >
             <Link2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">ট্র্যাক লিংক</span>
-            <span className="sm:hidden">লিংক</span>
+            <span className="hidden sm:inline">
+              {isEn ? "Track Link" : "ট্র্যাক লিংক"}
+            </span>
+            <span className="sm:hidden">{isEn ? "Link" : "লিংক"}</span>
           </button>
           <button
             type="button"
@@ -565,7 +571,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
             className="inline-flex items-center gap-1 rounded-xl border border-[#DBE7E1] bg-white px-2.5 py-1.5 text-xs font-bold text-[#004D38] hover:border-[#006A4E]"
           >
             <HelpCircle className="h-3.5 w-3.5 text-[#006A4E]" />
-            <span>নিয়ম</span>
+            <span>{isEn ? "Rules" : "নিয়ম"}</span>
           </button>
           <button
             type="button"
@@ -573,7 +579,7 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
             className="inline-flex items-center gap-1 rounded-xl bg-[#006A4E] px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-[#004D38]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            <span>রিফ্রেশ</span>
+            <span>{isEn ? "Refresh" : "রিফ্রেশ"}</span>
           </button>
         </div>
       </div>
@@ -581,12 +587,12 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
       {/* Ultra-Compact KPI Strip */}
       <div className="grid grid-cols-3 gap-2 sm:gap-2.5 lg:grid-cols-6">
         {[
-          { label: "আজ ভিউ", value: toBengaliDigits(data.totals.todayViews), icon: Eye, tone: "text-[#006A4E] bg-[#006A4E]/10" },
-          { label: "আজ ইউনিক", value: toBengaliDigits(data.totals.todayUniqueVisitors), icon: Users, tone: "text-blue-700 bg-blue-50" },
-          { label: "রিফ্রেশ হিট", value: toBengaliDigits(data.totals.todayRefreshHits), icon: RefreshCw, tone: "text-amber-700 bg-amber-50" },
-          { label: "মোট ভিউ", value: toBengaliDigits(data.totals.allTimeViews), icon: Activity, tone: "text-emerald-700 bg-emerald-50" },
-          { label: "মোবাইল", value: `${toBengaliDigits(data.totals.mobileSharePct)}%`, icon: Smartphone, tone: "text-purple-700 bg-purple-50" },
-          { label: "আজ বট", value: toBengaliDigits(data.totals.todayBotHits), icon: Bot, tone: "text-[#C81E2B] bg-red-50" },
+          { label: isEn ? "Today Views" : "আজ ভিউ", value: fmt(data.totals.todayViews), icon: Eye, tone: "text-[#006A4E] bg-[#006A4E]/10" },
+          { label: isEn ? "Today Unique" : "আজ ইউনিক", value: fmt(data.totals.todayUniqueVisitors), icon: Users, tone: "text-blue-700 bg-blue-50" },
+          { label: isEn ? "Refresh Hits" : "রিফ্রেশ হিট", value: fmt(data.totals.todayRefreshHits), icon: RefreshCw, tone: "text-amber-700 bg-amber-50" },
+          { label: isEn ? "All Views" : "মোট ভিউ", value: fmt(data.totals.allTimeViews), icon: Activity, tone: "text-emerald-700 bg-emerald-50" },
+          { label: isEn ? "Mobile" : "মোবাইল", value: `${fmt(data.totals.mobileSharePct)}%`, icon: Smartphone, tone: "text-purple-700 bg-purple-50" },
+          { label: isEn ? "Today Bots" : "আজ বট", value: fmt(data.totals.todayBotHits), icon: Bot, tone: "text-[#C81E2B] bg-red-50" },
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
@@ -614,10 +620,20 @@ export function VisitorAnalyticsClient({ data }: { data: VisitorAnalyticsData })
       <div className="no-scrollbar flex gap-1.5 overflow-x-auto rounded-xl border border-[#DBE7E1] bg-white p-1 shadow-2xs">
         {(
           [
-            { id: "overview", label: "এক নজরে" },
-            { id: "visitors", label: `ভিজিটর (${toBengaliDigits(filteredSessions.length)})` },
-            { id: "pages", label: `পেজ (${toBengaliDigits(data.topPages.length)})` },
-            { id: "breakdown", label: "ব্রেকডাউন" },
+            { id: "overview", label: isEn ? "Overview" : "এক নজরে" },
+            {
+              id: "visitors",
+              label: isEn
+                ? `Visitors (${fmt(filteredSessions.length)})`
+                : `ভিজিটর (${fmt(filteredSessions.length)})`,
+            },
+            {
+              id: "pages",
+              label: isEn
+                ? `Pages (${fmt(data.topPages.length)})`
+                : `পেজ (${fmt(data.topPages.length)})`,
+            },
+            { id: "breakdown", label: isEn ? "Breakdown" : "ব্রেকডাউন" },
           ] as const
         ).map((tab) => (
           <button

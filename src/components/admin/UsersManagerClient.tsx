@@ -33,6 +33,7 @@ import {
   updateAdminUserAction,
 } from "@/app/actions/admin";
 import { toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 
@@ -57,11 +58,13 @@ function PermissionTickGrid({
   permissions,
   disabled,
   showDescriptions = false,
+  isEn = false,
   onToggle,
 }: {
   permissions: AdminPermissions;
   disabled?: boolean;
   showDescriptions?: boolean;
+  isEn?: boolean;
   onToggle: (key: AdminPermissionKey, checked: boolean) => void;
 }) {
   return (
@@ -97,16 +100,16 @@ function PermissionTickGrid({
             />
             <span className="min-w-0 leading-snug">
               <span className="block truncate font-bold">
-                {item.label}
+                {isEn ? item.labelEn : item.label}
                 {superOnly && (
                   <span className="ml-1 text-[10px] font-semibold text-red-700">
-                    (সুপার)
+                    {isEn ? "(Super)" : "(সুপার)"}
                   </span>
                 )}
               </span>
               {showDescriptions && (
                 <span className="mt-0.5 block text-[10.5px] font-normal text-slate-500">
-                  {item.description}
+                  {isEn ? item.descriptionEn : item.description}
                 </span>
               )}
             </span>
@@ -121,11 +124,13 @@ function PermissionTickPanel({
   title,
   role,
   permissions,
+  isEn = false,
   onChange,
 }: {
   title: string;
   role: AdminRole;
   permissions: AdminPermissions;
+  isEn?: boolean;
   onChange: (next: AdminPermissions) => void;
 }) {
   return (
@@ -139,14 +144,14 @@ function PermissionTickPanel({
               onClick={() => onChange({ ...ALL_TRUE_PERMISSIONS })}
               className="rounded-md bg-white px-2 py-1 text-[11px] font-bold text-[#006A4E] shadow-2xs"
             >
-              সব টিক দিন
+              {isEn ? "Select All" : "সব টিক দিন"}
             </button>
             <button
               type="button"
               onClick={() => onChange(getDefaultPermissionsForRole(role))}
               className="rounded-md bg-white px-2 py-1 text-[11px] font-bold text-slate-600 shadow-2xs"
             >
-              রোল ডিফল্ট
+              {isEn ? "Role Defaults" : "রোল ডিফল্ট"}
             </button>
           </div>
         )}
@@ -156,6 +161,7 @@ function PermissionTickPanel({
         permissions={permissions}
         disabled={role === "super_admin"}
         showDescriptions
+        isEn={isEn}
         onToggle={(permKey, checked) =>
           onChange({
             ...permissions,
@@ -230,6 +236,7 @@ export function UsersManagerClient({
     username: string;
     full_name: string;
     designation: string;
+    email: string;
     role: AdminRole;
     photo_url: string;
     is_active: boolean;
@@ -239,6 +246,7 @@ export function UsersManagerClient({
     username: "",
     full_name: "",
     designation: "",
+    email: "",
     role: "office_secretary",
     photo_url: "",
     is_active: true,
@@ -254,6 +262,7 @@ export function UsersManagerClient({
       username: u.username ?? "",
       full_name: u.full_name,
       designation: u.designation || "",
+      email: u.email ?? "",
       role: u.role,
       photo_url: u.photo_url ?? "",
       is_active: u.is_active,
@@ -262,6 +271,9 @@ export function UsersManagerClient({
     });
   };
 
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const activeCount = users.filter((u) => u.is_active).length;
   const blockedCount = users.length - activeCount;
 
@@ -271,17 +283,17 @@ export function UsersManagerClient({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-extrabold text-[#0D1B16] sm:text-xl">
-            ব্যবহারকারী ও অনুমতি
+            {isEn ? "Users & Permissions" : "ব্যবহারকারী ও অনুমতি"}
           </h2>
           <span className="rounded-full bg-[#006A4E]/10 px-2.5 py-0.5 text-xs font-bold text-[#004D38]">
-            মোট {toBengaliDigits(users.length)}
+            {isEn ? `Total ${fmt(users.length)}` : `মোট ${fmt(users.length)}`}
           </span>
           <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-            সক্রিয় {toBengaliDigits(activeCount)}
+            {isEn ? `Active ${fmt(activeCount)}` : `সক্রিয় ${fmt(activeCount)}`}
           </span>
           {blockedCount > 0 && (
             <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-[#C81E2B]">
-              ব্লক {toBengaliDigits(blockedCount)}
+              {isEn ? `Blocked ${fmt(blockedCount)}` : `ব্লক ${fmt(blockedCount)}`}
             </span>
           )}
         </div>
@@ -295,7 +307,7 @@ export function UsersManagerClient({
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-4 py-2 text-sm font-bold text-white shadow-xs transition active:scale-[0.98] hover:bg-[#004D38] sm:w-auto"
         >
           <UserPlus className="h-4 w-4" />
-          <span>নতুন ইউজার</span>
+          <span>{isEn ? "New User" : "নতুন ইউজার"}</span>
         </button>
       </div>
 
@@ -360,13 +372,13 @@ export function UsersManagerClient({
                           </span>
                           {isSelf && (
                             <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
-                              আপনি
+                              {isEn ? "You" : "আপনি"}
                             </span>
                           )}
                           {!u.is_active && (
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-[#E63946] px-2 py-0.5 text-[10px] font-bold text-white">
                               <Ban className="h-2.5 w-2.5" />
-                              <span>ব্লক</span>
+                              <span>{isEn ? "Blocked" : "ব্লক"}</span>
                             </span>
                           )}
                         </div>
@@ -376,7 +388,7 @@ export function UsersManagerClient({
                               u.role
                             )}`}
                           >
-                            {roleMeta?.label ?? u.role}
+                            {(isEn ? roleMeta?.labelEn : roleMeta?.label) ?? u.role}
                           </span>
                           {u.designation &&
                             u.designation !== (roleMeta?.label ?? "") && (
@@ -422,12 +434,12 @@ export function UsersManagerClient({
                             {u.is_active ? (
                               <>
                                 <CheckCircle2 className="h-3 w-3" />
-                                <span>সক্রিয়</span>
+                                <span>{isEn ? "Active" : "সক্রিয়"}</span>
                               </>
                             ) : (
                               <>
                                 <Ban className="h-3 w-3" />
-                                <span>নিষ্ক্রিয়</span>
+                                <span>{isEn ? "Inactive" : "নিষ্ক্রিয়"}</span>
                               </>
                             )}
                           </span>
@@ -435,7 +447,7 @@ export function UsersManagerClient({
 
                         <div className="flex flex-wrap items-center gap-2">
                           <select
-                            aria-label={`${u.full_name} এর ভূমিকা`}
+                            aria-label={`${u.full_name} role`}
                             value={u.role}
                             disabled={
                               isPending ||
@@ -467,7 +479,7 @@ export function UsersManagerClient({
                                 opt.value === u.role
                             ).map((opt) => (
                               <option key={opt.value} value={opt.value}>
-                                {opt.label}
+                                {isEn ? opt.labelEn : opt.label}
                               </option>
                             ))}
                           </select>
@@ -518,7 +530,7 @@ export function UsersManagerClient({
                               className="inline-flex items-center gap-1 rounded-lg bg-[#006A4E] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#004D38]"
                             >
                               <KeyRound className="h-3.5 w-3.5" />
-                              <span>সম্পাদনা</span>
+                              <span>{isEn ? "Edit" : "সম্পাদনা"}</span>
                             </button>
                           )}
                         </div>
@@ -537,11 +549,12 @@ export function UsersManagerClient({
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                               <span className="font-bold text-slate-600">
-                                পাসওয়ার্ড:
+                                {isEn ? "Password:" : "পাসওয়ার্ড:"}
                               </span>
                               <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-[#0D1B16]">
                                 {revealedPasswords[u.id]
-                                  ? u.viewable_password || "সংরক্ষিত নয়"
+                                  ? u.viewable_password ||
+                                    (isEn ? "Not stored" : "সংরক্ষিত নয়")
                                   : u.viewable_password
                                     ? "••••••••"
                                     : "—"}
@@ -557,8 +570,12 @@ export function UsersManagerClient({
                                   }
                                   aria-label={
                                     revealedPasswords[u.id]
-                                      ? "পাসওয়ার্ড লুকান"
-                                      : "পাসওয়ার্ড দেখুন"
+                                      ? isEn
+                                        ? "Hide password"
+                                        : "পাসওয়ার্ড লুকান"
+                                      : isEn
+                                        ? "Show password"
+                                        : "পাসওয়ার্ড দেখুন"
                                   }
                                   className="inline-flex items-center rounded border border-[#006A4E]/25 bg-[#F4F8F6] p-1 text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
                                 >
@@ -578,7 +595,11 @@ export function UsersManagerClient({
                             className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
                           >
                             <KeyRound className="h-3 w-3" />
-                            <span>ID/পাসওয়ার্ড পরিবর্তন</span>
+                            <span>
+                              {isEn
+                                ? "Change ID / Password"
+                                : "ID/পাসওয়ার্ড পরিবর্তন"}
+                            </span>
                           </button>
                         </div>
                       )}
@@ -588,11 +609,11 @@ export function UsersManagerClient({
                         <div className="flex items-center justify-between gap-2">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#004D38]">
                             <CheckSquare className="h-3.5 w-3.5 text-[#006A4E]" />
-                            <span>অনুমতিসমূহ</span>
+                            <span>{isEn ? "Permissions" : "অনুমতিসমূহ"}</span>
                           </span>
                           {targetIsSuper && (
                             <span className="rounded-full bg-[#E63946]/10 px-2 py-0.5 text-[10px] font-bold text-[#C81E2B]">
-                              সকল ক্ষমতা
+                              {isEn ? "Full Access" : "সকল ক্ষমতা"}
                             </span>
                           )}
                         </div>
@@ -602,6 +623,7 @@ export function UsersManagerClient({
                           disabled={
                             isPending || targetIsSuper || lockedByHierarchy
                           }
+                          isEn={isEn}
                           onToggle={(permKey, checked) => {
                             const nextPerms: AdminPermissions = {
                               ...resolvedPermissions,
@@ -643,7 +665,9 @@ export function UsersManagerClient({
               <div className="flex items-center gap-2">
                 <UserCog className="h-5 w-5 text-[#006A4E]" />
                 <h3 className="text-lg font-bold text-[#0D1B16]">
-                  নতুন ব্যবহারকারী তৈরি ও অনুমতি নির্ধারণ
+                  {isEn
+                    ? "Create New User & Assign Permissions"
+                    : "নতুন ব্যবহারকারী তৈরি ও অনুমতি নির্ধারণ"}
                 </h3>
               </div>
               <button
@@ -682,7 +706,8 @@ export function UsersManagerClient({
             >
               <div>
                 <label className="mb-1 block text-xs font-bold">
-                  ভূমিকা (Role) <span className="text-[#E63946]">*</span>
+                  {isEn ? "Role" : "ভূমিকা (Role)"}{" "}
+                  <span className="text-[#E63946]">*</span>
                 </label>
                 <select
                   value={createForm.role}
@@ -700,7 +725,7 @@ export function UsersManagerClient({
                 >
                   {assignableRoles.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label}
+                      {isEn ? opt.labelEn : opt.label}
                     </option>
                   ))}
                 </select>
@@ -815,7 +840,9 @@ export function UsersManagerClient({
 
               <div>
                 <label className="mb-1 block text-xs font-bold">
-                  ইমেইল (ঐচ্ছিক)
+                  {isEn
+                    ? "Recovery Email (used for Password Reset)"
+                    : "রিকভারি ইমেইল (পাসওয়ার্ড রিসেটের জন্য)"}
                 </label>
                 <input
                   type="email"
@@ -823,7 +850,7 @@ export function UsersManagerClient({
                   onChange={(e) =>
                     setCreateForm({ ...createForm, email: e.target.value })
                   }
-                  placeholder="user@ncpbakalia.site"
+                  placeholder="user-real-email@gmail.com"
                   className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                 />
               </div>
@@ -914,6 +941,7 @@ export function UsersManagerClient({
                         id: editTarget.id,
                         full_name: editForm.full_name,
                         designation: editForm.designation,
+                        email: editForm.email,
                         role: editForm.role,
                         photo_url: editForm.photo_url,
                         is_active: editForm.is_active,
@@ -953,6 +981,24 @@ export function UsersManagerClient({
                     className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold">
+                  {isEn
+                    ? "Recovery Email (Password Reset)"
+                    : "রিকভারি ইমেইল (পাসওয়ার্ড রিসেটের জন্য)"}
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={editForm.email}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, email: e.target.value })
+                  }
+                  placeholder="user-real-email@gmail.com"
+                  className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
+                />
               </div>
 
               {isCurrentSuperAdmin && (
@@ -1068,7 +1114,7 @@ export function UsersManagerClient({
                         opt.value === editTarget.role
                     ).map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {isEn ? opt.labelEn : opt.label}
                       </option>
                     ))}
                   </select>
@@ -1077,7 +1123,9 @@ export function UsersManagerClient({
                 {!isCurrentSuperAdmin && (
                   <div>
                     <label className="mb-1 block text-xs font-bold">
-                      নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)
+                      {isEn
+                        ? "New Password (optional)"
+                        : "নতুন পাসওয়ার্ড (পরিবর্তন করতে চাইলে দিন)"}
                     </label>
                     <input
                       type="password"
@@ -1085,7 +1133,11 @@ export function UsersManagerClient({
                       onChange={(e) =>
                         setEditForm({ ...editForm, new_password: e.target.value })
                       }
-                      placeholder="খালি রাখলে আগের পাসওয়ার্ড থাকবে"
+                      placeholder={
+                        isEn
+                          ? "Leave blank to keep existing"
+                          : "খালি রাখলে আগের পাসওয়ার্ড থাকবে"
+                      }
                       className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                     />
                   </div>
@@ -1093,7 +1145,11 @@ export function UsersManagerClient({
               </div>
 
               <ImageUploadField
-                label="ব্যবহারকারীর প্রোফাইল ছবি (গোল অবতার)"
+                label={
+                  isEn
+                    ? "User Profile Photo (Round Avatar)"
+                    : "ব্যবহারকারীর প্রোফাইল ছবি (গোল অবতার)"
+                }
                 folder="profiles"
                 value={editForm.photo_url}
                 onChange={(url) =>
@@ -1102,9 +1158,14 @@ export function UsersManagerClient({
               />
 
               <PermissionTickPanel
-                title="কাজের অনুমতি (টিক ✓ বা আনটিক করুন)"
+                title={
+                  isEn
+                    ? "Module Permissions (Check / Uncheck)"
+                    : "কাজের অনুমতি (টিক ✓ বা আনটিক করুন)"
+                }
                 role={editForm.role}
                 permissions={editForm.permissions}
+                isEn={isEn}
                 onChange={(next) =>
                   setEditForm({ ...editForm, permissions: next })
                 }
@@ -1120,7 +1181,11 @@ export function UsersManagerClient({
                     }
                     className="h-4 w-4 accent-[#006A4E]"
                   />
-                  <span>অ্যাকাউন্ট সক্রিয় (আনব্লক) রাখুন</span>
+                  <span>
+                    {isEn
+                      ? "Keep account active (unblocked)"
+                      : "অ্যাকাউন্ট সক্রিয় (আনব্লক) রাখুন"}
+                  </span>
                 </label>
               )}
 
@@ -1130,7 +1195,7 @@ export function UsersManagerClient({
                   onClick={() => setEditTarget(null)}
                   className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold"
                 >
-                  বাতিল
+                  {isEn ? "Cancel" : "বাতিল"}
                 </button>
                 <button
                   type="submit"
@@ -1138,7 +1203,7 @@ export function UsersManagerClient({
                   className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2 text-sm font-bold text-white"
                 >
                   {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>আপডেট করুন</span>
+                  <span>{isEn ? "Update" : "আপডেট করুন"}</span>
                 </button>
               </div>
             </form>

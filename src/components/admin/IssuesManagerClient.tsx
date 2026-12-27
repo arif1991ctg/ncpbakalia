@@ -28,6 +28,7 @@ import {
 } from "@/app/actions/issues";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
+import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
 export function IssuesManagerClient({
   issues,
@@ -37,6 +38,9 @@ export function IssuesManagerClient({
   isSuperAdmin: boolean;
 }) {
   const router = useRouter();
+  const [lang] = useSiteLanguage();
+  const isEn = lang === "en";
+  const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
   const [filter, setFilter] = useState<"all" | "pending_review" | "public" | "resolved">("all");
   const [query, setQuery] = useState("");
@@ -119,7 +123,9 @@ export function IssuesManagerClient({
             <Wrench className="h-4 w-4" />
           </span>
           <h2 className="text-base font-extrabold text-[#0D1B16] sm:text-lg">
-            নাগরিক সমস্যা বোর্ড ({toBengaliDigits(issues.length)})
+            {isEn
+              ? `Citizen Issues Board (${fmt(issues.length)})`
+              : `নাগরিক সমস্যা বোর্ড (${fmt(issues.length)})`}
           </h2>
         </div>
 
@@ -129,7 +135,7 @@ export function IssuesManagerClient({
           rel="noreferrer"
           className="rounded-xl border border-[#DBE7E1] bg-white px-3 py-1.5 text-xs font-bold text-[#004D38] hover:border-[#006A4E]"
         >
-          পাবলিক বোর্ড দেখুন →
+          {isEn ? "View Public Board →" : "পাবলিক বোর্ড দেখুন →"}
         </a>
       </div>
 
@@ -152,10 +158,10 @@ export function IssuesManagerClient({
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              { id: "all", label: "সব" },
-              { id: "pending_review", label: "অপ্রকাশিত" },
-              { id: "public", label: "পাবলিক" },
-              { id: "resolved", label: "সমাধান হয়েছে" },
+              { id: "all", label: isEn ? "All" : "সব" },
+              { id: "pending_review", label: isEn ? "Unpublished" : "অপ্রকাশিত" },
+              { id: "public", label: isEn ? "Public" : "পাবলিক" },
+              { id: "resolved", label: isEn ? "Resolved" : "সমাধান হয়েছে" },
             ] as const
           ).map((tab) => (
             <button
@@ -179,7 +185,11 @@ export function IssuesManagerClient({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ট্র্যাকিং, এলাকা বা নাম..."
+            placeholder={
+              isEn
+                ? "Tracking ID, area, or name..."
+                : "ট্র্যাকিং, এলাকা বা নাম..."
+            }
             className="w-full rounded-xl border border-[#DBE7E1] bg-[#F4F8F6] py-1.5 pl-8 pr-3 text-xs focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
           />
         </div>
@@ -189,7 +199,9 @@ export function IssuesManagerClient({
       <div className="divide-y divide-slate-100 rounded-2xl border border-[#DBE7E1] bg-white shadow-2xs">
         {filtered.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-400">
-            কোনো নাগরিক সমস্যা পাওয়া যায়নি।
+            {isEn
+              ? "No citizen issues found."
+              : "কোনো নাগরিক সমস্যা পাওয়া যায়নি।"}
           </div>
         ) : (
           filtered.map((item) => {
@@ -212,7 +224,13 @@ export function IssuesManagerClient({
                       }`}
                     >
                       {item.is_public ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                      {item.is_public ? "পাবলিক" : "অপ্রকাশিত"}
+                      {item.is_public
+                        ? isEn
+                          ? "Public"
+                          : "পাবলিক"
+                        : isEn
+                          ? "Hidden"
+                          : "অপ্রকাশিত"}
                     </span>
                     <span className="rounded-full bg-[#006A4E]/10 px-2 py-0.5 font-bold text-[#004D38]">
                       {getIssueWardLabelBn(item.ward)}
