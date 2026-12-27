@@ -10,7 +10,7 @@ import {
   FORGOT_ID_MAX_ATTEMPTS,
   FORGOT_IP_MAX_ATTEMPTS,
   FORGOT_RESEND_COOLDOWN_MS,
-  LOGIN_WINDOW_MS,
+  clearEndpointRateLimit,
   consumeEndpointRateLimit,
   getClientIp,
   logAuthSecurityEvent,
@@ -32,6 +32,13 @@ function resolveSafeResetBaseOrigin(request: Request): string {
     // Fall back to canonical production origin
   }
   return getSiteUrl();
+}
+
+function formatWaitTimeBn(seconds: number): string {
+  const safe = Math.max(1, Math.ceil(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export async function POST(request: Request) {
@@ -66,41 +73,27 @@ export async function POST(request: Request) {
 
   const clientIp = getClientIp(request);
 
-  // Rate-limit per IP AND per identifier with resend cooldown
-  const [ipLimit, idLimit] = await Promise.all([
-    consumeEndpointRateLimit(
-      db,
-      "forgot_ip",
-      clientIp,
-      FORGOT_IP_MAX_ATTEMPTS,
-      LOGIN_WINDOW_MS
-    ),
-    consumeEndpointRateLimit(
-      db,
-      "forgot_id",
-      identifier,
-      FORGOT_ID_MAX_ATTEMPTS,
-      LOGIN_WINDOW_MS,
-      FORGOT_RESEND_COOLDOWN_MS
-    ),
-  ]);
+  // Guard against brute-force IP floods across 15-minute window
+  const ipLimit = await consumeEndpointRateLimit(
+    db,
+    "forgot_ip",
+    clientIp,
+    FORGOT_IP_MAX_ATTEMPTS,
+    FORGOT_RESEND_COOLDOWN_MS
+  );
 
-  if (!ipLimit.allowed || !idLimit.allowed) {
-    const retryAfterSeconds = Math.max(
-      ipLimit.retryAfterSeconds,
-      idLimit.retryAfterSeconds
-    );
+  if (!ipLimit.allowed) {
     return NextResponse.json(
       {
         ok: false,
         locked: true,
-        retryAfterSeconds,
-        error: `অনুগ্রহ করে ${retryAfterSeconds} সেকেন্ড অপেক্ষা করে আবার রিসেট কোড পাঠান।`,
+        retryAfterSeconds: ipLimit.retryAfterSeconds,
+        error: `অনেকবার অনুরোধ করা হয়েছে। অনুগ্রহ করে ${formatWaitTimeBn(ipLimit.retryAfterSeconds)} পর আবার চেষ্টা করুন।`,
       },
       {
         status: 429,
         headers: {
-          "Retry-After": String(retryAfterSeconds),
+          "Retry-After": String(ipLimit.retryAfterSeconds),
           "Cache-Control": "no-store",
         },
       }
@@ -157,6 +150,40 @@ export async function POST(request: Request) {
           );
         });
       }
+    }
+
+    // Strict 1 request per 15 minutes keyed on canonical user ID (blocks both username & email retries)
+    const cooldownKey = matchedDoc
+      ? `uid:${matchedDoc.id}`
+      : `id:${identifier.toLowerCase()}`;
+
+    const userLimit = await consumeEndpointRateLimit(
+      db,
+      "forgot_user",
+      cooldownKey,
+      FORGOT_ID_MAX_ATTEMPTS,
+      FORGOT_RESEND_COOLDOWN_MS,
+      FORGOT_RESEND_COOLDOWN_MS
+    );
+
+    if (!userLimit.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          locked: true,
+          retryAfterSeconds: userLimit.retryAfterSeconds,
+          error: `প্রতি ১৫ মিনিটে একবার পাসওয়ার্ড রিসেট অনুরোধ পাঠানো যাবে। ${formatWaitTimeBn(
+            userLimit.retryAfterSeconds
+          )} পর আবার চেষ্টা করুন অথবা ইমেইলের কোড/লিংক ব্যবহার করুন।`,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(userLimit.retryAfterSeconds),
+            "Cache-Control": "no-store",
+          },
+        }
+      );
     }
 
     if (matchedDoc) {
@@ -216,7 +243,12 @@ export async function POST(request: Request) {
         });
 
         if (!sent.ok) {
-          await newTokenRef.update({ used: true, dispatch_failed: true }).catch(() => {});
+          await Promise.all([
+            newTokenRef
+              .update({ used: true, dispatch_failed: true })
+              .catch(() => {}),
+            clearEndpointRateLimit(db, "forgot_user", cooldownKey),
+          ]);
           return NextResponse.json(
             {
               ok: false,
@@ -241,7 +273,7 @@ export async function POST(request: Request) {
         cooldownSeconds: Math.ceil(FORGOT_RESEND_COOLDOWN_MS / 1000),
         expiresMinutes: RESET_TTL_MINUTES,
         message:
-          "প্রদত্ত ইউজারনেম বা ইমেইলের সাথে সক্রিয় অ্যাকাউন্ট যুক্ত থাকলে ৬-অঙ্কের রিসেট কোড ও সরাসরি লিংক ইমেইলে পাঠানো হয়েছে।",
+          "ইমেইলে ৬-অঙ্কের কোড ও সরাসরি রিসেট লিংক পাঠানো হয়েছে (মেয়াদ ১৫ মিনিট)। এই সময়ের মধ্যে পুনরায় অনুরোধ করা যাবে না।",
       },
       { headers: { "Cache-Control": "no-store" } }
     );

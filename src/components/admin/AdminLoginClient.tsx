@@ -66,10 +66,12 @@ export function AdminLoginClient({
   const [lang] = useSiteLanguage();
   const isEn = lang === "en";
 
-  const hasDeepLinkToken = Boolean(initialResetToken && initialResetUid);
+  const [useDeepLink, setUseDeepLink] = useState(
+    Boolean(initialResetToken && initialResetUid)
+  );
 
   const [mode, setMode] = useState<"login" | "reset">(
-    hasDeepLinkToken || initialMode === "reset" ? "reset" : "login"
+    useDeepLink || initialMode === "reset" ? "reset" : "login"
   );
 
   // Login state
@@ -92,7 +94,7 @@ export function AdminLoginClient({
 
   // Password Reset state
   const [resetStage, setResetStage] = useState<"request" | "verify" | "done">(
-    hasDeepLinkToken ? "verify" : "request"
+    useDeepLink ? "verify" : "request"
   );
   const [resetIdentifier, setResetIdentifier] = useState("");
   const [resetOtp, setResetOtp] = useState("");
@@ -141,13 +143,53 @@ export function AdminLoginClient({
     return () => window.clearInterval(timer);
   }, [lockedSecondsLeft, maxAttempts]);
 
+const RESET_COOLDOWN_STORAGE_KEY = "ncp_reset_cooldown_until_v1";
+
+function persistResetCooldown(seconds: number) {
+  try {
+    if (seconds > 0) {
+      window.sessionStorage.setItem(
+        RESET_COOLDOWN_STORAGE_KEY,
+        String(Date.now() + seconds * 1000)
+      );
+    } else {
+      window.sessionStorage.removeItem(RESET_COOLDOWN_STORAGE_KEY);
+    }
+  } catch {}
+}
+
   useEffect(() => {
     if (resetCooldownLeft <= 0) return;
     const timer = window.setInterval(() => {
-      setResetCooldownLeft((prev) => (prev <= 1 ? 0 : prev - 1));
+      setResetCooldownLeft((prev) => {
+        if (prev <= 1) {
+          persistResetCooldown(0);
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [resetCooldownLeft]);
+
+  useEffect(() => {
+    let rafId = 0;
+    try {
+      const raw = window.sessionStorage.getItem(RESET_COOLDOWN_STORAGE_KEY);
+      if (raw) {
+        const until = Number(raw);
+        const rem = Math.ceil((until - Date.now()) / 1000);
+        if (Number.isFinite(rem) && rem > 0) {
+          rafId = window.requestAnimationFrame(() => setResetCooldownLeft(rem));
+        } else {
+          window.sessionStorage.removeItem(RESET_COOLDOWN_STORAGE_KEY);
+        }
+      }
+    } catch {}
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const reasonAlert = useMemo(() => {
     switch (reason) {
@@ -329,6 +371,7 @@ export function AdminLoginClient({
       if (!res.ok || !data.ok) {
         if (typeof data.retryAfterSeconds === "number") {
           setResetCooldownLeft(data.retryAfterSeconds);
+          persistResetCooldown(data.retryAfterSeconds);
         }
         setCustomError(
           data.error ||
@@ -337,12 +380,14 @@ export function AdminLoginClient({
         return;
       }
 
-      setResetCooldownLeft(data.cooldownSeconds ?? 60);
+      const cooldown = data.cooldownSeconds ?? 900;
+      setResetCooldownLeft(cooldown);
+      persistResetCooldown(cooldown);
       setResetStage("verify");
       setNoticeBanner(
         isEn
-          ? "Verification code & reset link sent to your email."
-          : "ইমেইলে ৬-অঙ্কের কোড ও সরাসরি রিসেট লিংক পাঠানো হয়েছে।"
+          ? "Code & reset link sent (valid 15 min). You can verify via either OTP or link."
+          : "ইমেইলে ৬-অঙ্কের কোড ও সরাসরি রিসেট লিংক পাঠানো হয়েছে (মেয়াদ ১৫ মিনিট)।"
       );
     } catch {
       setCustomError(isEn ? "Network error." : "নেটওয়ার্ক ত্রুটি।");
@@ -369,7 +414,7 @@ export function AdminLoginClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...(hasDeepLinkToken
+          ...(useDeepLink
             ? { uid: initialResetUid, token: initialResetToken }
             : { identifier: resetIdentifier.trim(), otp: resetOtp.trim() }),
           newPassword: resetNewPass,
@@ -764,10 +809,10 @@ export function AdminLoginClient({
                       <span>
                         {resetCooldownLeft > 0
                           ? isEn
-                            ? `Wait ${resetCooldownLeft}s`
-                            : `${resetCooldownLeft} সেকেন্ড অপেক্ষা করুন`
+                            ? `Wait ${formatCountdown(resetCooldownLeft)} before requesting again`
+                            : `আবার পাঠাতে ${formatCountdown(resetCooldownLeft)} অপেক্ষা করুন`
                           : isEn
-                            ? "Send Code & Link"
+                            ? "Send Code & Link (1x / 15m)"
                             : "রিসেট কোড ও লিংক পাঠান"}
                       </span>
                     </button>
@@ -793,7 +838,7 @@ export function AdminLoginClient({
 
                 {resetStage === "verify" && (
                   <form onSubmit={handleCompleteReset} className="space-y-3.5">
-                    {!hasDeepLinkToken && (
+                    {!useDeepLink && (
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label
@@ -941,16 +986,24 @@ export function AdminLoginClient({
                     </button>
 
                     <div className="flex items-center justify-between text-xs">
-                      {!hasDeepLinkToken ? (
+                      {resetCooldownLeft > 0 ? (
+                        <span className="font-mono text-[11px] font-bold text-amber-300/90">
+                          {isEn
+                            ? `Next request in ${formatCountdown(resetCooldownLeft)}`
+                            : `পরবর্তী অনুরোধ: ${formatCountdown(resetCooldownLeft)}`}
+                        </span>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => setResetStage("request")}
+                          onClick={() => {
+                            setUseDeepLink(false);
+                            setCustomError(null);
+                            setResetStage("request");
+                          }}
                           className="font-bold text-amber-300 hover:underline"
                         >
-                          {isEn ? "Resend code" : "পুনরায় কোড পাঠান"}
+                          {isEn ? "Request new code" : "নতুন কোড পাঠান"}
                         </button>
-                      ) : (
-                        <span />
                       )}
                       <button
                         type="button"

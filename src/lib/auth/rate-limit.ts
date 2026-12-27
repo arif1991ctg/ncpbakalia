@@ -7,9 +7,9 @@ export const LOGIN_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 export const LOGIN_BASE_LOCKOUT_MS = 10 * 60 * 1000; // 10 minutes
 
 export const RESET_OTP_MAX_ATTEMPTS = 5;
-export const FORGOT_IP_MAX_ATTEMPTS = 6;
-export const FORGOT_ID_MAX_ATTEMPTS = 3;
-export const FORGOT_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
+export const FORGOT_IP_MAX_ATTEMPTS = 10;
+export const FORGOT_ID_MAX_ATTEMPTS = 1;
+export const FORGOT_RESEND_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
 
 const RATE_LIMIT_COL = "auth_rate_limits";
 const SECURITY_EVENTS_COL = "auth_security_events";
@@ -479,6 +479,7 @@ export async function consumeEndpointRateLimit(
   scope:
     | "forgot_ip"
     | "forgot_id"
+    | "forgot_user"
     | "reset_ip"
     | "session_ip"
     | "verify_ip"
@@ -591,6 +592,26 @@ export async function consumeEndpointRateLimit(
       maxAttempts,
       lockedUntil: null,
     };
+  }
+}
+
+export async function clearEndpointRateLimit(
+  db: Firestore,
+  scope:
+    | "forgot_ip"
+    | "forgot_id"
+    | "forgot_user"
+    | "reset_ip"
+    | "session_ip"
+    | "verify_ip"
+    | "verify_user",
+  key: string
+): Promise<void> {
+  try {
+    const docId = `${scope}_${hmacSha256Hex(key.trim().toLowerCase(), "ncp-rate-ep").slice(0, 32)}`;
+    await db.collection(RATE_LIMIT_COL).doc(docId).delete();
+  } catch {
+    // Non-blocking reset
   }
 }
 
