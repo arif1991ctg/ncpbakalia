@@ -119,6 +119,8 @@ export const getAdminSession = cache(async function getAdminSession(): Promise<{
 
     const raw = snap.data() as Omit<AdminProfile, "id" | "permissions"> & {
       password_hash?: string;
+      email_verified?: boolean;
+      email_verified_at?: string | null;
       permissions?: Partial<Record<string, unknown>>;
       session_version?: number;
       last_active_at?: number;
@@ -154,6 +156,8 @@ export const getAdminSession = cache(async function getAdminSession(): Promise<{
       username: raw.username ?? null,
       full_name: raw.full_name,
       email: raw.email,
+      email_verified: Boolean(raw.email_verified),
+      email_verified_at: raw.email_verified_at ?? null,
       role: raw.role,
       designation: raw.designation ?? null,
       photo_url: raw.photo_url ?? null,

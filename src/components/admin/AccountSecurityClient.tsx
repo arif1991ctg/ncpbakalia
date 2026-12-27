@@ -126,12 +126,13 @@ export function AccountSecurityClient({
     null
   );
 
-  // Super Admin Email Delivery Config State
+  // Super Admin Email Delivery Config State (Resend default when verified domain is ready)
   const [mailProvider, setMailProvider] = useState<"smtp" | "resend">(
-    emailDeliveryStatus?.provider ?? "smtp"
+    emailDeliveryStatus?.provider ?? "resend"
   );
   const [fromEmail, setFromEmail] = useState(
-    emailDeliveryStatus?.fromEmail ?? "NCP Bakalia Security <ncpbakalia@gmail.com>"
+    emailDeliveryStatus?.fromEmail ??
+      "NCP Bakalia Security <noreply@ncpbakalia.site>"
   );
   const [smtpHost, setSmtpHost] = useState(
     emailDeliveryStatus?.host && emailDeliveryStatus.host !== "api.resend.com"
@@ -292,11 +293,26 @@ export function AccountSecurityClient({
                     {profile.username || "—"}
                   </code>
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <span className="inline-flex flex-wrap items-center gap-1.5">
                   <Mail className="h-3.5 w-3.5 text-[#006A4E]" />
                   <span>
                     {isEn ? "Recovery Email:" : "রিকভারি ইমেইল:"}{" "}
-                    <strong>{profile.email}</strong>
+                    <strong>{profile.email || "—"}</strong>
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      profile.email_verified
+                        ? "bg-emerald-100 text-[#006A4E]"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {profile.email_verified
+                      ? isEn
+                        ? "Verified"
+                        : "ভেরিফাইড"
+                      : isEn
+                        ? "Unverified"
+                        : "ভেরিফাই বাকি"}
                   </span>
                 </span>
               </div>
@@ -607,10 +623,10 @@ export function AccountSecurityClient({
                     }
                     className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3 py-2 text-sm font-semibold"
                   >
+                    <option value="resend">Resend API (Verified Domain)</option>
                     <option value="smtp">
                       Gmail App Password / Custom SMTP
                     </option>
-                    <option value="resend">Resend API</option>
                   </select>
                 </div>
 
@@ -623,7 +639,7 @@ export function AccountSecurityClient({
                     required
                     value={fromEmail}
                     onChange={(e) => setFromEmail(e.target.value)}
-                    placeholder="NCP Bakalia <ncpbakalia@gmail.com>"
+                    placeholder="NCP Bakalia Security <noreply@ncpbakalia.site>"
                     className="w-full rounded-xl border border-[#DBE7E1] px-3 py-2 text-sm"
                   />
                 </div>

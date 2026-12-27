@@ -48,6 +48,7 @@ import {
   useSiteLanguage,
 } from "@/components/i18n/LanguageProvider";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { MandatoryEmailVerifyModal } from "@/components/admin/MandatoryEmailVerifyModal";
 import { signOutAdminAction } from "@/app/actions/admin";
 
 interface NavItem {
@@ -75,6 +76,7 @@ export function AdminShell({
     pendingMembershipCount: 0,
     treasuryPendingCount: 0,
   },
+  emailDeliveryConfigured = false,
   children,
 }: {
   profile: AdminProfile;
@@ -84,6 +86,7 @@ export function AdminShell({
     pendingMembershipCount?: number;
     treasuryPendingCount?: number;
   };
+  emailDeliveryConfigured?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -92,6 +95,9 @@ export function AdminShell({
   const isEn = lang === "en";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [compactRail, setCompactRail] = useState(false);
+  const [emailVerifiedLocal, setEmailVerifiedLocal] = useState(
+    Boolean(profile.email_verified)
+  );
   const [idleWarningSeconds, setIdleWarningSeconds] = useState<number | null>(null);
   const [idleMinutesLeft, setIdleMinutesLeft] = useState(30);
 
@@ -863,6 +869,15 @@ export function AdminShell({
           {children}
         </main>
       </div>
+
+      {/* Mandatory First-Time Email Add & Verification Popup */}
+      {!emailVerifiedLocal && (
+        <MandatoryEmailVerifyModal
+          profile={profile}
+          initialMailConfigured={emailDeliveryConfigured}
+          onVerified={() => setEmailVerifiedLocal(true)}
+        />
+      )}
 
       {/* Idle Session Auto-Lock Warning Modal */}
       {idleWarningSeconds !== null && (

@@ -28,16 +28,16 @@ function rateLimitLockedResponse(
   maxAttempts: number,
   lockedUntil: number | null
 ) {
-  const mins = Math.ceil(retryAfterSeconds / 60);
   return NextResponse.json(
     {
       ok: false,
+      errorCode: "rate_limited",
       locked: true,
       retryAfterSeconds,
       remainingAttempts: 0,
       maxAttempts,
       lockedUntil,
-      error: `নিরাপত্তার জন্য লগইন সাময়িকভাবে ব্লক করা হয়েছে। ${mins} মিনিট (${retryAfterSeconds} সেকেন্ড) পর আবার চেষ্টা করুন।`,
+      error: `${Math.ceil(retryAfterSeconds / 60)} মিনিট (${retryAfterSeconds} সেকেন্ড) পর চেষ্টা করুন।`,
     },
     {
       status: 429,
@@ -71,7 +71,11 @@ export async function POST(request: Request) {
 
   if (!identifier || !password) {
     return NextResponse.json(
-      { error: "ইউজারনেম এবং পাসওয়ার্ড উভয়ই প্রদান করুন।" },
+      {
+        ok: false,
+        errorCode: "missing_fields",
+        error: "ইউজারনেম ও পাসওয়ার্ড দিন।",
+      },
       { status: 400 }
     );
   }
@@ -122,10 +126,11 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
+          errorCode: "invalid_credentials",
           locked: false,
           remainingAttempts: failDecision.remainingAttempts,
           maxAttempts: failDecision.maxAttempts,
-          error: `ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয় (বড়/ছোট অক্ষর মিলিয়ে লিখুন)। বাকি সুযোগ: ${failDecision.remainingAttempts} বার।`,
+          error: "ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে।",
         },
         { status: 401, headers: { "Cache-Control": "no-store" } }
       );
@@ -153,10 +158,11 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
+          errorCode: "account_inactive",
           locked: false,
           remainingAttempts: failDecision.remainingAttempts,
           maxAttempts: failDecision.maxAttempts,
-          error: "আপনার এডমিন অ্যাকাউন্টটি সাময়িকভাবে নিষ্ক্রিয় করা হয়েছে।",
+          error: "অ্যাকাউন্ট নিষ্ক্রিয় করা হয়েছে।",
         },
         { status: 403, headers: { "Cache-Control": "no-store" } }
       );
@@ -209,10 +215,11 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
+          errorCode: "invalid_credentials",
           locked: false,
           remainingAttempts: failDecision.remainingAttempts,
           maxAttempts: failDecision.maxAttempts,
-          error: `ইউজারনেম অথবা পাসওয়ার্ড সঠিক নয়। বাকি সুযোগ: ${failDecision.remainingAttempts} বার।`,
+          error: "ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে।",
         },
         { status: 401, headers: { "Cache-Control": "no-store" } }
       );

@@ -1999,7 +1999,9 @@ export async function updateOwnCredentialsAction(payload: {
   const nextSessionVersion = Number(userData.session_version ?? 1) + 1;
   const updates: Record<string, unknown> = {
     username: usernameCheck.username,
-    ...(emailChanged ? { email: normalizedNewEmail } : {}),
+    ...(emailChanged
+      ? { email: normalizedNewEmail, email_verified: false, email_verified_at: null }
+      : {}),
     session_version: nextSessionVersion,
     last_active_at: Date.now(),
     updated_at: new Date().toISOString(),
@@ -2104,7 +2106,9 @@ export async function createAdminUserAction(payload: {
       username,
       full_name: fullName,
       designation,
-      email: email || `${username.toLowerCase()}@${DEFAULT_SITE_HOST}`,
+      email: email || "",
+      email_verified: false,
+      email_verified_at: null,
       role: payload.role,
       photo_url: payload.photo_url?.trim() || null,
       permissions: resolvedPermissions,
@@ -2166,6 +2170,7 @@ export async function updateAdminUserAction(payload: {
   }
   const existingData = targetSnap.data() as {
     username?: string | null;
+    email?: string;
     role: AdminRole;
     permissions?: Partial<Record<string, unknown>>;
     session_version?: number;
@@ -2237,24 +2242,31 @@ export async function updateAdminUserAction(payload: {
   }
   if (payload.email !== undefined) {
     const cleanEmail = payload.email.trim().toLowerCase();
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return {
-        success: false,
-        message: "সঠিক রিকভারি ইমেইল ঠিকানা লিখুন।",
-      };
+    const prevEmail = (existingData.email ?? "").trim().toLowerCase();
+    if (cleanEmail !== prevEmail) {
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return {
+          success: false,
+          message: "সঠিক রিকভারি ইমেইল ঠিকানা লিখুন।",
+        };
+      }
+      if (cleanEmail) {
+        const dupEmailSnap = await db
+          .collection("admin_profiles")
+          .where("email", "==", cleanEmail)
+          .limit(5)
+          .get();
+        if (dupEmailSnap.docs.some((d) => d.id !== payload.id)) {
+          return {
+            success: false,
+            message: "এই ইমেইলটি ইতিমধ্যেই অন্য ব্যবহারকারীর জন্য ব্যবহৃত হচ্ছে।",
+          };
+        }
+      }
+      updates.email = cleanEmail;
+      updates.email_verified = false;
+      updates.email_verified_at = null;
     }
-    const dupEmailSnap = await db
-      .collection("admin_profiles")
-      .where("email", "==", cleanEmail)
-      .limit(5)
-      .get();
-    if (dupEmailSnap.docs.some((d) => d.id !== payload.id)) {
-      return {
-        success: false,
-        message: "এই ইমেইলটি ইতিমধ্যেই অন্য ব্যবহারকারীর জন্য ব্যবহৃত হচ্ছে।",
-      };
-    }
-    updates.email = cleanEmail;
   }
   if (payload.photo_url !== undefined) {
     updates.photo_url = payload.photo_url?.trim() || null;

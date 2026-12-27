@@ -310,6 +310,8 @@ export async function getAdminProfilesList(options?: {
       const raw = d.data() as Omit<AdminProfile, "id" | "permissions"> & {
         password_hash?: string;
         password_encrypted?: string;
+        email_verified?: boolean;
+        email_verified_at?: string | null;
         permissions?: Partial<Record<string, unknown>>;
         session_version?: number;
       };
@@ -322,6 +324,8 @@ export async function getAdminProfilesList(options?: {
         username: raw.username ?? null,
         full_name: raw.full_name,
         email: raw.email,
+        email_verified: Boolean(raw.email_verified),
+        email_verified_at: raw.email_verified_at ?? null,
         role: raw.role,
         designation: raw.designation ?? null,
         photo_url: raw.photo_url ?? null,

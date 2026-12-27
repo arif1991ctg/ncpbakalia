@@ -65,7 +65,7 @@ function resolveEnvTransport(): ResolvedEmailTransport | null {
     const fromEmail =
       process.env.EMAIL_FROM?.trim() ||
       process.env.RESEND_FROM?.trim() ||
-      "NCP Bakalia Security <security@ncpbakalia.site>";
+      "NCP Bakalia Security <noreply@ncpbakalia.site>";
     return {
       source: "env",
       provider: "resend",
@@ -128,7 +128,7 @@ async function resolveEmailTransport(
         provider: "resend",
         fromEmail:
           raw.from_email?.trim() ||
-          "NCP Bakalia Security <security@ncpbakalia.site>",
+          "NCP Bakalia Security <noreply@ncpbakalia.site>",
         resendApiKey: apiKey,
       };
     }
@@ -375,4 +375,78 @@ export async function sendPasswordChangedNoticeEmail(
       <p style="font-size:12px;color:#B91C1C;">আপনি এই পরিবর্তন না করে থাকলে দ্রুত সুপার এডমিনের সাথে যোগাযোগ করুন।</p>
     </div>`,
   }).catch(() => {});
+}
+
+export async function sendEmailVerificationEmail(
+  db: Firestore | null,
+  params: {
+    to: string;
+    fullName: string;
+    username?: string | null;
+    otp: string;
+    verifyUrl: string;
+    expiresMinutes: number;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  const safeName = escapeHtml(params.fullName);
+  const safeUsername = escapeHtml(params.username || params.to);
+  const safeOtp = escapeHtml(params.otp);
+  const safeUrl = escapeHtml(params.verifyUrl);
+
+  const subject = `এনসিপি বাকলিয়া এডমিন ইমেইল ভেরিফিকেশন (${params.otp}) / Verify Recovery Email`;
+
+  const text = [
+    `আসসালামু আলাইকুম ${params.fullName},`,
+    "",
+    `আপনার এডমিন অ্যাকাউন্ট (${params.username || params.to})-এর রিকভারি ইমেইল ভেরিফাই করতে নিচের যেকোনো একটি পদ্ধতি ব্যবহার করুন:`,
+    `১) ৬-অঙ্কের ভেরিফিকেশন কোড: ${params.otp}`,
+    `২) অথবা সরাসরি ভেরিফিকেশন লিংকে ক্লিক করুন: ${params.verifyUrl}`,
+    `মেয়াদ: ${params.expiresMinutes} মিনিট।`,
+    "",
+    `--- English ---`,
+    `Verify your NCP Bakalia Admin recovery email using either option:`,
+    `1) Enter 6-digit verification code: ${params.otp}`,
+    `2) Or click the direct verification link: ${params.verifyUrl}`,
+    `Expires in ${params.expiresMinutes} minutes.`,
+    "",
+    `— ${getSiteUrl()}`,
+  ].join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="bn">
+<body style="margin:0;padding:24px;background:#F1F6F4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0D1B16;">
+  <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border-radius:16px;border:1px solid #DBE7E1;overflow:hidden;box-shadow:0 8px 24px rgba(0,51,37,0.08);">
+    <div style="background:linear-gradient(135deg,#003325,#0891B2);padding:22px 24px;color:#FFFFFF;">
+      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#A5F3FC;font-weight:700;">NCP BAKALIA • EMAIL VERIFICATION</div>
+      <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;">ইমেইল ভেরিফিকেশন / Verify Your Email</h1>
+    </div>
+    <div style="padding:24px;line-height:1.6;">
+      <p style="margin:0 0 12px;font-size:14px;">প্রিয় <strong>${safeName}</strong> (<code style="background:#F1F5F9;padding:2px 6px;border-radius:4px;">${safeUsername}</code>),</p>
+      <p style="margin:0 0 14px;font-size:14px;color:#334155;">
+        পাসওয়ার্ড রিসেট ও অ্যাকাউন্ট নিরাপত্তার জন্য আপনার ইমেইলটি ভেরিফাই করুন। নিচের <strong>৬-অঙ্কের কোডটি</strong> বসান অথবা সরাসরি <strong>ভেরিফাই বাটনে</strong> ক্লিক করুন:
+        <br/><span style="font-size:12.5px;color:#64748B;">Use either the 6-digit code in the admin popup or click the button below to verify immediately:</span>
+      </p>
+      <div style="margin:18px 0;padding:18px;border-radius:12px;background:#061410;text-align:center;border:1px solid #0E7490;">
+        <div style="font-size:11px;letter-spacing:2px;color:#67E8F9;text-transform:uppercase;margin-bottom:6px;">EMAIL VERIFICATION CODE</div>
+        <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#34D399;">${safeOtp}</div>
+        <div style="font-size:11px;color:#94A3B8;margin-top:6px;">মেয়াদ: ${params.expiresMinutes} মিনিট • Expires in ${params.expiresMinutes} min</div>
+      </div>
+      <div style="text-align:center;margin:20px 0;">
+        <a href="${safeUrl}" style="display:inline-block;background:#006A4E;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">সরাসরি ইমেইল ভেরিফাই করুন / Verify Email Now</a>
+      </div>
+      <p style="margin:16px 0 0;font-size:12px;color:#64748B;border-top:1px solid #E2E8F0;padding-top:14px;">
+        কোড ও লিংক উভয়ই ${params.expiresMinutes} মিনিট পর্যন্ত কার্যকর থাকবে। যেকোনো একটি ব্যবহার করলেই ভেরিফিকেশন সম্পন্ন হবে।
+      </p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return sendSecurityEmail(db, {
+    to: params.to,
+    subject,
+    text,
+    html,
+  });
 }

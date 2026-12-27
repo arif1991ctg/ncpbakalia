@@ -260,6 +260,8 @@ export async function POST(request: Request) {
       password_hash: hashPassword(newPassword),
       ...(encryptedPass ? { password_encrypted: encryptedPass } : {}),
       session_version: nextSessionVersion,
+      email_verified: true,
+      email_verified_at: profile.email_verified_at || nowIso,
       last_active_at: 0,
       password_reset_at: nowIso,
       updated_at: nowIso,

@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { hasPermission } from "@/lib/auth/permissions";
+import { getAdminFirestore } from "@/lib/firebase/admin";
+import { getEmailDeliveryStatus } from "@/lib/auth/mailer";
 import { requireAdmin } from "@/lib/data/admin-auth";
 import { getAdminShellBadges } from "@/lib/data/admin-queries";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -18,15 +20,23 @@ async function AuthenticatedAdminShell({
 }) {
   await connection();
   const session = await requireAdmin();
-  const badges = await getAdminShellBadges({
-    includePending: hasPermission(session.profile, "approve_publish"),
-    includeMessages: hasPermission(session.profile, "messages"),
-    includeMembership: hasPermission(session.profile, "membership"),
-    includeTreasuryApproval: false,
-  });
+  const db = getAdminFirestore();
+  const [badges, emailStatus] = await Promise.all([
+    getAdminShellBadges({
+      includePending: hasPermission(session.profile, "approve_publish"),
+      includeMessages: hasPermission(session.profile, "messages"),
+      includeMembership: hasPermission(session.profile, "membership"),
+      includeTreasuryApproval: false,
+    }),
+    getEmailDeliveryStatus(db),
+  ]);
 
   return (
-    <AdminShell profile={session.profile} badges={badges}>
+    <AdminShell
+      profile={session.profile}
+      badges={badges}
+      emailDeliveryConfigured={emailStatus.configured}
+    >
       {children}
     </AdminShell>
   );

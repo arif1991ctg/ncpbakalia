@@ -41,6 +41,7 @@ export interface AuthSecurityEventRecord {
     | "login_lockout"
     | "password_reset_request"
     | "password_reset_success"
+    | "email_verified"
     | "sessions_revoked";
   identifier_hint: string;
   ip_masked: string;
@@ -463,7 +464,13 @@ export async function clearLoginRateLimit(
 
 export async function consumeEndpointRateLimit(
   db: Firestore,
-  scope: "forgot_ip" | "forgot_id" | "reset_ip" | "session_ip",
+  scope:
+    | "forgot_ip"
+    | "forgot_id"
+    | "reset_ip"
+    | "session_ip"
+    | "verify_ip"
+    | "verify_user",
   key: string,
   maxAttempts: number,
   windowMs: number,

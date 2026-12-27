@@ -29,6 +29,8 @@ export interface AdminProfile {
   username?: string | null;
   full_name: string;
   email: string;
+  email_verified?: boolean;
+  email_verified_at?: string | null;
   role: AdminRole;
   designation: string | null;
   photo_url?: string | null;

@@ -422,7 +422,25 @@ export function UsersManagerClient({
                           )}
                           <span className="inline-flex min-w-0 items-center gap-1 break-all">
                             <Mail className="h-3.5 w-3.5 shrink-0 text-[#006A4E]" />
-                            <span>{u.email}</span>
+                            <span>
+                              {u.email ||
+                                (isEn ? "Not set yet" : "যুক্ত করা হয়নি")}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                u.email_verified
+                                  ? "bg-emerald-100 text-[#006A4E]"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {u.email_verified
+                                ? isEn
+                                  ? "Verified"
+                                  : "ভেরিফাইড"
+                                : isEn
+                                  ? "Verify on Login"
+                                  : "লগইনে ভেরিফাই"}
+                            </span>
                           </span>
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
@@ -991,7 +1009,6 @@ export function UsersManagerClient({
                 </label>
                 <input
                   type="email"
-                  required
                   value={editForm.email}
                   onChange={(e) =>
                     setEditForm({ ...editForm, email: e.target.value })

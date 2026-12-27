@@ -45,6 +45,8 @@ export async function GET() {
         fullName: profile.full_name,
         designation: profile.designation || getRoleLabelBn(profile.role),
         photoUrl: profile.photo_url ?? null,
+        email: profile.email,
+        emailVerified: Boolean(profile.email_verified),
       },
     },
     { headers: { "Cache-Control": "no-store" } }

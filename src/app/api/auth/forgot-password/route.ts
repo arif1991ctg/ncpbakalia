@@ -163,7 +163,12 @@ export async function POST(request: Request) {
       const profile = matchedDoc.data() as AdminProfile;
       const targetEmail = (profile.email ?? "").trim().toLowerCase();
 
-      if (profile.is_active && targetEmail && targetEmail.includes("@")) {
+      if (
+        profile.is_active &&
+        targetEmail &&
+        targetEmail.includes("@") &&
+        !targetEmail.endsWith("@pending.local")
+      ) {
         const otp = crypto.randomInt(100000, 1000000).toString();
         const resetToken = crypto.randomBytes(32).toString("hex");
         const now = Date.now();
