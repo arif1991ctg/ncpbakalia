@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getEmailDeliveryStatus } from "@/lib/auth/mailer";
-import { checkLoginRateLimit, getClientIp } from "@/lib/auth/rate-limit";
+import {
+  LOGIN_MAX_ACCOUNT_ATTEMPTS,
+  checkLoginRateLimit,
+  getClientIp,
+} from "@/lib/auth/rate-limit";
 
 export async function GET(request: Request) {
   const db = getAdminFirestore();
@@ -10,8 +14,8 @@ export async function GET(request: Request) {
       {
         locked: false,
         retryAfterSeconds: 0,
-        remainingAttempts: 5,
-        maxAttempts: 5,
+        remainingAttempts: LOGIN_MAX_ACCOUNT_ATTEMPTS,
+        maxAttempts: LOGIN_MAX_ACCOUNT_ATTEMPTS,
         lockedUntil: null,
         emailResetConfigured: false,
       },

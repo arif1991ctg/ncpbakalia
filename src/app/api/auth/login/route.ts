@@ -37,7 +37,7 @@ function rateLimitLockedResponse(
       remainingAttempts: 0,
       maxAttempts,
       lockedUntil,
-      error: `${Math.ceil(retryAfterSeconds / 60)} মিনিট (${retryAfterSeconds} সেকেন্ড) পর চেষ্টা করুন।`,
+      error: `৩ বার ভুল — ${Math.ceil(retryAfterSeconds / 60)} মিনিট পর চেষ্টা করুন।`,
     },
     {
       status: 429,

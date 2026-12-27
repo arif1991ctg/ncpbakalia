@@ -1,12 +1,10 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { hmacSha256Hex } from "@/lib/auth/session";
 
-export const LOGIN_MAX_ACCOUNT_ATTEMPTS = 5;
-export const LOGIN_MAX_IP_ATTEMPTS = 10;
-export const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-export const LOGIN_BASE_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
-export const LOGIN_ESCALATED_LOCKOUT_MS = 30 * 60 * 1000; // 30 minutes
-export const LOGIN_SEVERE_LOCKOUT_MS = 60 * 60 * 1000; // 60 minutes
+export const LOGIN_MAX_ACCOUNT_ATTEMPTS = 3;
+export const LOGIN_MAX_IP_ATTEMPTS = 9;
+export const LOGIN_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+export const LOGIN_BASE_LOCKOUT_MS = 10 * 60 * 1000; // 10 minutes
 
 export const RESET_OTP_MAX_ATTEMPTS = 5;
 export const FORGOT_IP_MAX_ATTEMPTS = 6;
@@ -108,8 +106,7 @@ function idDocId(scope: string, identifier: string): string {
 }
 
 function computeLockoutDuration(strikes: number): number {
-  if (strikes >= 3) return LOGIN_SEVERE_LOCKOUT_MS;
-  if (strikes === 2) return LOGIN_ESCALATED_LOCKOUT_MS;
+  void strikes;
   return LOGIN_BASE_LOCKOUT_MS;
 }
 
@@ -143,6 +140,17 @@ function evaluateBucket(
       retryAfterSeconds: Math.max(1, Math.ceil((lockedUntil - now) / 1000)),
       attemptsInWindow: maxAttempts,
       remainingAttempts: 0,
+    };
+  }
+
+  // Once the 10-minute lock expires, reset attempt counter cleanly for the next 3-try cycle
+  if (lockedUntil > 0 && lockedUntil <= now) {
+    return {
+      locked: false,
+      lockedUntil: null,
+      retryAfterSeconds: 0,
+      attemptsInWindow: 0,
+      remainingAttempts: maxAttempts,
     };
   }
 
@@ -291,9 +299,13 @@ async function incrementBucketInTx(
       };
     }
 
-    const prevWindowStart = Number(data?.window_started_at ?? 0);
+    // After a completed lockout expires, start fresh at attempt 1 on next wrong try
+    const lockExpired = currentLockedUntil > 0 && currentLockedUntil <= now;
+    const prevWindowStart = lockExpired ? 0 : Number(data?.window_started_at ?? 0);
     const withinWindow =
-      prevWindowStart > 0 && now - prevWindowStart <= windowMs;
+      !lockExpired &&
+      prevWindowStart > 0 &&
+      now - prevWindowStart <= windowMs;
 
     const prevStrikes =
       withinWindow ||

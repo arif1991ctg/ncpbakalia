@@ -85,9 +85,9 @@ export function AdminLoginClient({
   } | null>(null);
   const [noticeBanner, setNoticeBanner] = useState<string | null>(null);
 
-  // Rate limit telemetry
-  const [maxAttempts, setMaxAttempts] = useState(5);
-  const [remainingAttempts, setRemainingAttempts] = useState(5);
+  // Rate limit telemetry (3 consecutive tries -> 10 min lockout)
+  const [maxAttempts, setMaxAttempts] = useState(3);
+  const [remainingAttempts, setRemainingAttempts] = useState(3);
   const [lockedSecondsLeft, setLockedSecondsLeft] = useState(0);
 
   // Password Reset state
@@ -130,6 +130,9 @@ export function AdminLoginClient({
       setLockedSecondsLeft((prev) => {
         if (prev <= 1) {
           setRemainingAttempts(maxAttempts);
+          setLoginErrorState((err) =>
+            err?.code === "rate_limited" ? null : err
+          );
           return 0;
         }
         return prev - 1;
@@ -209,8 +212,8 @@ export function AdminLoginClient({
     : loginErrorState
       ? loginErrorState.code === "rate_limited"
         ? isEn
-          ? `Locked — retry in ${formatCountdown(lockedSecondsLeft)}`
-          : `ব্লক — ${formatCountdown(lockedSecondsLeft)} পর চেষ্টা করুন`
+          ? `Account locked — retry in ${formatCountdown(lockedSecondsLeft)}`
+          : `৩ বার ভুল — ${formatCountdown(lockedSecondsLeft)} পর চেষ্টা করুন`
         : loginErrorState.code === "account_inactive"
           ? isEn
             ? "Account is disabled."
@@ -219,13 +222,16 @@ export function AdminLoginClient({
             ? isEn
               ? "Network error. Try again."
               : "নেটওয়ার্ক সমস্যা হয়েছে। আবার চেষ্টা করুন।"
-            : isEn
-              ? "Incorrect username or password"
-              : "ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে"
+            : (() => {
+                const rem = loginErrorState.remaining ?? remainingAttempts;
+                return isEn
+                  ? `Incorrect username or password (${rem} remaining)`
+                  : `ইউজারনেম বা পাসওয়ার্ড ভুল — বাকি ${rem} বার`;
+              })()
       : isLocked
         ? isEn
-          ? `Locked — retry in ${formatCountdown(lockedSecondsLeft)}`
-          : `ব্লক — ${formatCountdown(lockedSecondsLeft)} পর চেষ্টা করুন`
+          ? `Account locked — retry in ${formatCountdown(lockedSecondsLeft)}`
+          : `৩ বার ভুল — ${formatCountdown(lockedSecondsLeft)} পর চেষ্টা করুন`
         : null;
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
@@ -499,11 +505,11 @@ export function AdminLoginClient({
                       return (
                         <span
                           key={idx}
-                          className={`h-1.5 w-2.5 rounded-xs ${
-                            isLocked
+                          className={`h-1.5 w-3 rounded-xs ${
+                            isLocked || (active && remainingAttempts <= 1)
                               ? "bg-red-500"
                               : active
-                                ? remainingAttempts <= 2
+                                ? remainingAttempts === 2
                                   ? "bg-amber-400"
                                   : "bg-emerald-400"
                                 : "bg-slate-800"
