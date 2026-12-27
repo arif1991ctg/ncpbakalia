@@ -234,6 +234,10 @@ export interface ContactMessage {
   subject: string;
   message: string;
   status: ContactMessageStatus;
+  reply_note?: string | null;
+  reply_channel?: "email" | "phone" | "whatsapp" | "note" | null;
+  replied_by_name?: string | null;
+  replied_at?: string | null;
   created_at: string;
 }
 

@@ -23,6 +23,7 @@ import {
   EMAIL_CONFIG_COLLECTION,
   EMAIL_CONFIG_DOC_ID,
   EMAIL_VAULT_DOMAIN,
+  sendContactReplyEmail,
   sendSecurityEmail,
   type EmailProviderKind,
 } from "@/lib/auth/mailer";
@@ -1707,8 +1708,97 @@ export async function updateMessageStatusAction(
   try {
     await db.collection("contact_messages").doc(id).update({ status });
     revalidatePath("/admin/messages");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
-    return { success: true, message: "বার্তার স্ট্যাটাস হালনাগাদ হয়েছে।" };
+    return { success: true, message: "স্ট্যাটাস হালনাগাদ হয়েছে।" };
+  } catch (err) {
+    return { success: false, message: errMsg(err) };
+  }
+}
+
+export async function replyToContactMessageAction(payload: {
+  id: string;
+  reply_message: string;
+  channel: "email" | "phone" | "whatsapp" | "note";
+}): Promise<ActionResult> {
+  const session = await requireAdmin();
+  if (!canAccessMessages(session.profile)) {
+    return { success: false, message: "অনুমতি নেই।" };
+  }
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  const replyBody = payload.reply_message.trim();
+  if (replyBody.length < 2) {
+    return { success: false, message: "উত্তর লিখুন।" };
+  }
+
+  try {
+    const docRef = db.collection("contact_messages").doc(payload.id);
+    const snap = await docRef.get();
+    if (!snap.exists) {
+      return { success: false, message: "বার্তা পাওয়া যায়নি।" };
+    }
+
+    const msg = snap.data() as {
+      name: string;
+      email?: string | null;
+      subject: string;
+      message: string;
+    };
+
+    if (payload.channel === "email") {
+      const recipientEmail = (msg.email ?? "").trim();
+      if (!recipientEmail || !recipientEmail.includes("@")) {
+        return {
+          success: false,
+          message: "প্রেরকের ইমেইল ঠিকানা নেই।",
+        };
+      }
+
+      const siteSnap = await db.collection("site_settings").doc("main").get();
+      const orgReplyTo = String(siteSnap.data()?.email ?? "").trim() || undefined;
+      const responderRole =
+        session.profile.designation || getRoleLabelBn(session.profile.role);
+
+      const sent = await sendContactReplyEmail(db, {
+        to: recipientEmail,
+        recipientName: msg.name || "নাগরিক",
+        originalSubject: msg.subject,
+        originalMessage: msg.message,
+        replyBody,
+        responderName: session.profile.full_name,
+        responderRole,
+        replyToEmail: orgReplyTo,
+      });
+
+      if (!sent.ok) {
+        return {
+          success: false,
+          message: `ইমেইল পাঠানো যায়নি: ${sent.error}`,
+        };
+      }
+    }
+
+    await docRef.update({
+      status: "replied",
+      reply_note: replyBody,
+      reply_channel: payload.channel,
+      replied_by_name: session.profile.full_name,
+      replied_at: new Date().toISOString(),
+    });
+
+    revalidatePath("/admin/messages");
+    revalidatePath("/admin", "layout");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      message:
+        payload.channel === "email"
+          ? `${msg.email} ঠিকানায় উত্তর পাঠানো হয়েছে।`
+          : "উত্তর সংরক্ষণ করা হয়েছে।",
+    };
   } catch (err) {
     return { success: false, message: errMsg(err) };
   }

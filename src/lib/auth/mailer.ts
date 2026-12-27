@@ -197,6 +197,7 @@ export async function sendSecurityEmail(
     subject: string;
     text: string;
     html: string;
+    replyTo?: string;
   }
 ): Promise<{ ok: boolean; error?: string; provider?: EmailProviderKind }> {
   const transport = await resolveEmailTransport(db);
@@ -218,6 +219,7 @@ export async function sendSecurityEmail(
         body: JSON.stringify({
           from: transport.fromEmail,
           to: [params.to],
+          ...(params.replyTo ? { reply_to: params.replyTo } : {}),
           subject: params.subject,
           text: params.text,
           html: params.html,
@@ -253,6 +255,7 @@ export async function sendSecurityEmail(
       await mailer.sendMail({
         from: transport.fromEmail,
         to: params.to,
+        ...(params.replyTo ? { replyTo: params.replyTo } : {}),
         subject: params.subject,
         text: params.text,
         html: params.html,
@@ -448,5 +451,78 @@ export async function sendEmailVerificationEmail(
     subject,
     text,
     html,
+  });
+}
+
+export async function sendContactReplyEmail(
+  db: Firestore | null,
+  params: {
+    to: string;
+    recipientName: string;
+    originalSubject: string;
+    originalMessage: string;
+    replyBody: string;
+    responderName: string;
+    responderRole: string;
+    replyToEmail?: string;
+  }
+): Promise<{ ok: boolean; error?: string }> {
+  const safeRecipient = escapeHtml(params.recipientName);
+  const safeSubject = escapeHtml(params.originalSubject);
+  const safeOrigMsg = escapeHtml(params.originalMessage);
+  const safeReply = escapeHtml(params.replyBody).replace(/\n/g, "<br/>");
+  const safeResponder = escapeHtml(params.responderName);
+  const safeRole = escapeHtml(params.responderRole);
+
+  const subject = `Re: ${params.originalSubject} — এনসিপি বাকলিয়া থানা কমিটি`;
+
+  const text = [
+    `প্রিয় ${params.recipientName},`,
+    "",
+    params.replyBody,
+    "",
+    `— ${params.responderName} (${params.responderRole})`,
+    `জাতীয় নাগরিক পার্টি (এনসিপি), বাকলিয়া থানা কমিটি`,
+    `${getSiteUrl()}`,
+    "",
+    `--- আপনার মূল বার্তা ---`,
+    `বিষয়: ${params.originalSubject}`,
+    params.originalMessage,
+  ].join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="bn">
+<body style="margin:0;padding:20px;background:#F4F8F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0D1B16;">
+  <div style="max-width:580px;margin:0 auto;background:#FFFFFF;border-radius:16px;border:1px solid #DBE7E1;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#003325,#006A4E);padding:18px 24px;color:#FFFFFF;">
+      <div style="font-size:11px;letter-spacing:1.2px;color:#A7F3D0;font-weight:700;">জাতীয় নাগরিক পার্টি (এনসিপি) • বাকলিয়া থানা</div>
+      <h2 style="margin:6px 0 0;font-size:17px;font-weight:800;">Re: ${safeSubject}</h2>
+    </div>
+    <div style="padding:22px 24px;line-height:1.65;font-size:14px;">
+      <p style="margin:0 0 12px;">প্রিয় <strong>${safeRecipient}</strong>,</p>
+      <div style="background:#F8FBF9;border-left:4px solid #006A4E;border-radius:8px;padding:14px 16px;margin:12px 0;color:#0F172A;">
+        ${safeReply}
+      </div>
+      <p style="margin:16px 0 0;font-size:13px;color:#334155;">
+        শুভেচ্ছান্তে,<br/>
+        <strong>${safeResponder}</strong><br/>
+        <span style="color:#64748B;">${safeRole} • <a href="${escapeHtml(getSiteUrl())}" style="color:#006A4E;">ncpbakalia.site</a></span>
+      </p>
+      <div style="margin-top:20px;padding-top:12px;border-top:1px solid #E2E8F0;font-size:12px;color:#64748B;">
+        <strong>আপনার প্রেরিত বার্তা:</strong><br/>
+        ${safeOrigMsg}
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  return sendSecurityEmail(db, {
+    to: params.to,
+    subject,
+    text,
+    html,
+    replyTo: params.replyToEmail,
   });
 }
