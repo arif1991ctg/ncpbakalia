@@ -490,7 +490,7 @@ export function MembersDirectoryClient({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+                    <div className="border-t border-slate-100 pt-4">
                       <Link
                         href="/contact"
                         onClick={() => setActiveMember(null)}
@@ -499,13 +499,6 @@ export function MembersDirectoryClient({
                         <span>দাপ্তরিক যোগাযোগ করুন</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => setActiveMember(null)}
-                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-100"
-                      >
-                        বন্ধ করুন
-                      </button>
                     </div>
                   </div>
                 </div>
