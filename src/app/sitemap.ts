@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
 import {
+  getCommitteeMembers,
   getGalleryImages,
+  getPublicCitizenIssues,
   getPublishedNews,
   getPublishedNotices,
   getPublishedPrograms,
+  getSiteSettings,
 } from "@/lib/data/public-queries";
 import { getPublicVoterDemographics } from "@/lib/data/voter-demographics";
 import { buildOgImageUrl, getSiteUrl } from "@/lib/seo/site";
@@ -15,9 +18,16 @@ function safeDate(input?: string | null): Date | undefined {
   return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+function maxDate(dates: Array<Date | undefined>): Date | undefined {
+  return dates
+    .filter((d): d is Date => Boolean(d))
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getSiteUrl();
 
+  // Focus initial crawl budget on high-value content & civic service pages
   const staticRoutes: Array<{
     path: string;
     changeFrequency: "daily" | "weekly" | "monthly";
@@ -32,55 +42,88 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/issues", changeFrequency: "daily", priority: 0.85 },
     { path: "/emergency", changeFrequency: "monthly", priority: 0.85 },
     { path: "/voters", changeFrequency: "monthly", priority: 0.85 },
-    { path: "/committee", changeFrequency: "weekly", priority: 0.8 },
+    { path: "/committee", changeFrequency: "weekly", priority: 0.85 },
     { path: "/ward/17", changeFrequency: "weekly", priority: 0.8 },
     { path: "/ward/18", changeFrequency: "weekly", priority: 0.8 },
     { path: "/ward/19", changeFrequency: "weekly", priority: 0.8 },
     { path: "/ward/35", changeFrequency: "weekly", priority: 0.8 },
-    { path: "/about", changeFrequency: "monthly", priority: 0.75 },
+    { path: "/about", changeFrequency: "monthly", priority: 0.8 },
     { path: "/join", changeFrequency: "monthly", priority: 0.8 },
-    { path: "/join/track", changeFrequency: "monthly", priority: 0.5 },
-    { path: "/verify", changeFrequency: "monthly", priority: 0.65 },
-    { path: "/contact", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/verify", changeFrequency: "monthly", priority: 0.7 },
+    { path: "/contact", changeFrequency: "monthly", priority: 0.75 },
     { path: "/privacy", changeFrequency: "monthly", priority: 0.4 },
   ];
 
-  const [newsRes, noticesRes, programsRes, galleryRes, voterStats] = await Promise.all([
+  const [
+    newsRes,
+    noticesRes,
+    programsRes,
+    galleryRes,
+    voterStats,
+    settingsRes,
+    membersRes,
+    issuesRes,
+  ] = await Promise.all([
     getPublishedNews(),
     getPublishedNotices(),
     getPublishedPrograms(),
     getGalleryImages(),
     getPublicVoterDemographics(),
+    getSiteSettings(),
+    getCommitteeMembers(),
+    getPublicCitizenIssues(),
   ]);
 
   const latestNewsDate = safeDate(
-    newsRes.data[0]?.updated_at || newsRes.data[0]?.published_at || newsRes.data[0]?.created_at
+    newsRes.data[0]?.updated_at ||
+      newsRes.data[0]?.published_at ||
+      newsRes.data[0]?.created_at
   );
   const latestNoticeDate = safeDate(
-    noticesRes.data[0]?.updated_at || noticesRes.data[0]?.published_at || noticesRes.data[0]?.created_at
+    noticesRes.data[0]?.updated_at ||
+      noticesRes.data[0]?.published_at ||
+      noticesRes.data[0]?.created_at
   );
   const latestProgramDate = safeDate(
-    programsRes.data[0]?.updated_at || programsRes.data[0]?.program_date || programsRes.data[0]?.created_at
+    programsRes.data[0]?.updated_at ||
+      programsRes.data[0]?.program_date ||
+      programsRes.data[0]?.created_at
   );
   const latestGalleryDate = safeDate(galleryRes.data[0]?.created_at);
+  const settingsUpdatedDate = safeDate(settingsRes.data?.updated_at);
+  const latestLeaderDate = maxDate(
+    membersRes.data.map((m) => safeDate(m.updated_at || m.created_at))
+  );
+  const latestIssueDate = maxDate(
+    issuesRes.data.map((i) => safeDate(i.updated_at || i.created_at))
+  );
+  const voterPublishedDate = safeDate(voterStats?.published_date);
 
-  const freshestHomeDate = [
+  const freshestHomeDate = maxDate([
     latestNewsDate,
     latestNoticeDate,
     latestProgramDate,
     latestGalleryDate,
-  ]
-    .filter((d): d is Date => Boolean(d))
-    .sort((a, b) => b.getTime() - a.getTime())[0];
-
-  const voterPublishedDate = safeDate(voterStats?.published_date);
+    latestIssueDate,
+    settingsUpdatedDate,
+  ]);
+  const fallbackStaticDate = settingsUpdatedDate ?? freshestHomeDate;
 
   const lastModByPath: Record<string, Date | undefined> = {
     "": freshestHomeDate,
     "/news": latestNewsDate,
     "/notices": latestNoticeDate,
-    "/programs": latestProgramDate,
+    "/programs": latestProgramDate ?? fallbackStaticDate,
     "/gallery": latestGalleryDate,
+    "/leaders": latestLeaderDate ?? fallbackStaticDate,
+    "/issues": latestIssueDate ?? fallbackStaticDate,
+    "/about": settingsUpdatedDate ?? fallbackStaticDate,
+    "/committee": settingsUpdatedDate ?? fallbackStaticDate,
+    "/contact": settingsUpdatedDate ?? fallbackStaticDate,
+    "/emergency": fallbackStaticDate,
+    "/join": fallbackStaticDate,
+    "/verify": fallbackStaticDate,
+    "/privacy": fallbackStaticDate,
     "/voters": voterPublishedDate,
     "/ward/17": voterPublishedDate,
     "/ward/18": voterPublishedDate,
