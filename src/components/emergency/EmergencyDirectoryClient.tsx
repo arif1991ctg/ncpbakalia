@@ -7,6 +7,7 @@ import {
   Building2,
   Check,
   Copy,
+  Droplets,
   Flame,
   HeartPulse,
   LifeBuoy,
@@ -449,6 +450,30 @@ export function EmergencyDirectoryClient() {
           })}
         </div>
       )}
+
+      {/* Cross-Link to Bakalia Emergency Blood Donor Network */}
+      <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/75 p-4 sm:flex-row sm:items-center sm:p-5">
+        <div className="space-y-0.5">
+          <p className="text-sm font-extrabold text-[#9F1239]">
+            {lang === "en"
+              ? "Need urgent blood or want to register as a donor in Bakalia?"
+              : "বাকলিয়ায় জরুরি রক্তের প্রয়োজন বা ডোনার হিসেবে যুক্ত হতে চান?"}
+          </p>
+          <p className="text-xs text-rose-900/80">
+            {lang === "en"
+              ? "Request emergency blood or join the privacy-safe donor network and 24/7 blood banks."
+              : "বাকলিয়া ও চট্টগ্রাম মেডিকেল অঞ্চলের স্বেচ্ছাসেবী ডোনার নেটওয়ার্ক ও ২৪/৭ ব্লাড ব্যাংক হটলাইন।"}
+          </p>
+        </div>
+        <Link
+          href="/blood"
+          prefetch={false}
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#C82834] px-4 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#B21F2A]"
+        >
+          <Droplets className="h-4 w-4" />
+          <span>{lang === "en" ? "Blood Donor Network" : "রক্তদান ও ডোনার নেটওয়ার্ক"}</span>
+        </Link>
+      </div>
 
       {/* Helpful Cross-Link to Bakalia Civic Issues */}
       <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-[#DBE7E1] bg-[#F5F9F7] p-4 sm:flex-row sm:items-center sm:p-5">

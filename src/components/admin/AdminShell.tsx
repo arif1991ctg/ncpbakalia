@@ -32,6 +32,7 @@ import {
   Landmark,
   Printer,
   Clock,
+  Droplets,
   ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
@@ -75,6 +76,7 @@ export function AdminShell({
     unreadMessagesCount: 0,
     pendingMembershipCount: 0,
     treasuryPendingCount: 0,
+    openBloodRequestsCount: 0,
   },
   emailDeliveryConfigured = false,
   children,
@@ -85,6 +87,7 @@ export function AdminShell({
     unreadMessagesCount: number;
     pendingMembershipCount?: number;
     treasuryPendingCount?: number;
+    openBloodRequestsCount?: number;
   };
   emailDeliveryConfigured?: boolean;
   children: React.ReactNode;
@@ -321,6 +324,18 @@ export function AdminShell({
           allowed: canMembership,
           badge: canMembership ? (badges.pendingMembershipCount ?? 0) : 0,
           badgeTone: "amber",
+        },
+        {
+          href: "/admin/blood",
+          label: isEn ? "Blood Network" : "রক্তদান নেটওয়ার্ক",
+          shortLabel: isEn ? "Blood" : "রক্তদান",
+          icon: Droplets,
+          allowed: isSuperAdmin || canMembership || canMessages,
+          badge:
+            isSuperAdmin || canMembership || canMessages
+              ? (badges.openBloodRequestsCount ?? 0)
+              : 0,
+          badgeTone: "red",
         },
         {
           href: "/admin/members",

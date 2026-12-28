@@ -141,6 +141,13 @@ export async function SiteFooter() {
                     <T bn="জরুরি সেবা" en="Emergency" />
                   </Link>
                   <Link
+                    href="/blood"
+                    prefetch={false}
+                    className="rounded-md border border-rose-300/45 bg-rose-600/25 px-2 py-0.5 font-bold text-rose-100"
+                  >
+                    <T bn="রক্তদান" en="Blood" />
+                  </Link>
+                  <Link
                     href="/contact"
                     prefetch={false}
                     className="rounded-md bg-white px-2 py-0.5 font-bold text-[#033F2D]"
@@ -295,6 +302,13 @@ export async function SiteFooter() {
                       className="rounded-lg border border-rose-300/35 bg-rose-500/20 px-2.5 py-1 font-bold text-rose-100 transition hover:bg-rose-500/30"
                     >
                       <T bn="জরুরি সেবা" en="Emergency" />
+                    </Link>
+                    <Link
+                      href="/blood"
+                      prefetch={false}
+                      className="rounded-lg border border-rose-300/45 bg-rose-600/25 px-2.5 py-1 font-bold text-rose-100 transition hover:bg-rose-600/35"
+                    >
+                      <T bn="রক্তদান" en="Blood" />
                     </Link>
                     <Link
                       href="/contact"

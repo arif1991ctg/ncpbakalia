@@ -1,4 +1,6 @@
+import { validateBloodGroup } from "@/lib/blood/constants";
 import type {
+  BloodGroup,
   MembershipIdentityType,
   MembershipInterest,
   MembershipProfession,
@@ -266,6 +268,8 @@ export interface RawMembershipFormInput {
   ward?: unknown;
   profession?: unknown;
   interested_in?: unknown;
+  blood_group?: unknown;
+  wants_to_donate_blood?: unknown;
   previous_involvement?: unknown;
   motivation?: unknown;
   consent_accepted?: unknown;
@@ -291,6 +295,8 @@ export interface ValidatedMembershipInput {
   ward: MembershipWard;
   profession: MembershipProfession;
   interested_in: MembershipInterest;
+  blood_group: BloodGroup | null;
+  wants_to_donate_blood: boolean;
   previous_involvement: string | null;
   motivation: string | null;
   consent_accepted: true;
@@ -339,6 +345,10 @@ export function validateMembershipApplicationInput(
   const wardRaw = cleanStr(raw.ward, 20);
   const professionRaw = cleanStr(raw.profession, 40);
   const interestRaw = cleanStr(raw.interested_in, 60);
+  const bloodGroupRaw = cleanStr(raw.blood_group, 10);
+  const parsedBloodGroup = validateBloodGroup(bloodGroupRaw);
+  const wantsToDonateBlood =
+    Boolean(parsedBloodGroup) && raw.wants_to_donate_blood === true;
   const previousInvolvement = cleanStr(raw.previous_involvement, 600);
   const motivation = cleanStr(raw.motivation, 1000);
   const consentAccepted = raw.consent_accepted === true;
@@ -390,6 +400,10 @@ export function validateMembershipApplicationInput(
 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     fieldErrors.email = "সঠিক ইমেইল ঠিকানা লিখুন অথবা ঘরটি খালি রাখুন।";
+  }
+
+  if (bloodGroupRaw && !parsedBloodGroup) {
+    fieldErrors.blood_group = "সঠিক রক্তের গ্রুপ নির্বাচন করুন।";
   }
 
   if (presentAddress.length < 5) {
@@ -463,6 +477,8 @@ export function validateMembershipApplicationInput(
       ward: validWard!.value,
       profession: validProfession!.value,
       interested_in: validInterest!.value,
+      blood_group: parsedBloodGroup,
+      wants_to_donate_blood: wantsToDonateBlood,
       previous_involvement: previousInvolvement || null,
       motivation: motivation || null,
       consent_accepted: true,

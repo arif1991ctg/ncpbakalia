@@ -283,6 +283,25 @@ export interface MembershipEcSyncBackup {
   saved_by: string;
 }
 
+export type BloodGroup =
+  | "O+"
+  | "A+"
+  | "B+"
+  | "AB+"
+  | "O-"
+  | "A-"
+  | "B-"
+  | "AB-";
+
+export type BloodDonorSource = "volunteer" | "membership";
+export type BloodDonorStatus = "active" | "paused";
+export type BloodRequestUrgency = "critical" | "urgent" | "scheduled";
+export type BloodRequestStatus =
+  | "open"
+  | "coordinating"
+  | "fulfilled"
+  | "closed";
+
 export interface MembershipApplication {
   id: string;
   application_id: string;
@@ -306,6 +325,9 @@ export interface MembershipApplication {
   ward: MembershipWard;
   profession: MembershipProfession;
   interested_in: MembershipInterest;
+  blood_group?: BloodGroup | null;
+  wants_to_donate_blood?: boolean;
+  last_blood_donation_date?: string | null;
   previous_involvement: string | null;
   motivation: string | null;
   ec_verified?: boolean;
@@ -570,4 +592,92 @@ export interface TreasuryRosterPerson {
   ward: string;
   mobile: string | null;
   code: string | null;
+}
+
+export interface BloodDonorRecord {
+  id: string;
+  full_name: string;
+  blood_group: BloodGroup;
+  mobile: string;
+  mobile_normalized: string;
+  ward: MembershipWard;
+  area_name: string;
+  last_donation_date: string | null;
+  total_donations_recorded: number;
+  status: BloodDonorStatus;
+  source_note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BloodRequestRecord {
+  id: string;
+  tracking_id: string;
+  patient_issue: string;
+  blood_group: BloodGroup;
+  bags_needed: number;
+  urgency: BloodRequestUrgency;
+  hospital_name: string;
+  ward: MembershipWard;
+  area_name: string;
+  contact_name: string;
+  contact_mobile: string;
+  contact_mobile_normalized: string;
+  status: BloodRequestStatus;
+  coordinator_note: string | null;
+  handled_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  fulfilled_at: string | null;
+}
+
+export interface PublicBloodAppeal {
+  id: string;
+  tracking_id: string;
+  blood_group: BloodGroup;
+  bags_needed: number;
+  urgency: BloodRequestUrgency;
+  hospital_name: string;
+  ward: MembershipWard;
+  area_name: string;
+  status: BloodRequestStatus;
+  created_at: string;
+}
+
+export interface PublicBloodGroupStats {
+  blood_group: BloodGroup;
+  total_active: number;
+  eligible_now: number;
+  by_ward: Record<MembershipWard, { total: number; eligible: number }>;
+}
+
+export interface PublicBloodSummary {
+  totalActiveDonors: number;
+  totalEligibleNow: number;
+  totalRequests: number;
+  openRequestsCount: number;
+  fulfilledRequestsCount: number;
+  groups: PublicBloodGroupStats[];
+  recentOpenAppeals: PublicBloodAppeal[];
+}
+
+export interface AdminUnifiedBloodDonor {
+  key: string;
+  source: BloodDonorSource;
+  docId: string;
+  applicationId: string | null;
+  fullName: string;
+  bloodGroup: BloodGroup;
+  mobile: string;
+  mobileNormalized: string;
+  whatsappNumber: string | null;
+  ward: MembershipWard;
+  areaName: string;
+  lastDonationDate: string | null;
+  eligibleNow: boolean;
+  daysUntilEligible: number;
+  nextEligibleDate: string | null;
+  isPaused: boolean;
+  membershipApproved: boolean;
+  updatedAt: string;
 }

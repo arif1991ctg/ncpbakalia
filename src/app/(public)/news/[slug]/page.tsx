@@ -24,6 +24,7 @@ import { ShareButtons } from "@/components/news/ShareButtons";
 import { NewsCard } from "@/components/news/NewsCard";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { BilingualSeoCard } from "@/components/seo/BilingualSeoCard";
+import { renderArticleContentToHtml } from "@/lib/news/rich-content";
 import {
   ErrorStateCard,
   SectionSkeleton,
@@ -102,10 +103,7 @@ async function NewsArticleDetail({
     .slice(0, 3);
 
   const catStyle = getCategoryStyle(article.category);
-  const paragraphs = article.content
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const safeArticleHtml = renderArticleContentToHtml(article.content);
 
   const articleUrl = absoluteUrl(`/news/${encodeURIComponent(article.slug)}`);
   const articleJsonLd = {
@@ -251,17 +249,10 @@ async function NewsArticleDetail({
       )}
 
       {/* 5. Article Details Body */}
-      <div className="mt-7 space-y-5 text-base leading-[1.85] text-[#1A2823] sm:text-[17px]">
-        {paragraphs.length > 0 ? (
-          paragraphs.map((para, idx) => (
-            <p key={idx} className="whitespace-pre-line">
-              {para}
-            </p>
-          ))
-        ) : (
-          <p className="whitespace-pre-line">{article.content}</p>
-        )}
-      </div>
+      <div
+        className="ncp-article-content mt-7"
+        dangerouslySetInnerHTML={{ __html: safeArticleHtml }}
+      />
 
       {/* Bilingual Topic Tags & Global Reference */}
       <div className="mt-8">

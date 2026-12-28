@@ -124,7 +124,11 @@ export function getDayMonthPartsBn(dateInput: string | Date): {
 }
 
 export function estimateReadingTimeBn(text: string): string {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const plain = text
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z0-9#]+;/gi, " ")
+    .trim();
+  const words = plain.split(/\s+/).filter(Boolean).length;
   const minutes = Math.max(1, Math.ceil(words / 180));
   return `${toBengaliDigits(minutes)} মিনিট পাঠ`;
 }

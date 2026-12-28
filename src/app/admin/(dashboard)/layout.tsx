@@ -27,6 +27,9 @@ async function AuthenticatedAdminShell({
       includeMessages: hasPermission(session.profile, "messages"),
       includeMembership: hasPermission(session.profile, "membership"),
       includeTreasuryApproval: false,
+      includeBlood:
+        hasPermission(session.profile, "membership") ||
+        hasPermission(session.profile, "messages"),
     }),
     getEmailDeliveryStatus(db),
   ]);

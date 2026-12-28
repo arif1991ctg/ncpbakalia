@@ -461,6 +461,7 @@ export async function getAdminShellBadges(options: {
   includeMessages: boolean;
   includeMembership?: boolean;
   includeTreasuryApproval?: boolean;
+  includeBlood?: boolean;
 }): Promise<{
   pendingCount: number;
   pendingContentCount: number;
@@ -468,6 +469,7 @@ export async function getAdminShellBadges(options: {
   unreadMessagesCount: number;
   pendingMembershipCount: number;
   treasuryPendingCount: number;
+  openBloodRequestsCount: number;
 }> {
   if (!getFirebaseAdminConfig().isConfigured) {
     return {
@@ -477,6 +479,7 @@ export async function getAdminShellBadges(options: {
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
       treasuryPendingCount: 0,
+      openBloodRequestsCount: 0,
     };
   }
   const db = getAdminFirestore();
@@ -488,6 +491,7 @@ export async function getAdminShellBadges(options: {
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
       treasuryPendingCount: 0,
+      openBloodRequestsCount: 0,
     };
   }
 
@@ -527,18 +531,29 @@ export async function getAdminShellBadges(options: {
           .then((s) => Number(s.data().count ?? 0))
       : Promise.resolve(0);
 
+    const bloodPromise = options.includeBlood
+      ? db
+          .collection("blood_requests")
+          .where("status", "in", ["open", "coordinating"])
+          .count()
+          .get()
+          .then((s) => Number(s.data().count ?? 0))
+      : Promise.resolve(0);
+
     const [
       pendingContentCount,
       pendingAuthCount,
       unreadMessagesCount,
       pendingMembershipCount,
       treasuryPendingCount,
+      openBloodRequestsCount,
     ] = await Promise.all([
       pendingContentPromise,
       pendingAuthPromise,
       messagesPromise,
       membershipPromise,
       treasuryPromise,
+      bloodPromise,
     ]);
 
     return {
@@ -548,6 +563,7 @@ export async function getAdminShellBadges(options: {
       unreadMessagesCount,
       pendingMembershipCount,
       treasuryPendingCount,
+      openBloodRequestsCount,
     };
   } catch {
     return {
@@ -557,6 +573,7 @@ export async function getAdminShellBadges(options: {
       unreadMessagesCount: 0,
       pendingMembershipCount: 0,
       treasuryPendingCount: 0,
+      openBloodRequestsCount: 0,
     };
   }
 }

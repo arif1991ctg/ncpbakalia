@@ -20,6 +20,7 @@ import {
 import { EmptyStateCard } from "@/components/ui/StateBlocks";
 import { getCategoryStyle, toBengaliDigits } from "@/lib/utils/bengali";
 import { buildActiveCategoryGroups } from "@/lib/utils/news";
+import { stripHtmlToPlainText } from "@/lib/news/rich-content";
 
 const PAGE_STEP = 12;
 const INITIAL_CATEGORY_SECTIONS = 5;
@@ -95,7 +96,7 @@ export function NewsDirectoryClient({
       return (
         item.title.toLowerCase().includes(q) ||
         item.excerpt.toLowerCase().includes(q) ||
-        item.content.toLowerCase().includes(q) ||
+        stripHtmlToPlainText(item.content).toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         (item.seo_title_en ?? "").toLowerCase().includes(q) ||
         (item.seo_description_en ?? "").toLowerCase().includes(q) ||

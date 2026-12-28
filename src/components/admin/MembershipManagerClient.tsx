@@ -815,6 +815,8 @@ export function MembershipManagerClient({
       "Present Address",
       "Profession",
       "Interested In",
+      "Blood Group",
+      "Blood Donor Network",
       "Photo URL",
       "Status",
       "Admin Notes",
@@ -841,6 +843,8 @@ export function MembershipManagerClient({
           r.present_address,
           r.profession,
           r.interested_in,
+          r.blood_group ?? "",
+          r.wants_to_donate_blood ? "Yes" : "No",
           r.photo_url ?? "",
           r.status,
           r.admin_notes ?? "",
@@ -1311,6 +1315,12 @@ export function MembershipManagerClient({
                                 {getProfessionLabelBn(app.profession)}
                               </div>
                               <div>{getInterestLabelBn(app.interested_in)}</div>
+                              {app.blood_group && (
+                                <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-[#B21F2A]">
+                                  রক্ত: {app.blood_group}
+                                  {app.wants_to_donate_blood ? " • ডোনার" : ""}
+                                </span>
+                              )}
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -1864,6 +1874,20 @@ export function MembershipManagerClient({
                   </span>
                   <span className="font-bold text-[#0D1B16]">
                     {getInterestLabelBn(selectedApp.interested_in)}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500">
+                    রক্তের গ্রুপ:{" "}
+                  </span>
+                  <span className="font-bold text-[#B21F2A]">
+                    {selectedApp.blood_group
+                      ? `${selectedApp.blood_group}${
+                          selectedApp.wants_to_donate_blood
+                            ? " (জরুরি ডোনার নেটওয়ার্কে যুক্ত)"
+                            : ""
+                        }`
+                      : "উল্লেখ নেই"}
                   </span>
                 </div>
                 {selectedApp.previous_involvement && (

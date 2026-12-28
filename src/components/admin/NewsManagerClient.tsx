@@ -26,6 +26,8 @@ import {
   upsertNewsAction,
 } from "@/app/actions/admin";
 import { ImageUploadField } from "@/components/admin/ImageUploadField";
+import { RichNewsEditor } from "@/components/admin/RichNewsEditor";
+import { stripHtmlToPlainText } from "@/lib/news/rich-content";
 import {
   PhotocardGeneratorModal,
   type PhotocardPayload,
@@ -82,6 +84,7 @@ export function NewsManagerClient({
   const { isUrlInTicker, applyTickerOverride } =
     useActiveTickerUrls(activeTickerUrls);
   const [editingOpen, setEditingOpen] = useState(false);
+  const [editorSessionKey, setEditorSessionKey] = useState(0);
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
   const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
   const [customAddedCategories, setCustomAddedCategories] = useState<string[]>([]);
@@ -114,6 +117,7 @@ export function NewsManagerClient({
 
   const openCreate = () => {
     setForm(EMPTY_FORM(defaultAuthor));
+    setEditorSessionKey((k) => k + 1);
     setManualCategoryMode(false);
     setFeedback(null);
     setEditingOpen(true);
@@ -132,6 +136,7 @@ export function NewsManagerClient({
       is_published: article.is_published,
       author_name: article.author_name,
     });
+    setEditorSessionKey((k) => k + 1);
     setManualCategoryMode(false);
     setFeedback(null);
     setEditingOpen(true);
@@ -144,6 +149,16 @@ export function NewsManagerClient({
       setFeedback({
         ok: false,
         msg: "অনুগ্রহ করে সংবাদের বিভাগ (Category) লিখুন বা নির্বাচন করুন।",
+      });
+      return;
+    }
+    const hasBodyContent =
+      stripHtmlToPlainText(form.content).length > 0 ||
+      /<img\b/i.test(form.content);
+    if (!hasBodyContent) {
+      setFeedback({
+        ok: false,
+        msg: "অনুগ্রহ করে বিস্তারিত সংবাদের মূল অংশ লিখুন।",
       });
       return;
     }
@@ -427,7 +442,7 @@ export function NewsManagerClient({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
         >
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-8">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-8">
             <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
               <h3 className="text-xl font-bold text-[#0D1B16]">
                 {form.id ? "সংবাদ সম্পাদনা করুন" : "নতুন সংবাদ তৈরি করুন"}
@@ -584,16 +599,13 @@ export function NewsManagerClient({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
+                <label className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm">
                   বিস্তারিত সংবাদ <span className="text-[#E63946]">*</span>
                 </label>
-                <textarea
-                  rows={7}
-                  required
+                <RichNewsEditor
                   value={form.content}
-                  onChange={(e) => setForm({ ...form, content: e.target.value })}
-                  placeholder="সম্পূর্ণ সংবাদ এখানে লিখুন..."
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
+                  syncKey={`${form.id ?? "new"}-${editorSessionKey}`}
+                  onChange={(html) => setForm((prev) => ({ ...prev, content: html }))}
                 />
               </div>
 

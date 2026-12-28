@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  Droplets,
   Loader2,
   MapPin,
   MessageCircle,
@@ -23,6 +24,7 @@ import {
 import { DEFAULT_SITE_URL } from "@/lib/seo/site";
 import { toBengaliDigits, formatBengaliDate } from "@/lib/utils/bengali";
 import { prepareImageBlob } from "@/lib/cloudinary/client-upload";
+import { BLOOD_GROUP_OPTIONS } from "@/lib/blood/constants";
 import {
   calculateAgeFromDob,
   getInterestLabelBn,
@@ -35,6 +37,7 @@ import {
   type RawMembershipFormInput,
 } from "@/lib/membership/validation";
 import type {
+  BloodGroup,
   MembershipIdentityType,
   MembershipInterest,
   MembershipProfession,
@@ -60,6 +63,8 @@ interface FormState {
   ward: MembershipWard | "";
   profession: MembershipProfession | "";
   interested_in: MembershipInterest | "";
+  blood_group: BloodGroup | "";
+  wants_to_donate_blood: boolean;
   consent_accepted: boolean;
   website_url: string;
 }
@@ -81,6 +86,8 @@ const INITIAL_FORM: FormState = {
   ward: "",
   profession: "",
   interested_in: "General Membership",
+  blood_group: "",
+  wants_to_donate_blood: true,
   consent_accepted: false,
   website_url: "",
 };
@@ -363,6 +370,13 @@ export function MembershipFormClient() {
                 <span>আবেদন ট্র্যাক করুন</span>
               </Link>
               <Link
+                href="/blood"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-bold text-[#B21F2A] transition hover:bg-rose-100 sm:text-sm"
+              >
+                <Droplets className="h-4 w-4" />
+                <span>জরুরি রক্তদান নেটওয়ার্ক</span>
+              </Link>
+              <Link
                 href="/"
                 className="inline-flex items-center justify-center rounded-xl border border-[#D7E4DE] bg-white px-5 py-2.5 text-xs font-bold text-[#044532] transition hover:bg-[#F5F9F7] sm:text-sm"
               >
@@ -514,12 +528,23 @@ export function MembershipFormClient() {
                         : "—"}
                     </td>
                   </tr>
-                  <tr>
+                  <tr className="border-b border-slate-200">
                     <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
                       পরিচয়পত্র (NID/BRC)
                     </th>
                     <td className="px-3.5 py-2 text-slate-800">
                       {identityDisplay}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th className="bg-slate-50 px-3.5 py-2 text-left font-bold text-slate-700">
+                      রক্তের গ্রুপ
+                    </th>
+                    <td className="px-3.5 py-2 font-bold text-[#0D1B16]">
+                      {form.blood_group || "উল্লেখ নেই"}
+                      {form.blood_group && form.wants_to_donate_blood
+                        ? " (রক্তদাতা নেটওয়ার্কে যুক্ত)"
+                        : ""}
                     </td>
                   </tr>
                 </tbody>
@@ -859,10 +884,10 @@ export function MembershipFormClient() {
               <div>
                 <label
                   htmlFor="identity_type"
-                  className="mb-1 flex items-center justify-between text-xs font-bold text-[#0D1B16]"
+                  className="mb-1 block text-xs font-bold text-[#0D1B16]"
                 >
-                  <span>NID / জন্ম নিবন্ধন</span>
-                  <span className="font-normal text-slate-400">ঐচ্ছিক</span>
+                  NID / জন্ম নিবন্ধন{" "}
+                  <span className="font-normal text-slate-400">(ঐচ্ছিক)</span>
                 </label>
                 <select
                   id="identity_type"
@@ -875,7 +900,7 @@ export function MembershipFormClient() {
                   }
                   className={inputClass(false)}
                 >
-                  <option value="none">প্রযোজ্য নয় / বাদ দিন</option>
+                  <option value="none">নির্বাচন করুন</option>
                   <option value="nid">জাতীয় পরিচয়পত্র (NID)</option>
                   <option value="brc">জন্ম নিবন্ধন (BRC)</option>
                 </select>
@@ -905,6 +930,64 @@ export function MembershipFormClient() {
                       {fieldErrors.identity_number}
                     </p>
                   )}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="blood_group"
+                  className="mb-1 flex items-center gap-1.5 text-xs font-bold text-[#0D1B16]"
+                >
+                  <Droplets className="h-3.5 w-3.5 text-[#C82834]" />
+                  <span>
+                    রক্তের গ্রুপ{" "}
+                    <span className="font-normal text-slate-400">(ঐচ্ছিক)</span>
+                  </span>
+                </label>
+                <select
+                  id="blood_group"
+                  value={form.blood_group}
+                  onChange={(e) =>
+                    updateField("blood_group", e.target.value as BloodGroup | "")
+                  }
+                  className={inputClass(Boolean(fieldErrors.blood_group))}
+                >
+                  <option value="">নির্বাচন করুন</option>
+                  {BLOOD_GROUP_OPTIONS.map((bg) => (
+                    <option key={bg.value} value={bg.value}>
+                      {bg.label}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.blood_group && (
+                  <p className="mt-1 text-xs font-semibold text-[#C82834]">
+                    {fieldErrors.blood_group}
+                  </p>
+                )}
+              </div>
+
+              {form.blood_group && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 sm:col-span-2">
+                  <input
+                    id="wants_to_donate_blood"
+                    type="checkbox"
+                    checked={form.wants_to_donate_blood}
+                    onChange={(e) =>
+                      updateField("wants_to_donate_blood", e.target.checked)
+                    }
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#C82834]"
+                  />
+                  <label
+                    htmlFor="wants_to_donate_blood"
+                    className="cursor-pointer text-xs leading-snug text-rose-950"
+                  >
+                    <span className="font-bold">
+                      জরুরি রক্তদান নেটওয়ার্কে যুক্ত হতে চাই ({form.blood_group})
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-rose-900/75">
+                      প্রয়োজনে সমন্বয়ক যোগাযোগ করবেন — নম্বর পাবলিক ওয়েবসাইটে প্রকাশ হবে না।
+                    </span>
+                  </label>
                 </div>
               )}
             </div>

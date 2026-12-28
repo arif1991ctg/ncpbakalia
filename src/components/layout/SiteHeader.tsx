@@ -7,6 +7,7 @@ import {
   BarChart3,
   Bell,
   CalendarDays,
+  Droplets,
   FileSearch,
   Home,
   Images,
@@ -613,6 +614,28 @@ function MobileBarShell({
                   {lang === "en"
                     ? "Emergency Helplines (999 • Health • Power • Fire)"
                     : "জরুরি সেবা ও হেল্পলাইন (৯৯৯ • বিদ্যুৎ • স্বাস্থ্য • ফায়ার)"}
+                </span>
+              </Link>
+              <Link
+                href="/blood"
+                prefetch={false}
+                onClick={onCloseMenu}
+                className={`col-span-2 flex min-w-0 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-[12.5px] font-bold transition active:scale-[0.98] sm:col-span-3 ${
+                  activeHref("/blood")
+                    ? "border-white bg-white text-[#9F1239] shadow-sm"
+                    : "border-rose-300/40 bg-rose-600/25 text-white hover:bg-rose-600/35"
+                }`}
+              >
+                <Droplets
+                  className={`h-4 w-4 shrink-0 ${
+                    activeHref("/blood") ? "text-[#C82834]" : "text-rose-200"
+                  }`}
+                  strokeWidth={2.1}
+                />
+                <span className="truncate">
+                  {lang === "en"
+                    ? "Blood Donor Network & Urgent Requests"
+                    : "জরুরি রক্তদান ও ডোনার নেটওয়ার্ক"}
                 </span>
               </Link>
             </div>

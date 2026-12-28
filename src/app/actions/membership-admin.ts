@@ -137,8 +137,11 @@ export async function updateMembershipApplicationAction(input: {
     });
 
     updateTag("public-verify");
+    updateTag("public-blood");
     revalidatePath("/verify");
+    revalidatePath("/blood");
     revalidatePath("/admin/membership");
+    revalidatePath("/admin/blood");
     revalidatePath("/admin");
 
     return {
@@ -401,8 +404,11 @@ export async function deleteMembershipApplicationAction(
     });
 
     updateTag("public-verify");
+    updateTag("public-blood");
     revalidatePath("/verify");
+    revalidatePath("/blood");
     revalidatePath("/admin/membership");
+    revalidatePath("/admin/blood");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
 
@@ -491,8 +497,11 @@ export async function restoreMembershipApplicationAction(
     });
 
     updateTag("public-verify");
+    updateTag("public-blood");
     revalidatePath("/verify");
+    revalidatePath("/blood");
     revalidatePath("/admin/membership");
+    revalidatePath("/admin/blood");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
 
@@ -672,8 +681,11 @@ export async function applyVoterDetailsToMembershipAction(input: {
     });
 
     updateTag("public-verify");
+    updateTag("public-blood");
     revalidatePath("/verify");
+    revalidatePath("/blood");
     revalidatePath("/admin/membership");
+    revalidatePath("/admin/blood");
     revalidatePath(`/admin/membership-print/${input.docId}`);
     revalidatePath("/admin");
 
@@ -772,8 +784,11 @@ export async function rollbackVoterSyncAction(docId: string): Promise<{
     });
 
     updateTag("public-verify");
+    updateTag("public-blood");
     revalidatePath("/verify");
+    revalidatePath("/blood");
     revalidatePath("/admin/membership");
+    revalidatePath("/admin/blood");
     revalidatePath(`/admin/membership-print/${docId}`);
     revalidatePath("/admin");
 

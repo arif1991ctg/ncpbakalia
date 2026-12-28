@@ -57,6 +57,10 @@ import { createSlug, sanitizeCustomSlug } from "@/lib/utils/bengali";
 import { normalizeTickerLink } from "@/lib/utils/ticker";
 import { generateBilingualSeoMeta } from "@/lib/seo/bilingual-ai";
 import {
+  renderArticleContentToHtml,
+  stripHtmlToPlainText,
+} from "@/lib/news/rich-content";
+import {
   NEWS_CATEGORIES,
   type AdminRole,
   AuthorizationActionType,
@@ -686,9 +690,12 @@ export async function upsertNewsAction(payload: {
 
   const title = payload.title.trim();
   const excerpt = payload.excerpt.trim();
-  const content = payload.content.trim();
+  const rawContent = payload.content.trim();
+  const content = renderArticleContentToHtml(rawContent);
+  const plainBody = stripHtmlToPlainText(content);
+  const hasImageInBody = /<img\b/i.test(content);
   const category = (payload.category ?? "").trim().slice(0, 60);
-  if (!title || !excerpt || !content) {
+  if (!title || !excerpt || (!plainBody && !hasImageInBody)) {
     return {
       success: false,
       message: "শিরোনাম, সংক্ষিপ্ত বিবরণ এবং মূল সংবাদ অবশ্যই পূরণ করতে হবে।",
@@ -708,7 +715,7 @@ export async function upsertNewsAction(payload: {
     type: "news",
     title,
     summary: excerpt,
-    body: content,
+    body: plainBody || excerpt,
     category,
   });
   const suffix = Date.now().toString(36).slice(-4);
