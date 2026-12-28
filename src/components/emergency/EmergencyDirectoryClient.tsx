@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
+import { EmergencyNearbySection } from "@/components/emergency/EmergencyNearbySection";
 
 type EmergencyCategoryId =
   | "all"
@@ -319,6 +320,9 @@ export function EmergencyDirectoryClient() {
           </a>
         ))}
       </div>
+
+      {/* Hybrid Live Location & Ward Emergency Nearby Directory */}
+      <EmergencyNearbySection />
 
       {/* Search + Category Filter Bar */}
       <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-[#F5F9F7] p-3.5 sm:p-4">
