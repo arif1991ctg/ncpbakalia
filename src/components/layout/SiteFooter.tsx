@@ -349,6 +349,14 @@ export async function SiteFooter() {
                 <T bn="গোপনীয়তা নীতি" en="Privacy Policy" />
               </Link>
               <span>•</span>
+              <Link
+                href="/terms"
+                prefetch={false}
+                className="underline-offset-4 transition hover:text-white hover:underline"
+              >
+                <T bn="শর্তাবলি" en="Terms" />
+              </Link>
+              <span>•</span>
               <a
                 href={`https://${website.replace(/^https?:\/\//, "")}`}
                 target="_blank"

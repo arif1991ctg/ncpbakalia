@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Lock, ShieldCheck, UserCheck } from "lucide-react";
+import { ArrowLeft, Cookie, Droplets, Lock, ShieldCheck, UserCheck } from "lucide-react";
 import { PageBanner } from "@/components/layout/PageBanner";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
 import { buildBreadcrumbJsonLd } from "@/lib/seo/schema";
@@ -13,10 +13,16 @@ export async function generateMetadata(): Promise<Metadata> {
   return buildPageMetadata({
     title: "গোপনীয়তা নীতি (Privacy Policy)",
     description:
-      "জাতীয় নাগরিক পার্টি (এনসিপি) বাকলিয়া থানা কমিটির ডিজিটাল পোর্টাল ও সদস্যপদ আবেদনের তথ্য সংগ্রহ, ব্যবহার ও সংরক্ষণ নীতিমালা।",
+      "ncpbakalia.site-এর তথ্য সংগ্রহ, NID/সদস্যপদ সুরক্ষা, কুকি (Cookies), Google AdSense তৃতীয় পক্ষের বিজ্ঞাপন নীতিমালা এবং ব্যবহারকারীর অধিকার।",
     path: "/privacy",
     image: heroImg,
     imageAlt: "গোপনীয়তা নীতি — এনসিপি বাকলিয়া থানা কমিটি",
+    keywords: [
+      "Privacy Policy",
+      "গোপনীয়তা নীতি",
+      "ncpbakalia privacy",
+      "Google AdSense cookie policy",
+    ],
   });
 }
 
@@ -115,9 +121,101 @@ export default function PrivacyPolicyPage() {
                   মাধ্যমে অনুরোধ জানাতে পারবেন।
                 </p>
               </div>
+
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#004D38] sm:text-lg">
+                  <Droplets className="h-4 w-4 text-[#C82834]" />
+                  <span>৫. জরুরি রক্তদান ও নাগরিক সেবা তথ্যের গোপনীয়তা</span>
+                </h2>
+                <p className="mt-1.5">
+                  <Link href="/blood" className="font-bold text-[#006A4E] underline">
+                    জরুরি রক্তদান নেটওয়ার্ক
+                  </Link>{" "}
+                  ও{" "}
+                  <Link href="/issues" className="font-bold text-[#006A4E] underline">
+                    নাগরিক সমস্যা বোর্ডে
+                  </Link>{" "}
+                  সংগৃহীত ব্যক্তিগত মোবাইল নম্বর ও যোগাযোগের তথ্য পাবলিক ওয়েবসাইটে
+                  কখনো প্রকাশ করা হয় না; এগুলো শুধুমাত্র অনুমোদিত সমন্বয়কদের জরুরি
+                  সহায়তা সমন্বয়ের জন্য সংরক্ষিত থাকে।
+                </p>
+              </div>
+
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#004D38] sm:text-lg">
+                  <Cookie className="h-4 w-4 text-[#006A4E]" />
+                  <span>৬. কুকি (Cookies), অ্যানালিটিক্স ও Google AdSense বিজ্ঞাপন নীতিমালা</span>
+                </h2>
+                <div className="mt-1.5 space-y-2">
+                  <p>
+                    ওয়েবসাইটের স্বাভাবিক কার্যকারিতা (যেমন: ভাষা পছন্দ বাংলা/ইংরেজি,
+                    সেশন নিরাপত্তা ও ভিজিটর পরিসংখ্যান) বজায় রাখতে কুকি ও লোকাল স্টোরেজ
+                    ব্যবহৃত হয়।
+                  </p>
+                  <p>
+                    এই ওয়েবসাইটে <strong>Google AdSense</strong>-এর মাধ্যমে তৃতীয়
+                    পক্ষের বিজ্ঞাপন প্রদর্শিত হতে পারে। Google সহ তৃতীয় পক্ষের বিজ্ঞাপন
+                    সরবরাহকারীরা ব্যবহারকারীর এই ওয়েবসাইট বা ইন্টারনেটের অন্যান্য ওয়েবসাইট
+                    ভিজিটের ইতিহাসের ওপর ভিত্তি করে প্রাসঙ্গিক বিজ্ঞাপন দেখাতে কুকি
+                    (যেমন: Google বিজ্ঞাপন ও DoubleClick কুকি) ব্যবহার করে।
+                  </p>
+                  <p>
+                    ব্যবহারকারীরা চাইলে{" "}
+                    <a
+                      href="https://myadcenter.google.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-[#006A4E] underline"
+                    >
+                      Google Ads Settings (My Ad Center)
+                    </a>{" "}
+                    ভিজিট করে ব্যক্তিগতকৃত (Personalized) বিজ্ঞাপন বন্ধ করতে পারেন অথবা{" "}
+                    <a
+                      href="https://policies.google.com/technologies/ads"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-[#006A4E] underline"
+                    >
+                      Google Advertising Policy
+                    </a>{" "}
+                    দেখতে পারেন। এছাড়া আপনার ব্রাউজারের সেটিংস থেকেও যেকোনো সময় কুকি
+                    নিয়ন্ত্রণ বা মুছে ফেলতে পারবেন।
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-base font-extrabold text-[#004D38] sm:text-lg">
+                  ৭. ব্যবহারের শর্তাবলি ও যোগাযোগ
+                </h2>
+                <p className="mt-1.5">
+                  ওয়েবসাইট ব্যবহার সংক্রান্ত বিস্তারিত নিয়মাবলি ও দায়মুক্তির জন্য{" "}
+                  <Link href="/terms" className="font-bold text-[#006A4E] underline">
+                    ব্যবহারের শর্তাবলি (Terms of Use)
+                  </Link>{" "}
+                  পাতাটি দেখুন। নীতিমালা সংক্রান্ত যেকোনো প্রশ্নে{" "}
+                  <a
+                    href="mailto:ncpbakalia@gmail.com"
+                    className="font-bold text-[#006A4E] underline"
+                  >
+                    ncpbakalia@gmail.com
+                  </a>{" "}
+                  ঠিকানায় বা{" "}
+                  <Link href="/contact" className="font-bold text-[#006A4E] underline">
+                    যোগাযোগ পাতায়
+                  </Link>{" "}
+                  ইমেইল করতে পারেন।
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4">
+              <Link
+                href="/terms"
+                className="inline-flex items-center rounded-xl border border-[#DBE7E1] px-5 py-2.5 text-xs font-bold text-[#004D38] transition hover:bg-[#F4F8F6] sm:text-sm"
+              >
+                ব্যবহারের শর্তাবলি দেখুন
+              </Link>
               <Link
                 href="/join"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#004D38] sm:text-sm"
