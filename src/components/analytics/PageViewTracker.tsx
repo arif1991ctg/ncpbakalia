@@ -47,6 +47,17 @@ export function PageViewTracker({
   const trackedRef = useRef<string | null>(null);
 
   useEffect(() => {
+    // Skip automated headless browsers (Playwright, Puppeteer, Selenium fake traffic)
+    if (typeof navigator !== "undefined" && navigator.webdriver) {
+      return;
+    }
+    if (
+      typeof document !== "undefined" &&
+      (document as Document & { prerendering?: boolean }).prerendering
+    ) {
+      return;
+    }
+
     const key = `${pagePath}|${newsId ?? ""}`;
     if (trackedRef.current === key) return;
     trackedRef.current = key;
@@ -58,6 +69,12 @@ export function PageViewTracker({
     }
 
     const run = () => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
       markClientTracked(pagePath, Date.now());
 
       let utmSource: string | undefined;

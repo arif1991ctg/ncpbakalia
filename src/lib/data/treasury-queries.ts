@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import {
@@ -293,11 +294,77 @@ export interface TreasuryOverviewSnapshot {
   recentTransactions: TreasuryTransaction[];
 }
 
-export async function getAdminTreasuryOverviewSnapshot(): Promise<TreasuryOverviewSnapshot> {
-  const bundle = await getAdminTreasuryBundle();
-  const currentMonthKey = getCurrentMonthKey();
+async function readCachedTreasuryOverviewSnapshot(
+  currentMonthKey: string
+): Promise<TreasuryOverviewSnapshot> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("admin-treasury");
 
-  const totalBalance = bundle.accounts.reduce(
+  if (!getFirebaseAdminConfig().isConfigured) {
+    return {
+      isConfigured: false,
+      totalBalance: 0,
+      currentMonthKey,
+      monthIncome: 0,
+      monthExpense: 0,
+      totalPostedIncome: 0,
+      totalPostedExpense: 0,
+      pendingApprovalCount: 0,
+      pendingApprovalAmount: 0,
+      activeRosterCount: 0,
+      paidCurrentMonthCount: 0,
+      accounts: [],
+      recentTransactions: [],
+    };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return {
+      isConfigured: false,
+      totalBalance: 0,
+      currentMonthKey,
+      monthIncome: 0,
+      monthExpense: 0,
+      totalPostedIncome: 0,
+      totalPostedExpense: 0,
+      pendingApprovalCount: 0,
+      pendingApprovalAmount: 0,
+      activeRosterCount: 0,
+      paidCurrentMonthCount: 0,
+      accounts: [],
+      recentTransactions: [],
+    };
+  }
+
+  const [acctSnap, txSnap, activeLeadersCountSnap, approvedMembersCountSnap] =
+    await Promise.all([
+      db.collection("treasury_accounts").get(),
+      db.collection("treasury_transactions").limit(250).get(),
+      db.collection("committee_members").where("is_active", "==", true).count().get(),
+      db
+        .collection("membership_applications")
+        .where("status", "==", "approved")
+        .count()
+        .get(),
+    ]);
+
+  const accounts: TreasuryAccount[] = acctSnap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<TreasuryAccount, "id">),
+    }))
+    .sort((a, b) => (a.display_order || 99) - (b.display_order || 99));
+
+  const transactions: TreasuryTransaction[] = txSnap.docs
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<TreasuryTransaction, "id">),
+    }))
+    .sort(sortTransactionsDesc);
+
+  const totalBalance = accounts.reduce(
     (sum, a) => sum + Number(a.current_balance ?? 0),
     0
   );
@@ -308,7 +375,7 @@ export async function getAdminTreasuryOverviewSnapshot(): Promise<TreasuryOvervi
   let pendingApprovalAmount = 0;
   const paidSet = new Set<string>();
 
-  for (const tx of bundle.transactions) {
+  for (const tx of transactions) {
     if (tx.status === "pending_approval") {
       pendingApprovalCount += 1;
       pendingApprovalAmount += Number(tx.amount ?? 0);
@@ -334,7 +401,7 @@ export async function getAdminTreasuryOverviewSnapshot(): Promise<TreasuryOvervi
   }
 
   return {
-    isConfigured: bundle.isConfigured,
+    isConfigured: true,
     totalBalance,
     currentMonthKey,
     monthIncome: monthTotals.income,
@@ -343,11 +410,18 @@ export async function getAdminTreasuryOverviewSnapshot(): Promise<TreasuryOvervi
     totalPostedExpense: allTotals.expense,
     pendingApprovalCount,
     pendingApprovalAmount,
-    activeRosterCount: bundle.roster.length,
+    activeRosterCount:
+      Number(activeLeadersCountSnap.data().count ?? 0) +
+      Number(approvedMembersCountSnap.data().count ?? 0),
     paidCurrentMonthCount: paidSet.size,
-    accounts: bundle.accounts,
-    recentTransactions: bundle.transactions.slice(0, 8),
+    accounts,
+    recentTransactions: transactions.slice(0, 8),
   };
+}
+
+export async function getAdminTreasuryOverviewSnapshot(): Promise<TreasuryOverviewSnapshot> {
+  const currentMonthKey = getCurrentMonthKey();
+  return readCachedTreasuryOverviewSnapshot(currentMonthKey);
 }
 
 export async function getTreasuryTransactionById(

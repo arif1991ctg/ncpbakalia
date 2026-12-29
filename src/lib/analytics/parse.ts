@@ -134,17 +134,17 @@ const COUNTRY_NAMES: Record<string, string> = {
 };
 
 const BOT_REGEX =
-  /bot|crawler|spider|slurp|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|discordbot|bingpreview|googlebot|duckduckbot|yandex|baiduspider|semrush|ahrefs|mj12bot|headlesschrome|lighthouse|curl\/|wget\/|python-requests|go-http-client|uptime/i;
+  /bot|crawler|spider|slurp|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|discordbot|bingpreview|googlebot|duckduckbot|yandex|baiduspider|semrush|ahrefs|mj12bot|headlesschrome|lighthouse|curl\/|wget\/|python-requests|python-urllib|aiohttp|httpx|axios\/|node-fetch|undici|okhttp|scrapy|phantomjs|playwright|puppeteer|selenium|postmanruntime|insomnia|httpie|gptbot|claudebot|oai-searchbot|bytespider|petalbot|amazonbot|applebot|dataprovider|censys|zgrab|nikto|nmap|masscan|check_http|go-http-client|uptime/i;
 
 export function parseUserAgent(rawUa: string | null | undefined): ParsedUserAgent {
   const ua = (rawUa ?? "").trim();
   if (!ua) {
     return {
-      deviceType: "desktop",
-      deviceLabel: "অজানা ডিভাইস",
+      deviceType: "bot",
+      deviceLabel: "অজ্ঞাত বট / স্ক্রিপ্ট",
       os: "অজানা",
-      browser: "অজানা",
-      isBot: false,
+      browser: "Bot",
+      isBot: true,
     };
   }
 

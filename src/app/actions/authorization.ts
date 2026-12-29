@@ -38,6 +38,9 @@ function invalidateAllPublic() {
 }
 
 function revalidateAllAdmin() {
+  updateTag("admin-badges");
+  updateTag("admin-summary");
+  updateTag("admin-treasury");
   revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   revalidatePath("/admin/membership");

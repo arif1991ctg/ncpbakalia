@@ -31,6 +31,7 @@ function getDhakaTodayIso(): string {
 
 function revalidateBloodRoutes() {
   updateTag("public-blood");
+  updateTag("admin-badges");
   revalidatePath("/blood");
   revalidatePath("/admin/blood");
   revalidatePath("/admin", "layout");

@@ -17,10 +17,15 @@ import {
 // Layer 2: Lightweight in-memory guards per warm server instance (0 Firestore quota on hits!)
 const MAX_CACHE_ENTRIES = 2500;
 const IP_RATE_WINDOW_MS = 60 * 1000;
-const IP_MAX_EVENTS_PER_WINDOW = 15;
+const IP_MAX_EVENTS_PER_WINDOW = 8;
+const INSTANCE_MAX_WRITES_PER_WINDOW = 60;
+const INSTANCE_MAX_COOKIELESS_PER_WINDOW = 25;
+const QUOTA_COOLDOWN_MS = 10 * 60 * 1000;
 
 const recentPageHits = new Map<string, number>();
 const ipRateBuckets = new Map<string, { count: number; resetAt: number }>();
+let instanceWriteBucket = { writes: 0, cookielessNew: 0, resetAt: 0 };
+let quotaBlockedUntilMs = 0;
 
 function pruneMapIfLarge<K, V>(map: Map<K, V>, shouldDelete: (val: V) => boolean) {
   if (map.size < MAX_CACHE_ENTRIES) return;
@@ -53,10 +58,38 @@ function isInMemoryCooldown(dedupKey: string, nowMs: number): boolean {
   return false;
 }
 
+function isBurstShieldTriggered(hasCookie: boolean, nowMs: number): boolean {
+  if (nowMs < quotaBlockedUntilMs) return true;
+  if (instanceWriteBucket.resetAt <= nowMs) {
+    instanceWriteBucket = {
+      writes: 0,
+      cookielessNew: 0,
+      resetAt: nowMs + IP_RATE_WINDOW_MS,
+    };
+  }
+  if (instanceWriteBucket.writes >= INSTANCE_MAX_WRITES_PER_WINDOW) {
+    return true;
+  }
+  if (
+    !hasCookie &&
+    instanceWriteBucket.cookielessNew >= INSTANCE_MAX_COOKIELESS_PER_WINDOW
+  ) {
+    return true;
+  }
+  instanceWriteBucket.writes += 1;
+  if (!hasCookie) instanceWriteBucket.cookielessNew += 1;
+  return false;
+}
+
 function isSameOriginRequest(headers: Headers): boolean {
   const origin = headers.get("origin");
-  if (!origin) return true; // Some privacy browsers omit Origin on same-origin POST
+  const secFetchSite = headers.get("sec-fetch-site")?.toLowerCase();
   const host = headers.get("x-forwarded-host") || headers.get("host");
+
+  if (!origin) {
+    // Modern browsers send sec-fetch-site on same-origin POST; raw fake-traffic scripts omit both
+    return secFetchSite === "same-origin";
+  }
   if (!host) return true;
   try {
     const originHost = new URL(origin).host.toLowerCase();
@@ -122,10 +155,17 @@ export async function POST(request: Request) {
       : null;
 
   const rawUa = (headers.get("user-agent") ?? "").slice(0, 500);
+  const secChUa = (headers.get("sec-ch-ua") ?? "").toLowerCase();
+  const acceptLang = (headers.get("accept-language") ?? "").trim();
   const parsedUa = parseUserAgent(rawUa);
 
-  // Layer 3: Drop bots/crawlers BEFORE touching Firestore to protect free-tier daily quota
-  if (parsedUa.isBot) {
+  // Layer 3: Drop bots, headless browsers, and headerless/wildcard fake traffic BEFORE touching Firestore
+  if (
+    parsedUa.isBot ||
+    secChUa.includes("headless") ||
+    !acceptLang ||
+    acceptLang === "*"
+  ) {
     return NextResponse.json({ ok: true, skipped: "bot" });
   }
 
@@ -161,6 +201,11 @@ export async function POST(request: Request) {
       skipped: "cooldown",
       isRefresh: true,
     });
+  }
+
+  // Global per-instance burst & quota shield to protect Spark daily write limits
+  if (isBurstShieldTriggered(Boolean(existingVid), nowMs)) {
+    return NextResponse.json({ ok: true, skipped: "burst_shield" });
   }
 
   const db = getAdminFirestore();
@@ -263,7 +308,11 @@ export async function POST(request: Request) {
         const withinWindow = !Number.isNaN(lastMs) && nowMs - lastMs < REFRESH_WINDOW_MS;
         isRefreshHit = withinWindow;
         if (withinWindow) {
-          // Cold-start safety: record refresh count on session only, skip aggregate writes below!
+          // On cold starts inside 5 minutes, skip even the session write to save quota on rapid F5s
+          if (nowMs - lastMs < 5 * 60 * 1000) {
+            return;
+          }
+          // Otherwise record refresh count on session only, skip aggregate writes below!
           pages[existingIdx] = {
             ...entry,
             refreshes: (entry.refreshes ?? 0) + 1,
@@ -390,7 +439,11 @@ export async function POST(request: Request) {
 
       await Promise.all(writes);
     }
-  } catch {
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("RESOURCE_EXHAUSTED") || msg.includes("Quota exceeded")) {
+      quotaBlockedUntilMs = Date.now() + QUOTA_COOLDOWN_MS;
+    }
     // Non-fatal analytics error
     return NextResponse.json({ ok: false }, { status: 200 });
   }

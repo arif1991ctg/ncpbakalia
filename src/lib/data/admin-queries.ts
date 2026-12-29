@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
@@ -22,11 +22,23 @@ import {
   TickerMessage,
 } from "@/types/database";
 
+const ADMIN_SHORT_CACHE = {
+  stale: 30,
+  revalidate: 60,
+  expire: 3600,
+};
+
 function sortDescDate(a: string | null | undefined, b: string | null | undefined) {
   return (b ?? "").localeCompare(a ?? "");
 }
 
-export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
+async function readCachedAdminAnalyticsSummary(
+  last7Dates: string[]
+): Promise<AnalyticsSummary> {
+  "use cache";
+  cacheLife(ADMIN_SHORT_CACHE);
+  cacheTag("admin-summary");
+
   const empty: AnalyticsSummary = {
     totalViews: 0,
     recent7DaysViews: 0,
@@ -45,14 +57,8 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
     categoryCounts: [],
   };
 
-  if (!getFirebaseAdminConfig().isConfigured) return empty;
   const db = getAdminFirestore();
   if (!db) return empty;
-
-  const last7Dates = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
 
   const [
     totalsSnap,
@@ -149,6 +155,36 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
       count,
     })),
   };
+}
+
+export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
+  const empty: AnalyticsSummary = {
+    totalViews: 0,
+    recent7DaysViews: 0,
+    dailyViews: [],
+    totalNews: 0,
+    publishedNews: 0,
+    totalMembers: 0,
+    totalNotices: 0,
+    totalPrograms: 0,
+    totalGallery: 0,
+    unreadMessages: 0,
+    pendingMembershipApplications: 0,
+    totalMembershipApplications: 0,
+    topNews: [],
+    topPages: [],
+    categoryCounts: [],
+  };
+  if (!getFirebaseAdminConfig().isConfigured) return empty;
+  const last7Dates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  });
+  try {
+    return await readCachedAdminAnalyticsSummary(last7Dates);
+  } catch {
+    return empty;
+  }
 }
 
 export async function getAdminNewsList(): Promise<NewsArticle[]> {
@@ -340,10 +376,13 @@ export async function getAdminProfilesList(options?: {
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
 }
 
-export const getPendingApprovalsList = cache(
-  async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
-    const db = getAdminFirestore();
-    if (!db) return [];
+export async function getPendingApprovalsList(): Promise<PendingReviewItem[]> {
+  "use cache";
+  cacheLife(ADMIN_SHORT_CACHE);
+  cacheTag("admin-badges");
+
+  const db = getAdminFirestore();
+  if (!db) return [];
 
     const [newsSnap, noticesSnap, programsSnap, tickerSnap, gallerySnap] =
       await Promise.all([
@@ -453,8 +492,110 @@ export const getPendingApprovalsList = cache(
     }
 
     return items.sort((a, b) => sortDescDate(a.createdAt, b.createdAt));
+}
+
+async function readCachedAdminShellBadges(
+  includePending: boolean,
+  includeMessages: boolean,
+  includeMembership: boolean,
+  includeTreasuryApproval: boolean,
+  includeBlood: boolean
+): Promise<{
+  pendingCount: number;
+  pendingContentCount: number;
+  pendingAuthCount: number;
+  unreadMessagesCount: number;
+  pendingMembershipCount: number;
+  treasuryPendingCount: number;
+  openBloodRequestsCount: number;
+}> {
+  "use cache";
+  cacheLife(ADMIN_SHORT_CACHE);
+  cacheTag("admin-badges");
+
+  const db = getAdminFirestore();
+  if (!db) {
+    return {
+      pendingCount: 0,
+      pendingContentCount: 0,
+      pendingAuthCount: 0,
+      unreadMessagesCount: 0,
+      pendingMembershipCount: 0,
+      treasuryPendingCount: 0,
+      openBloodRequestsCount: 0,
+    };
   }
-);
+
+  const pendingContentPromise = includePending
+    ? getPendingApprovalsList().then((items) => items.length)
+    : Promise.resolve(0);
+
+  const pendingAuthPromise = includePending
+    ? getPendingAuthorizationRequests().then((items) => items.length)
+    : Promise.resolve(0);
+
+  const messagesPromise = includeMessages
+    ? db
+        .collection("contact_messages")
+        .where("status", "==", "unread")
+        .count()
+        .get()
+        .then((s) => Number(s.data().count ?? 0))
+    : Promise.resolve(0);
+
+  const membershipPromise = includeMembership
+    ? db
+        .collection("membership_applications")
+        .where("status", "==", "pending")
+        .select("is_deleted")
+        .get()
+        .then((s) => s.docs.filter((d) => !d.data().is_deleted).length)
+    : Promise.resolve(0);
+
+  const treasuryPromise = includeTreasuryApproval
+    ? db
+        .collection("treasury_transactions")
+        .where("status", "==", "pending_approval")
+        .count()
+        .get()
+        .then((s) => Number(s.data().count ?? 0))
+    : Promise.resolve(0);
+
+  const bloodPromise = includeBlood
+    ? db
+        .collection("blood_requests")
+        .where("status", "in", ["open", "coordinating"])
+        .count()
+        .get()
+        .then((s) => Number(s.data().count ?? 0))
+    : Promise.resolve(0);
+
+  const [
+    pendingContentCount,
+    pendingAuthCount,
+    unreadMessagesCount,
+    pendingMembershipCount,
+    treasuryPendingCount,
+    openBloodRequestsCount,
+  ] = await Promise.all([
+    pendingContentPromise,
+    pendingAuthPromise,
+    messagesPromise,
+    membershipPromise,
+    treasuryPromise,
+    bloodPromise,
+  ]);
+
+  return {
+    pendingCount: pendingContentCount + pendingAuthCount,
+    pendingContentCount,
+    pendingAuthCount,
+    unreadMessagesCount,
+    pendingMembershipCount,
+    treasuryPendingCount,
+    openBloodRequestsCount,
+  };
+}
 
 export async function getAdminShellBadges(options: {
   includePending: boolean;
@@ -482,89 +623,15 @@ export async function getAdminShellBadges(options: {
       openBloodRequestsCount: 0,
     };
   }
-  const db = getAdminFirestore();
-  if (!db) {
-    return {
-      pendingCount: 0,
-      pendingContentCount: 0,
-      pendingAuthCount: 0,
-      unreadMessagesCount: 0,
-      pendingMembershipCount: 0,
-      treasuryPendingCount: 0,
-      openBloodRequestsCount: 0,
-    };
-  }
 
   try {
-    const pendingContentPromise = options.includePending
-      ? getPendingApprovalsList().then((items) => items.length)
-      : Promise.resolve(0);
-
-    const pendingAuthPromise = options.includePending
-      ? getPendingAuthorizationRequests().then((items) => items.length)
-      : Promise.resolve(0);
-
-    const messagesPromise = options.includeMessages
-      ? db
-          .collection("contact_messages")
-          .where("status", "==", "unread")
-          .count()
-          .get()
-          .then((s) => Number(s.data().count ?? 0))
-      : Promise.resolve(0);
-
-    const membershipPromise = options.includeMembership
-      ? db
-          .collection("membership_applications")
-          .where("status", "==", "pending")
-          .select("is_deleted")
-          .get()
-          .then((s) => s.docs.filter((d) => !d.data().is_deleted).length)
-      : Promise.resolve(0);
-
-    const treasuryPromise = options.includeTreasuryApproval
-      ? db
-          .collection("treasury_transactions")
-          .where("status", "==", "pending_approval")
-          .count()
-          .get()
-          .then((s) => Number(s.data().count ?? 0))
-      : Promise.resolve(0);
-
-    const bloodPromise = options.includeBlood
-      ? db
-          .collection("blood_requests")
-          .where("status", "in", ["open", "coordinating"])
-          .count()
-          .get()
-          .then((s) => Number(s.data().count ?? 0))
-      : Promise.resolve(0);
-
-    const [
-      pendingContentCount,
-      pendingAuthCount,
-      unreadMessagesCount,
-      pendingMembershipCount,
-      treasuryPendingCount,
-      openBloodRequestsCount,
-    ] = await Promise.all([
-      pendingContentPromise,
-      pendingAuthPromise,
-      messagesPromise,
-      membershipPromise,
-      treasuryPromise,
-      bloodPromise,
-    ]);
-
-    return {
-      pendingCount: pendingContentCount + pendingAuthCount,
-      pendingContentCount,
-      pendingAuthCount,
-      unreadMessagesCount,
-      pendingMembershipCount,
-      treasuryPendingCount,
-      openBloodRequestsCount,
-    };
+    return await readCachedAdminShellBadges(
+      Boolean(options.includePending),
+      Boolean(options.includeMessages),
+      Boolean(options.includeMembership),
+      Boolean(options.includeTreasuryApproval),
+      Boolean(options.includeBlood)
+    );
   } catch {
     return {
       pendingCount: 0,

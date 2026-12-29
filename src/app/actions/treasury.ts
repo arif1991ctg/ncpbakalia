@@ -35,6 +35,8 @@ export interface TreasuryActionResult {
 
 function revalidateTreasuryPaths() {
   updateTag("public-verify");
+  updateTag("admin-treasury");
+  updateTag("admin-badges");
   revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   revalidatePath("/admin/treasury");

@@ -1,3 +1,4 @@
+import { cacheLife, cacheTag } from "next/cache";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import {
@@ -38,12 +39,19 @@ const DEVICE_TYPE_LABELS: Record<string, string> = {
   bot: "বট / ক্রলার",
 };
 
-export async function getSuperAdminVisitorAnalytics(): Promise<{
-  data: VisitorAnalyticsData;
-  isConfigured: boolean;
-}> {
-  const todayDateKey = getDhakaDateKey();
-  const dateKeys = getRecentDhakaDateKeys(14);
+const ADMIN_ANALYTICS_CACHE_PROFILE = {
+  stale: 30,
+  revalidate: 60,
+  expire: 3600,
+};
+
+async function readCachedSuperAdminVisitorAnalytics(
+  todayDateKey: string,
+  dateKeys: string[]
+): Promise<VisitorAnalyticsData> {
+  "use cache";
+  cacheLife(ADMIN_ANALYTICS_CACHE_PROFILE);
+  cacheTag("admin-analytics");
 
   const empty: VisitorAnalyticsData = {
     totals: {
@@ -76,26 +84,19 @@ export async function getSuperAdminVisitorAnalytics(): Promise<{
     refreshWindowMinutes: REFRESH_WINDOW_MINUTES,
   };
 
-  if (!getFirebaseAdminConfig().isConfigured) {
-    return { data: empty, isConfigured: false };
-  }
-
   const db = getAdminFirestore();
-  if (!db) {
-    return { data: empty, isConfigured: false };
-  }
+  if (!db) return empty;
 
-  try {
-    const [totalsSnap, dailySnaps, pagesSnap, sessionsSnap] = await Promise.all([
-      db.collection("analytics_meta").doc("totals").get(),
-      db.getAll(...dateKeys.map((d) => db.collection("analytics_daily").doc(d))),
-      db.collection("analytics_pages").orderBy("count", "desc").limit(25).get(),
-      db
-        .collection("visitor_sessions")
-        .orderBy("last_seen_at", "desc")
-        .limit(200)
-        .get(),
-    ]);
+  const [totalsSnap, dailySnaps, pagesSnap, sessionsSnap] = await Promise.all([
+    db.collection("analytics_meta").doc("totals").get(),
+    db.getAll(...dateKeys.map((d) => db.collection("analytics_daily").doc(d))),
+    db.collection("analytics_pages").orderBy("count", "desc").limit(20).get(),
+    db
+      .collection("visitor_sessions")
+      .orderBy("last_seen_at", "desc")
+      .limit(80)
+      .get(),
+  ]);
 
     const totalsData = (totalsSnap.data() ?? {}) as {
       total_views?: number;
@@ -212,38 +213,85 @@ export async function getSuperAdminVisitorAnalytics(): Promise<{
       humanCount > 0 ? Math.round((mobileCount / humanCount) * 100) : 0;
 
     return {
-      isConfigured: true,
-      data: {
-        totals: {
-          allTimeViews: Number(totalsData.total_views ?? 0),
-          allTimeUniqueVisits: Number(totalsData.total_unique_visits ?? 0),
-          allTimeRefreshHits: Number(totalsData.total_refresh_hits ?? 0),
-          todayViews: todayEntry.views,
-          todayUniqueVisitors: todayEntry.unique_visitors,
-          todayRefreshHits: todayEntry.refresh_hits,
-          todayBotHits: todayEntry.bot_hits,
-          sampledSessionsCount: sessions.length,
-          sampledHumanCount: humanCount,
-          sampledBotCount: botCount,
-          mobileSharePct,
-        },
-        dailyTrend: dailyTrend.map(({ date, views, unique_visitors, refresh_hits }) => ({
-          date,
-          views,
-          unique_visitors,
-          refresh_hits,
-        })),
-        topPages,
-        devices: sortBuckets(deviceMap, 6),
-        browsers: sortBuckets(browserMap, 8),
-        operatingSystems: sortBuckets(osMap, 8),
-        locations: sortBuckets(locationMap, 10),
-        referrers: sortBuckets(referrerMap, 8),
-        sessions,
-        todayDateKey,
-        refreshWindowMinutes: REFRESH_WINDOW_MINUTES,
+      totals: {
+        allTimeViews: Number(totalsData.total_views ?? 0),
+        allTimeUniqueVisits: Number(totalsData.total_unique_visits ?? 0),
+        allTimeRefreshHits: Number(totalsData.total_refresh_hits ?? 0),
+        todayViews: todayEntry.views,
+        todayUniqueVisitors: todayEntry.unique_visitors,
+        todayRefreshHits: todayEntry.refresh_hits,
+        todayBotHits: todayEntry.bot_hits,
+        sampledSessionsCount: sessions.length,
+        sampledHumanCount: humanCount,
+        sampledBotCount: botCount,
+        mobileSharePct,
       },
+      dailyTrend: dailyTrend.map(({ date, views, unique_visitors, refresh_hits }) => ({
+        date,
+        views,
+        unique_visitors,
+        refresh_hits,
+      })),
+      topPages,
+      devices: sortBuckets(deviceMap, 6),
+      browsers: sortBuckets(browserMap, 8),
+      operatingSystems: sortBuckets(osMap, 8),
+      locations: sortBuckets(locationMap, 10),
+      referrers: sortBuckets(referrerMap, 8),
+      sessions,
+      todayDateKey,
+      refreshWindowMinutes: REFRESH_WINDOW_MINUTES,
     };
+}
+
+export async function getSuperAdminVisitorAnalytics(): Promise<{
+  data: VisitorAnalyticsData;
+  isConfigured: boolean;
+}> {
+  const todayDateKey = getDhakaDateKey();
+  const dateKeys = getRecentDhakaDateKeys(14);
+
+  const empty: VisitorAnalyticsData = {
+    totals: {
+      allTimeViews: 0,
+      allTimeUniqueVisits: 0,
+      allTimeRefreshHits: 0,
+      todayViews: 0,
+      todayUniqueVisitors: 0,
+      todayRefreshHits: 0,
+      todayBotHits: 0,
+      sampledSessionsCount: 0,
+      sampledHumanCount: 0,
+      sampledBotCount: 0,
+      mobileSharePct: 0,
+    },
+    dailyTrend: dateKeys.map((date) => ({
+      date,
+      views: 0,
+      unique_visitors: 0,
+      refresh_hits: 0,
+    })),
+    topPages: [],
+    devices: [],
+    browsers: [],
+    operatingSystems: [],
+    locations: [],
+    referrers: [],
+    sessions: [],
+    todayDateKey,
+    refreshWindowMinutes: REFRESH_WINDOW_MINUTES,
+  };
+
+  if (!getFirebaseAdminConfig().isConfigured) {
+    return { data: empty, isConfigured: false };
+  }
+
+  try {
+    const data = await readCachedSuperAdminVisitorAnalytics(
+      todayDateKey,
+      dateKeys
+    );
+    return { data, isConfigured: true };
   } catch {
     return { data: empty, isConfigured: true };
   }

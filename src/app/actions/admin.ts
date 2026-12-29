@@ -86,6 +86,7 @@ async function queueSuperAdminRequest(
   }
 ): Promise<ActionResult> {
   const queued = await submitAuthorizationRequest(db, session, params);
+  updateTag("admin-badges");
   revalidatePath("/admin", "layout");
   revalidatePath("/admin");
   return {
@@ -143,6 +144,8 @@ function invalidatePublicTags(...tags: string[]) {
   for (const tag of targets) {
     updateTag(tag);
   }
+  updateTag("admin-badges");
+  updateTag("admin-summary");
 }
 
 function revalidatePublicSite() {
@@ -1824,6 +1827,8 @@ export async function updateMessageStatusAction(
 
   try {
     await db.collection("contact_messages").doc(id).update({ status });
+    updateTag("admin-badges");
+    updateTag("admin-summary");
     revalidatePath("/admin/messages");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
@@ -1905,6 +1910,8 @@ export async function replyToContactMessageAction(payload: {
       replied_at: new Date().toISOString(),
     });
 
+    updateTag("admin-badges");
+    updateTag("admin-summary");
     revalidatePath("/admin/messages");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");
@@ -1948,6 +1955,8 @@ export async function deleteContactMessageAction(
 
     await db.collection("contact_messages").doc(id).delete();
     await resolvePendingRequestsForTarget(db, session, "contact_messages", id);
+    updateTag("admin-badges");
+    updateTag("admin-summary");
     revalidatePath("/admin/messages");
     revalidatePath("/admin", "layout");
     revalidatePath("/admin");

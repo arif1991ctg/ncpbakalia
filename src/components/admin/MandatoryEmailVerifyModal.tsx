@@ -72,6 +72,7 @@ export function MandatoryEmailVerifyModal({
   useEffect(() => {
     if (step !== "verify") return;
     const checkStatus = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/api/auth/session", { cache: "no-store" });
         if (!res.ok) return;
@@ -95,7 +96,7 @@ export function MandatoryEmailVerifyModal({
       } catch {}
     };
 
-    const intervalId = window.setInterval(() => void checkStatus(), 4000);
+    const intervalId = window.setInterval(() => void checkStatus(), 15000);
     return () => window.clearInterval(intervalId);
   }, [step, isEn, onVerified, router]);
 
