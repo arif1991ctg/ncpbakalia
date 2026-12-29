@@ -6,6 +6,7 @@ import {
   encryptSensitiveText,
   getSessionSecret,
 } from "@/lib/auth/session";
+import { getTrustedClientIp } from "@/lib/http/client-ip";
 
 const IDENTITY_CIPHER_DOMAIN = "ncp-bakalia-membership-id-v1";
 
@@ -43,12 +44,7 @@ export function generateApplicationId(): string {
 }
 
 export function getClientIpFromRequest(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return req.headers.get("x-real-ip")?.trim() || "unknown";
+  return getTrustedClientIp(req.headers, "unknown");
 }
 
 export async function consumeRateLimit(

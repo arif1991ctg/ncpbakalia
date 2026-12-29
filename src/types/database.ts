@@ -35,7 +35,6 @@ export interface AdminProfile {
   designation: string | null;
   photo_url?: string | null;
   permissions?: AdminPermissions;
-  viewable_password?: string | null;
   session_version?: number;
   is_active: boolean;
   created_at: string;

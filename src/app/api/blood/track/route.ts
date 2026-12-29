@@ -9,7 +9,7 @@ import {
 import { normalizeBangladeshMobile } from "@/lib/membership/validation";
 import type { BloodRequestStatus } from "@/types/database";
 
-export async function GET(req: NextRequest) {
+export async function POST(req: NextRequest) {
   if (!getFirebaseAdminConfig().isConfigured) {
     return NextResponse.json(
       { success: false, message: "ডাটাবেস সংযোগ কনফিগার করা হয়নি।" },
@@ -24,6 +24,20 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  let body: { id?: unknown; trackingId?: unknown; mobile?: unknown };
+  try {
+    body = (await req.json()) as {
+      id?: unknown;
+      trackingId?: unknown;
+      mobile?: unknown;
+    };
+  } catch {
+    return NextResponse.json(
+      { success: false, message: "অবৈধ অনুরোধ।" },
+      { status: 400 }
+    );
+  }
+
   const clientIp = getClientIpFromRequest(req);
   const rl = await consumeRateLimit(db, "blood_track", clientIp, 20, 15 * 60 * 1000);
   if (!rl.allowed) {
@@ -33,9 +47,16 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { searchParams } = new URL(req.url);
-  const trackingId = (searchParams.get("id") ?? "").trim().toUpperCase();
-  const mobile = normalizeBangladeshMobile((searchParams.get("mobile") ?? "").trim());
+  const rawId =
+    typeof body.id === "string"
+      ? body.id
+      : typeof body.trackingId === "string"
+        ? body.trackingId
+        : "";
+  const trackingId = rawId.trim().toUpperCase();
+  const mobile = normalizeBangladeshMobile(
+    typeof body.mobile === "string" ? body.mobile.trim() : ""
+  );
 
   if (!/^BKL-BL-[A-Z0-9]{6}$/.test(trackingId) || !mobile) {
     return NextResponse.json(

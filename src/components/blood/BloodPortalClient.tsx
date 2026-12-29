@@ -290,11 +290,14 @@ export function BloodPortalClient({
     setTrackResult(null);
     setTrackBusy(true);
     try {
-      const res = await fetch(
-        `/api/blood/track?id=${encodeURIComponent(
-          trackId.trim()
-        )}&mobile=${encodeURIComponent(trackMobile.trim())}`
-      );
+      const res = await fetch("/api/blood/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: trackId.trim(),
+          mobile: trackMobile.trim(),
+        }),
+      });
       const json = (await res.json().catch(() => null)) as {
         success?: boolean;
         message?: string;

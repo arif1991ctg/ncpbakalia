@@ -138,13 +138,38 @@ async function readCachedPublishedNews(): Promise<NewsArticle[]> {
   cacheTag("public-news");
 
   const db = requireDb();
+  // Select summary/card fields only (omit heavy full HTML `content` on list queries)
   const snap = await db
     .collection("news_articles")
     .where("is_published", "==", true)
+    .select(
+      "title",
+      "slug",
+      "excerpt",
+      "category",
+      "thumbnail_url",
+      "is_featured",
+      "is_published",
+      "published_at",
+      "author_name",
+      "author_id",
+      "views_count",
+      "seo_title_en",
+      "seo_description_en",
+      "seo_keywords",
+      "approval_status",
+      "created_at",
+      "updated_at"
+    )
+    .limit(200)
     .get();
 
   return snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
+    .map((d) => ({
+      id: d.id,
+      ...(d.data() as Omit<NewsArticle, "id" | "content">),
+      content: "",
+    }))
     .sort((a, b) =>
       sortDescDate(a.published_at || a.created_at, b.published_at || b.created_at)
     );
@@ -172,7 +197,10 @@ export async function getPublishedNews(options?: {
         (n) =>
           n.title.toLowerCase().includes(q) ||
           n.excerpt.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q)
+          (n.content ?? "").toLowerCase().includes(q) ||
+          (n.seo_title_en ?? "").toLowerCase().includes(q) ||
+          (n.seo_description_en ?? "").toLowerCase().includes(q) ||
+          (n.seo_keywords ?? []).some((k) => k.toLowerCase().includes(q))
       );
     }
     if (options?.limit) {
@@ -289,6 +317,7 @@ async function readCachedPublishedNotices(): Promise<NoticeItem[]> {
   const snap = await db
     .collection("notices")
     .where("is_published", "==", true)
+    .limit(150)
     .get();
 
   return snap.docs
@@ -351,6 +380,7 @@ async function readCachedPublishedPrograms(): Promise<ProgramItem[]> {
   const snap = await db
     .collection("programs")
     .where("is_published", "==", true)
+    .limit(120)
     .get();
 
   return snap.docs
@@ -413,6 +443,7 @@ async function readCachedGalleryImages(): Promise<GalleryImage[]> {
   const snap = await db
     .collection("gallery_images")
     .where("is_published", "==", true)
+    .limit(150)
     .get();
 
   return snap.docs

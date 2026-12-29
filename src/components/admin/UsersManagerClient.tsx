@@ -194,9 +194,6 @@ export function UsersManagerClient({
   );
 
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
-  const [revealedPasswords, setRevealedPasswords] = useState<
-    Record<string, boolean>
-  >({});
   const [showCreatePass, setShowCreatePass] = useState(false);
   const [showEditPass, setShowEditPass] = useState(false);
   const [createUsernameStatus, setCreateUsernameStatus] = useState<{
@@ -565,45 +562,15 @@ export function UsersManagerClient({
                                 {u.username || "—"}
                               </code>
                             </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <span className="font-bold text-slate-600">
+                            <span className="inline-flex items-center gap-1 text-slate-600">
+                              <span className="font-bold">
                                 {isEn ? "Password:" : "পাসওয়ার্ড:"}
                               </span>
-                              <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-bold text-[#0D1B16]">
-                                {revealedPasswords[u.id]
-                                  ? u.viewable_password ||
-                                    (isEn ? "Not stored" : "সংরক্ষিত নয়")
-                                  : u.viewable_password
-                                    ? "••••••••"
-                                    : "—"}
-                              </code>
-                              {u.viewable_password && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setRevealedPasswords((prev) => ({
-                                      ...prev,
-                                      [u.id]: !prev[u.id],
-                                    }))
-                                  }
-                                  aria-label={
-                                    revealedPasswords[u.id]
-                                      ? isEn
-                                        ? "Hide password"
-                                        : "পাসওয়ার্ড লুকান"
-                                      : isEn
-                                        ? "Show password"
-                                        : "পাসওয়ার্ড দেখুন"
-                                  }
-                                  className="inline-flex items-center rounded border border-[#006A4E]/25 bg-[#F4F8F6] p-1 text-[#006A4E] hover:bg-[#006A4E] hover:text-white"
-                                >
-                                  {revealedPasswords[u.id] ? (
-                                    <EyeOff className="h-3 w-3" />
-                                  ) : (
-                                    <Eye className="h-3 w-3" />
-                                  )}
-                                </button>
-                              )}
+                              <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#005B3F]">
+                                {isEn
+                                  ? "Protected (One-way Hash)"
+                                  : "সুরক্ষিত (একমুখী হ্যাশ)"}
+                              </span>
                             </span>
                           </div>
 
@@ -1078,8 +1045,8 @@ export function UsersManagerClient({
                             })
                           }
                           placeholder={
-                            editTarget.viewable_password
-                              ? `বর্তমান: ${editTarget.viewable_password}`
+                            isEn
+                              ? "Leave blank to keep existing password"
                               : "খালি রাখলে আগের পাসওয়ার্ড থাকবে"
                           }
                           className="w-full rounded-xl border border-[#DBE7E1] bg-white py-2 pl-3 pr-9 text-sm"

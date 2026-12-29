@@ -1,3 +1,5 @@
+import { getTrustedClientIp } from "@/lib/http/client-ip";
+
 export type DeviceType = "mobile" | "tablet" | "desktop" | "bot";
 
 export interface ParsedUserAgent {
@@ -259,19 +261,7 @@ function safeDecodeHeader(val: string | null): string | null {
 }
 
 export function extractClientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first.replace(/^::ffff:/, "").slice(0, 64);
-  }
-  const realIp =
-    headers.get("cf-connecting-ip") ||
-    headers.get("x-real-ip") ||
-    headers.get("x-vercel-forwarded-for");
-  if (realIp) {
-    return realIp.split(",")[0]!.trim().replace(/^::ffff:/, "").slice(0, 64);
-  }
-  return "অজানা";
+  return getTrustedClientIp(headers, "অজানা");
 }
 
 function isLocalIp(ip: string): boolean {

@@ -88,14 +88,6 @@ export function decryptSensitiveText(
   }
 }
 
-export function encryptAdminPassword(plain: string): string | null {
-  return encryptSensitiveText(plain, "ncp-bakalia-cred-vault");
-}
-
-export function decryptAdminPassword(ciphertext: string): string | null {
-  return decryptSensitiveText(ciphertext, "ncp-bakalia-cred-vault");
-}
-
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
   const derived = crypto.scryptSync(password, salt, 64).toString("hex");

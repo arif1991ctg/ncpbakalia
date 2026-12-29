@@ -96,7 +96,9 @@ export function NewsDirectoryClient({
       return (
         item.title.toLowerCase().includes(q) ||
         item.excerpt.toLowerCase().includes(q) ||
-        stripHtmlToPlainText(item.content).toLowerCase().includes(q) ||
+        (item.content
+          ? stripHtmlToPlainText(item.content).toLowerCase().includes(q)
+          : false) ||
         item.category.toLowerCase().includes(q) ||
         (item.seo_title_en ?? "").toLowerCase().includes(q) ||
         (item.seo_description_en ?? "").toLowerCase().includes(q) ||

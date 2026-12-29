@@ -4,7 +4,6 @@ import { getFirebaseAdminConfig } from "@/lib/firebase/config";
 import { resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import { getPendingAuthorizationRequests } from "@/lib/data/authorization-requests";
 import { resolveUserPermissions } from "@/lib/auth/permissions";
-import { decryptAdminPassword } from "@/lib/auth/session";
 import { normalizeTickerLink } from "@/lib/utils/ticker";
 import {
   NEWS_CATEGORIES,
@@ -190,7 +189,11 @@ export async function getAdminAnalyticsSummary(): Promise<AnalyticsSummary> {
 export async function getAdminNewsList(): Promise<NewsArticle[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("news_articles").get();
+  const snap = await db
+    .collection("news_articles")
+    .orderBy("created_at", "desc")
+    .limit(150)
+    .get();
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<NewsArticle, "id">) }))
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
@@ -245,7 +248,11 @@ export async function getAdminMembersList(): Promise<CommitteeMember[]> {
 export async function getAdminNoticesList(): Promise<NoticeItem[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("notices").get();
+  const snap = await db
+    .collection("notices")
+    .orderBy("created_at", "desc")
+    .limit(150)
+    .get();
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<NoticeItem, "id">) }))
     .sort((a, b) => sortDescDate(a.published_at, b.published_at));
@@ -254,7 +261,11 @@ export async function getAdminNoticesList(): Promise<NoticeItem[]> {
 export async function getAdminProgramsList(): Promise<ProgramItem[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("programs").get();
+  const snap = await db
+    .collection("programs")
+    .orderBy("created_at", "desc")
+    .limit(150)
+    .get();
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<ProgramItem, "id">) }))
     .sort((a, b) => sortDescDate(a.program_date, b.program_date));
@@ -316,7 +327,11 @@ export async function getAdminSiteSettings(): Promise<SiteSettings | null> {
 export async function getAdminGalleryList(): Promise<GalleryImage[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("gallery_images").get();
+  const snap = await db
+    .collection("gallery_images")
+    .orderBy("created_at", "desc")
+    .limit(200)
+    .get();
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<GalleryImage, "id">) }))
     .sort(
@@ -329,32 +344,45 @@ export async function getAdminGalleryList(): Promise<GalleryImage[]> {
 export async function getAdminContactMessages(): Promise<ContactMessage[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("contact_messages").get();
+  const snap = await db
+    .collection("contact_messages")
+    .orderBy("created_at", "desc")
+    .limit(200)
+    .get();
   return snap.docs
     .map((d) => ({ id: d.id, ...(d.data() as Omit<ContactMessage, "id">) }))
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
 }
 
-export async function getAdminProfilesList(options?: {
-  includeViewablePassword?: boolean;
-}): Promise<AdminProfile[]> {
+export async function getAdminProfilesList(): Promise<AdminProfile[]> {
   const db = getAdminFirestore();
   if (!db) return [];
-  const snap = await db.collection("admin_profiles").get();
+  const snap = await db
+    .collection("admin_profiles")
+    .select(
+      "username",
+      "full_name",
+      "email",
+      "email_verified",
+      "email_verified_at",
+      "role",
+      "designation",
+      "photo_url",
+      "permissions",
+      "session_version",
+      "is_active",
+      "created_at",
+      "updated_at"
+    )
+    .get();
   return snap.docs
     .map((d) => {
       const raw = d.data() as Omit<AdminProfile, "id" | "permissions"> & {
-        password_hash?: string;
-        password_encrypted?: string;
         email_verified?: boolean;
         email_verified_at?: string | null;
         permissions?: Partial<Record<string, unknown>>;
         session_version?: number;
       };
-      const viewablePassword =
-        options?.includeViewablePassword && raw.password_encrypted
-          ? decryptAdminPassword(raw.password_encrypted)
-          : null;
       return {
         id: d.id,
         username: raw.username ?? null,
@@ -366,7 +394,6 @@ export async function getAdminProfilesList(options?: {
         designation: raw.designation ?? null,
         photo_url: raw.photo_url ?? null,
         permissions: resolveUserPermissions(raw.role, raw.permissions),
-        viewable_password: viewablePassword,
         session_version: Number(raw.session_version ?? 1),
         is_active: raw.is_active,
         created_at: raw.created_at,

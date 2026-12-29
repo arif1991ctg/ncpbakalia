@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
   ADMIN_PRESENCE_COOKIE,
@@ -11,7 +12,6 @@ import {
   SESSION_ABSOLUTE_TTL_SECONDS,
   SESSION_IDLE_TIMEOUT_SECONDS,
   createSignedSessionToken,
-  encryptAdminPassword,
   verifyPassword,
 } from "@/lib/auth/session";
 import {
@@ -241,9 +241,8 @@ export async function POST(request: Request) {
       last_login_at: nowIso,
       last_login_ip: maskIp(clientIp),
     };
-    if (!profileData.password_encrypted) {
-      const encrypted = encryptAdminPassword(password);
-      if (encrypted) profileUpdate.password_encrypted = encrypted;
+    if (profileData.password_encrypted) {
+      profileUpdate.password_encrypted = FieldValue.delete();
     }
     await matchedDoc.ref.update(profileUpdate).catch(() => {});
 

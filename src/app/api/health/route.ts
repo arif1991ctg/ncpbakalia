@@ -46,12 +46,12 @@ export async function GET() {
       },
       { status: 200 }
     );
-  } catch (err) {
+  } catch {
     return NextResponse.json(
       {
         ok: false,
-        firestore: "error",
-        message: err instanceof Error ? err.message : "Unknown error",
+        firestore: "unavailable",
+        message: "Service temporarily unavailable",
       },
       { status: 503 }
     );

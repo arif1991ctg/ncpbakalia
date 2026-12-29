@@ -39,6 +39,9 @@ function mapDocToSafeApplication(
     ward: raw.ward,
     profession: raw.profession,
     interested_in: raw.interested_in,
+    blood_group: raw.blood_group ?? null,
+    wants_to_donate_blood: Boolean(raw.wants_to_donate_blood),
+    last_blood_donation_date: raw.last_blood_donation_date ?? null,
     previous_involvement: raw.previous_involvement ?? null,
     motivation: raw.motivation ?? null,
     ec_verified: Boolean(raw.ec_verified),
@@ -75,7 +78,62 @@ export async function getAdminMembershipApplications(options?: {
   if (!db) return [];
 
   const includeDeleted = Boolean(options?.includeDeleted);
-  const snap = await db.collection("membership_applications").get();
+  const snap = await db
+    .collection("membership_applications")
+    .select(
+      "application_id",
+      "full_name",
+      "full_name_en",
+      "father_name",
+      "mother_name",
+      "date_of_birth",
+      "age_at_submission",
+      "photo_url",
+      "identity_type",
+      "identity_masked",
+      "has_identity_number",
+      "mobile",
+      "mobile_normalized",
+      "is_mobile_whatsapp",
+      "whatsapp_number",
+      "email",
+      "present_address",
+      "area_name",
+      "ward",
+      "profession",
+      "interested_in",
+      "blood_group",
+      "wants_to_donate_blood",
+      "last_blood_donation_date",
+      "previous_involvement",
+      "motivation",
+      "ec_verified",
+      "ec_voter_no",
+      "ec_voter_id",
+      "ec_verified_at",
+      "ec_verified_by",
+      "ec_sync_backup",
+      "consent_accepted",
+      "consent_at",
+      "status",
+      "admin_notes",
+      "reviewed_by_id",
+      "reviewed_by_name",
+      "reviewed_by_role",
+      "reviewed_at",
+      "is_deleted",
+      "deleted_at",
+      "deleted_by_id",
+      "deleted_by_name",
+      "delete_requested_by_name",
+      "delete_requested_by_designation",
+      "status_before_delete",
+      "created_at",
+      "updated_at"
+    )
+    .orderBy("created_at", "desc")
+    .limit(400)
+    .get();
   return snap.docs
     .map((doc) =>
       mapDocToSafeApplication(
@@ -116,7 +174,11 @@ export async function getAdminMembershipAuditLogs(
   const db = getAdminFirestore();
   if (!db) return [];
 
-  const snap = await db.collection("membership_audit_logs").get();
+  const snap = await db
+    .collection("membership_audit_logs")
+    .orderBy("created_at", "desc")
+    .limit(limitCount)
+    .get();
   return snap.docs
     .map((doc) => ({
       id: doc.id,

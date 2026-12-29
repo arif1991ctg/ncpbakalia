@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import {
-  encryptAdminPassword,
   hashPassword,
   hmacSha256Hex,
   timingSafeEqualHex,
@@ -252,13 +252,12 @@ export async function POST(request: Request) {
     // Verified: atomically consume token, update credentials, and revoke all existing sessions
     const nowIso = new Date(now).toISOString();
     const nextSessionVersion = Number(profile.session_version ?? 1) + 1;
-    const encryptedPass = encryptAdminPassword(newPassword);
 
     const batch = db.batch();
     batch.update(activeTokenDoc.ref, { used: true, used_at: nowIso });
     batch.update(targetUserDoc.ref, {
       password_hash: hashPassword(newPassword),
-      ...(encryptedPass ? { password_encrypted: encryptedPass } : {}),
+      password_encrypted: FieldValue.delete(),
       session_version: nextSessionVersion,
       email_verified: true,
       email_verified_at: profile.email_verified_at || nowIso,

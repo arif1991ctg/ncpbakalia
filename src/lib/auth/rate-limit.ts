@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { hmacSha256Hex } from "@/lib/auth/session";
+import { getTrustedClientIp } from "@/lib/http/client-ip";
 
 export const LOGIN_MAX_ACCOUNT_ATTEMPTS = 3;
 export const LOGIN_MAX_IP_ATTEMPTS = 9;
@@ -49,22 +50,7 @@ export interface AuthSecurityEventRecord {
 }
 
 export function getClientIp(request: Request): string {
-  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
-  if (cfIp) return cfIp;
-
-  const trueClient = request.headers.get("true-client-ip")?.trim();
-  if (trueClient) return trueClient;
-
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-
-  return "unknown-ip";
+  return getTrustedClientIp(request.headers, "unknown-ip");
 }
 
 export function maskIp(ip: string): string {

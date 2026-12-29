@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { FieldValue } from "firebase-admin/firestore";
 import { getAdminFirestore } from "@/lib/firebase/admin";
 import { DEFAULT_SITE_HOST, resolveOfficialWebsiteHost } from "@/lib/seo/site";
 import {
@@ -14,7 +15,6 @@ import {
 import {
   SESSION_ABSOLUTE_TTL_MS,
   createSignedSessionToken,
-  encryptAdminPassword,
   encryptSensitiveText,
   hashPassword,
   verifyPassword,
@@ -2108,7 +2108,6 @@ export async function updateOwnCredentialsAction(payload: {
     email?: string;
     role: AdminRole;
     password_hash?: string;
-    password_encrypted?: string;
     session_version?: number;
   };
 
@@ -2225,11 +2224,7 @@ export async function updateOwnCredentialsAction(payload: {
 
   if (wantsPasswordChange) {
     updates.password_hash = hashPassword(payload.new_password);
-    const enc = encryptAdminPassword(payload.new_password);
-    if (enc) updates.password_encrypted = enc;
-  } else if (!userData.password_encrypted) {
-    const enc = encryptAdminPassword(payload.current_password);
-    if (enc) updates.password_encrypted = enc;
+    updates.password_encrypted = FieldValue.delete();
   }
 
   try {
@@ -2329,7 +2324,6 @@ export async function createAdminUserAction(payload: {
       photo_url: payload.photo_url?.trim() || null,
       permissions: resolvedPermissions,
       password_hash: hashPassword(password),
-      password_encrypted: encryptAdminPassword(password),
       session_version: 1,
       is_active: payload.is_active,
       created_at: now,
@@ -2495,8 +2489,7 @@ export async function updateAdminUserAction(payload: {
       };
     }
     updates.password_hash = hashPassword(payload.new_password);
-    const enc = encryptAdminPassword(payload.new_password);
-    if (enc) updates.password_encrypted = enc;
+    updates.password_encrypted = FieldValue.delete();
     mustInvalidateSession = true;
   }
 
