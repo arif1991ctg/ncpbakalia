@@ -17,6 +17,8 @@ import {
   Clock,
   Sparkles,
   BellRing,
+  Globe,
+  Tag,
 } from "lucide-react";
 import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
 import {
@@ -50,6 +52,9 @@ interface NewsFormState {
   is_featured: boolean;
   is_published: boolean;
   author_name: string;
+  seo_title_en: string;
+  seo_description_en: string;
+  seo_keywords_text: string;
 }
 
 const EMPTY_FORM = (defaultAuthor: string): NewsFormState => ({
@@ -62,6 +67,9 @@ const EMPTY_FORM = (defaultAuthor: string): NewsFormState => ({
   is_featured: false,
   is_published: true,
   author_name: defaultAuthor,
+  seo_title_en: "",
+  seo_description_en: "",
+  seo_keywords_text: "",
 });
 
 export function NewsManagerClient({
@@ -135,6 +143,11 @@ export function NewsManagerClient({
       is_featured: article.is_featured,
       is_published: article.is_published,
       author_name: article.author_name,
+      seo_title_en: article.seo_title_en ?? "",
+      seo_description_en: article.seo_description_en ?? "",
+      seo_keywords_text: Array.isArray(article.seo_keywords)
+        ? article.seo_keywords.join(", ")
+        : "",
     });
     setEditorSessionKey((k) => k + 1);
     setManualCategoryMode(false);
@@ -163,7 +176,11 @@ export function NewsManagerClient({
       return;
     }
     startTransition(async () => {
-      const res = await upsertNewsAction({ ...form, category: cleanCategory });
+      const res = await upsertNewsAction({
+        ...form,
+        category: cleanCategory,
+        seo_manual: true,
+      });
       setFeedback({ ok: res.success, msg: res.message });
       if (res.success) {
         setCustomAddedCategories((prev) =>
@@ -628,6 +645,124 @@ export function NewsManagerClient({
                   previewExcerpt={form.excerpt}
                   onChange={(html) => setForm((prev) => ({ ...prev, content: html }))}
                 />
+              </div>
+
+              {/* Manual Tags & English Summary / Global Reference (SEO) */}
+              <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-[#F8FBFA] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
+                    <Globe className="h-4 w-4 text-[#006A4E]" />
+                    <span>সংশ্লিষ্ট বিষয় ও English Summary (ম্যানুয়াল SEO)</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const titleWords = form.title
+                          .replace(/[।,.:;!?'"()[\]{}—–-]+/g, " ")
+                          .split(/\s+/)
+                          .filter((w) => w.length >= 4)
+                          .slice(0, 4);
+                        const tags = Array.from(
+                          new Set(
+                            [form.category.trim(), ...titleWords].filter(Boolean)
+                          )
+                        );
+                        setForm((prev) => ({
+                          ...prev,
+                          seo_keywords_text: tags.join(", "),
+                        }));
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
+                    >
+                      <Tag className="h-3 w-3" />
+                      <span>শিরোনাম থেকে ট্যাগ নিন</span>
+                    </button>
+                    {(form.seo_title_en ||
+                      form.seo_description_en ||
+                      form.seo_keywords_text) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            seo_title_en: "",
+                            seo_description_en: "",
+                            seo_keywords_text: "",
+                          }))
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                      >
+                        সব মুছুন
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {(form.seo_title_en.startsWith("NCP Bakalia News Update:") ||
+                  form.seo_description_en.startsWith(
+                    "Official news update from National Citizen Party"
+                  )) && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                    পূর্বের অটো-জেনারেটেড কমন লেখা দেখা যাচ্ছে — চাইলে নিজস্ব ইংরেজি সারসংক্ষেপ লিখুন অথবা &ldquo;সব মুছুন&rdquo; ক্লিক করে খালি রাখুন।
+                  </p>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
+                    সংশ্লিষ্ট বিষয় / ট্যাগ (কমা দিয়ে লিখুন)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.seo_keywords_text}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        seo_keywords_text: e.target.value,
+                      }))
+                    }
+                    placeholder="যেমন: জাতীয় রাজনীতি, প্রত্যর্পণ চুক্তি, Bangladesh Foreign Policy"
+                    className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
+                      English Title (Global Reference)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.seo_title_en}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          seo_title_en: e.target.value,
+                        }))
+                      }
+                      placeholder="Concise English headline (ঐচ্ছিক)"
+                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
+                      English Summary (Meta Description)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={form.seo_description_en}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          seo_description_en: e.target.value,
+                        }))
+                      }
+                      placeholder="Short English summary for global readers & SEO (ঐচ্ছিক)"
+                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-6 rounded-xl bg-[#F4F8F6] p-3.5">

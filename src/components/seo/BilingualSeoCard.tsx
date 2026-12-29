@@ -17,10 +17,33 @@ export function BilingualSeoCard({
   keywords?: string[] | null;
   linkBasePath?: "/news";
 }) {
+  const cleanTitleEn = titleEn?.trim() ?? "";
+  const cleanDescEn = descriptionEn?.trim() ?? "";
+
+  // Suppress legacy identical fallback boilerplate so old articles don't show generic Bakalia committee text
+  const isLegacyGenericFallback =
+    cleanTitleEn.startsWith("NCP Bakalia News Update:") &&
+    cleanDescEn.startsWith("Official news update from National Citizen Party");
+
+  const effectiveTitleEn = isLegacyGenericFallback ? "" : cleanTitleEn;
+  const effectiveDescEn = isLegacyGenericFallback ? "" : cleanDescEn;
+
   const cleanKeywords = Array.isArray(keywords)
-    ? keywords.map((k) => k.trim()).filter(Boolean).slice(0, 8)
+    ? keywords
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .filter(
+          (k) =>
+            !(
+              isLegacyGenericFallback &&
+              (k === "NCP Bakalia" ||
+                k === "National Citizen Party Bakalia" ||
+                k === "Bakalia Thana Chattogram")
+            )
+        )
+        .slice(0, 8)
     : [];
-  const hasEnglish = Boolean(titleEn?.trim() || descriptionEn?.trim());
+  const hasEnglish = Boolean(effectiveTitleEn || effectiveDescEn);
 
   if (!hasEnglish && cleanKeywords.length === 0) {
     return null;
@@ -71,11 +94,11 @@ export function BilingualSeoCard({
             </span>
           </summary>
           <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">
-            {titleEn && (
-              <p className="font-bold text-[#0D1B16]">{titleEn}</p>
+            {effectiveTitleEn && (
+              <p className="font-bold text-[#0D1B16]">{effectiveTitleEn}</p>
             )}
-            {descriptionEn && (
-              <p className="leading-relaxed text-slate-600">{descriptionEn}</p>
+            {effectiveDescEn && (
+              <p className="leading-relaxed text-slate-600">{effectiveDescEn}</p>
             )}
           </div>
         </details>

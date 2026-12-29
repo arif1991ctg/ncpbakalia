@@ -676,6 +676,10 @@ export async function upsertNewsAction(payload: {
   is_featured: boolean;
   is_published: boolean;
   author_name: string;
+  seo_title_en?: string;
+  seo_description_en?: string;
+  seo_keywords_text?: string;
+  seo_manual?: boolean;
 }): Promise<ActionResult> {
   const session = await requireAdmin();
   if (!canAccessNews(session.profile)) {
@@ -711,18 +715,51 @@ export async function upsertNewsAction(payload: {
   const customSlug = payload.slug?.trim()
     ? sanitizeCustomSlug(payload.slug)
     : "";
-  const seoMeta = await generateBilingualSeoMeta({
-    type: "news",
-    title,
-    summary: excerpt,
-    body: plainBody || excerpt,
-    category,
-  });
+
+  const manualTitleEn = (payload.seo_title_en ?? "").trim().slice(0, 140);
+  const manualDescEn = (payload.seo_description_en ?? "").trim().slice(0, 220);
+  const manualKeywords = Array.from(
+    new Set(
+      (payload.seo_keywords_text ?? "")
+        .split(/[,|\n]+/)
+        .map((k) => k.trim().slice(0, 60))
+        .filter(Boolean)
+    )
+  ).slice(0, 10);
+
+  let finalSeoTitleEn: string | null = null;
+  let finalSeoDescEn: string | null = null;
+  let finalSeoKeywords: string[] = [];
+  let autoSlugSource = "";
+
+  if (payload.seo_manual) {
+    // Respect exact manual admin SEO inputs instead of overwriting with generic fallback text
+    finalSeoTitleEn = manualTitleEn || null;
+    finalSeoDescEn = manualDescEn || null;
+    finalSeoKeywords = manualKeywords;
+    autoSlugSource = manualTitleEn ? sanitizeCustomSlug(manualTitleEn) : "";
+  } else {
+    const seoMeta = await generateBilingualSeoMeta({
+      type: "news",
+      title,
+      summary: excerpt,
+      body: plainBody || excerpt,
+      category,
+    });
+    finalSeoTitleEn = manualTitleEn || seoMeta.titleEn;
+    finalSeoDescEn = manualDescEn || seoMeta.descriptionEn;
+    finalSeoKeywords =
+      manualKeywords.length > 0 ? manualKeywords : seoMeta.keywords;
+    autoSlugSource = manualTitleEn
+      ? sanitizeCustomSlug(manualTitleEn)
+      : seoMeta.slugEn;
+  }
+
   const suffix = Date.now().toString(36).slice(-4);
   const slug =
     customSlug ||
-    (!payload.id && seoMeta.slugEn.length >= 4
-      ? `${seoMeta.slugEn.slice(0, 64)}-${suffix}`
+    (!payload.id && autoSlugSource.length >= 4
+      ? `${autoSlugSource.slice(0, 64)}-${suffix}`
       : createSlug(title));
 
   const now = new Date().toISOString();
@@ -739,9 +776,9 @@ export async function upsertNewsAction(payload: {
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
         author_name: payload.author_name.trim() || session.profile.full_name,
-        seo_title_en: seoMeta.titleEn,
-        seo_description_en: seoMeta.descriptionEn,
-        seo_keywords: seoMeta.keywords,
+        seo_title_en: finalSeoTitleEn,
+        seo_description_en: finalSeoDescEn,
+        seo_keywords: finalSeoKeywords,
         updated_at: now,
         ...(approval.isPublished ? { published_at: now } : {}),
         ...approval.fields,
@@ -765,9 +802,9 @@ export async function upsertNewsAction(payload: {
         author_name: payload.author_name.trim() || session.profile.full_name,
         author_id: session.userId,
         views_count: 0,
-        seo_title_en: seoMeta.titleEn,
-        seo_description_en: seoMeta.descriptionEn,
-        seo_keywords: seoMeta.keywords,
+        seo_title_en: finalSeoTitleEn,
+        seo_description_en: finalSeoDescEn,
+        seo_keywords: finalSeoKeywords,
         created_at: now,
         updated_at: now,
         ...approval.fields,
