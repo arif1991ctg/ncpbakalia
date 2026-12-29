@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { HeroSection } from "@/components/home/HeroSection";
 import { HomeQuickServices } from "@/components/home/HomeQuickServices";
+import { HomeDailyWisdomSection } from "@/components/home/HomeDailyWisdomSection";
 import { HomeVoterStatsStrip } from "@/components/home/HomeVoterStatsStrip";
 import {
   HomeCitizenIssuesSection,
@@ -210,6 +211,7 @@ export default function HomePage() {
       <PageViewTracker pagePath="/" pageTitle="হোম | এনসিপি বাকলিয়া" />
       <HeroSection />
       <HomeQuickServices />
+      <HomeDailyWisdomSection />
 
       {/* Mobile & Small Tablet View (< 1024px): Preserved Untouched */}
       <div className="lg:hidden">
