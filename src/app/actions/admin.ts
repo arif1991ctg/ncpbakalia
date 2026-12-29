@@ -877,6 +877,7 @@ export async function toggleNewsPublishAction(
   try {
     await db.collection("news_articles").doc(id).update({
       is_published,
+      ...(is_published ? {} : { is_featured: false }),
       published_at: is_published ? now : null,
       approval_status: "approved",
       reviewed_by_name: session.profile.full_name,
@@ -898,6 +899,78 @@ export async function toggleNewsPublishAction(
     };
   } catch (err) {
     return { success: false, message: errMsg(err) };
+  }
+}
+
+export async function toggleNewsFeaturedAction(
+  id: string,
+  makeFeatured: boolean
+): Promise<ActionResult & { featuredId?: string | null }> {
+  const session = await requireAdmin();
+  if (!canApproveContent(session.profile) && !canAccessNews(session.profile)) {
+    return { success: false, message: "প্রধান সংবাদ নির্ধারণের অনুমতি নেই।" };
+  }
+
+  const db = getAdminFirestore();
+  if (!db) return { success: false, message: "Firebase সংযুক্ত নয়।" };
+
+  try {
+    const targetRef = db.collection("news_articles").doc(id);
+    const targetSnap = await targetRef.get();
+    if (!targetSnap.exists) {
+      return { success: false, message: "সংবাদটি খুঁজে পাওয়া যায়নি।" };
+    }
+
+    const targetData = targetSnap.data() as {
+      is_published?: boolean;
+      slug?: string;
+    };
+    if (makeFeatured && !targetData.is_published) {
+      return {
+        success: false,
+        message: "অপ্রকাশিত সংবাদকে প্রধান সংবাদ করা যাবে না — প্রথমে সংবাদটি প্রকাশ করুন।",
+      };
+    }
+
+    const now = new Date().toISOString();
+    const batch = db.batch();
+
+    if (makeFeatured) {
+      // Exclusive logic: remove featured flag from every other article automatically
+      const existingFeatured = await db
+        .collection("news_articles")
+        .where("is_featured", "==", true)
+        .get();
+      for (const doc of existingFeatured.docs) {
+        if (doc.id !== id) {
+          batch.update(doc.ref, { is_featured: false, updated_at: now });
+        }
+      }
+      batch.update(targetRef, { is_featured: true, updated_at: now });
+    } else {
+      batch.update(targetRef, { is_featured: false, updated_at: now });
+    }
+
+    await batch.commit();
+
+    invalidatePublicTags("public-news", "public-stats");
+    revalidatePath("/");
+    revalidatePath("/news");
+    if (targetData.slug) {
+      revalidatePath(`/news/${encodeURIComponent(targetData.slug)}`);
+    }
+    revalidatePath("/admin/news");
+    revalidatePath("/admin");
+
+    return {
+      success: true,
+      featuredId: makeFeatured ? id : null,
+      message: makeFeatured
+        ? "সংবাদটি প্রধান সংবাদ হিসেবে নির্বাচিত হয়েছে — পূর্বের প্রধান চিহ্ন স্বয়ংক্রিয়ভাবে সরে গেছে।"
+        : "সংবাদটি প্রধান সংবাদ তালিকা থেকে সরানো হয়েছে।",
+    };
+  } catch (err) {
+    return { success: false, message: `হালনাগাদ ব্যর্থ: ${errMsg(err)}` };
   }
 }
 
