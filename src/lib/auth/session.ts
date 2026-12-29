@@ -7,9 +7,7 @@ export const SESSION_ABSOLUTE_TTL_MS = SESSION_ABSOLUTE_TTL_SECONDS * 1000;
 export const SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60; // 30 minutes inactivity timeout
 export const SESSION_IDLE_TIMEOUT_MS = SESSION_IDLE_TIMEOUT_SECONDS * 1000;
 
-export function getSessionSecret(): string {
-  const custom = process.env.ADMIN_SESSION_SECRET?.trim();
-  if (custom) return custom;
+export function getLegacyFirebaseSessionSecret(): string {
   const fb = getFirebaseAdminConfig();
   if (fb.privateKey) {
     return crypto
@@ -18,6 +16,12 @@ export function getSessionSecret(): string {
       .digest("hex");
   }
   return "";
+}
+
+export function getSessionSecret(): string {
+  const custom = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (custom) return custom;
+  return getLegacyFirebaseSessionSecret();
 }
 
 export function hmacSha256Hex(
@@ -42,8 +46,10 @@ export function timingSafeEqualHex(aHex: string, bHex: string): boolean {
   }
 }
 
-function deriveCipherKey(domain = "ncp-bakalia-cred-vault"): Buffer | null {
-  const secret = getSessionSecret();
+function deriveCipherKeyForSecret(
+  secret: string,
+  domain = "ncp-bakalia-cred-vault"
+): Buffer | null {
   if (!secret) return null;
   return crypto
     .createHash("sha256")
@@ -51,11 +57,30 @@ function deriveCipherKey(domain = "ncp-bakalia-cred-vault"): Buffer | null {
     .digest();
 }
 
+function decryptWithSecret(
+  iv: Buffer,
+  tag: Buffer,
+  data: Buffer,
+  secret: string,
+  domain: string
+): string | null {
+  const key = deriveCipherKeyForSecret(secret, domain);
+  if (!key) return null;
+  try {
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
 export function encryptSensitiveText(
   plain: string,
   domain = "ncp-bakalia-cred-vault"
 ): string | null {
-  const key = deriveCipherKey(domain);
+  const key = deriveCipherKeyForSecret(getSessionSecret(), domain);
   if (!key || !plain) return null;
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
@@ -68,24 +93,36 @@ export function decryptSensitiveText(
   ciphertext: string,
   domain = "ncp-bakalia-cred-vault"
 ): string | null {
-  const key = deriveCipherKey(domain);
-  if (!key || !ciphertext || !ciphertext.startsWith("gcm1.")) return null;
+  const primarySecret = getSessionSecret();
+  if (!primarySecret || !ciphertext || !ciphertext.startsWith("gcm1.")) {
+    return null;
+  }
   const parts = ciphertext.split(".");
   if (parts.length !== 4) return null;
   const [, ivB64, tagB64, dataB64] = parts;
   if (!ivB64 || !tagB64 || !dataB64) return null;
 
+  let iv: Buffer;
+  let tag: Buffer;
+  let data: Buffer;
   try {
-    const iv = Buffer.from(ivB64, "base64url");
-    const tag = Buffer.from(tagB64, "base64url");
-    const data = Buffer.from(dataB64, "base64url");
-    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
-    decipher.setAuthTag(tag);
-    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
-    return decrypted.toString("utf8");
+    iv = Buffer.from(ivB64, "base64url");
+    tag = Buffer.from(tagB64, "base64url");
+    data = Buffer.from(dataB64, "base64url");
   } catch {
     return null;
   }
+
+  const decrypted = decryptWithSecret(iv, tag, data, primarySecret, domain);
+  if (decrypted !== null) return decrypted;
+
+  // Safe migration fallback: allow reading legacy records encrypted with the Firebase-derived key
+  const legacySecret = getLegacyFirebaseSessionSecret();
+  if (legacySecret && legacySecret !== primarySecret) {
+    return decryptWithSecret(iv, tag, data, legacySecret, domain);
+  }
+
+  return null;
 }
 
 export function hashPassword(password: string): string {
