@@ -585,9 +585,28 @@ export function NewsManagerClient({
               />
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                  সংক্ষিপ্ত সারমর্ম (Excerpt) <span className="text-[#E63946]">*</span>
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#0D1B16] sm:text-sm">
+                    সংক্ষিপ্ত সারমর্ম (Excerpt) <span className="text-[#E63946]">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const plain = stripHtmlToPlainText(form.content)
+                        .replace(/\s+/g, " ")
+                        .trim();
+                      if (!plain) return;
+                      const snippet =
+                        plain.length > 180
+                          ? `${plain.slice(0, 177).trim()}...`
+                          : plain;
+                      setForm((prev) => ({ ...prev, excerpt: snippet }));
+                    }}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
+                  >
+                    বিস্তারিত থেকে সারমর্ম নিন
+                  </button>
+                </div>
                 <textarea
                   rows={2}
                   required
@@ -605,6 +624,8 @@ export function NewsManagerClient({
                 <RichNewsEditor
                   value={form.content}
                   syncKey={`${form.id ?? "new"}-${editorSessionKey}`}
+                  previewTitle={form.title}
+                  previewExcerpt={form.excerpt}
                   onChange={(html) => setForm((prev) => ({ ...prev, content: html }))}
                 />
               </div>

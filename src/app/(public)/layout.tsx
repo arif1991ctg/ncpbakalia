@@ -11,6 +11,11 @@ const gaId = /^G-[A-Z0-9]+$/i.test(rawGaId) ? rawGaId : null;
 export default function PublicLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex min-h-screen flex-col bg-white">
+      <script
+        async
+        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2257905734584691"
+        crossOrigin="anonymous"
+      />
       {gaId && (
         <>
           <Script

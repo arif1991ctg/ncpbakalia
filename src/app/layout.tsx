@@ -91,6 +91,9 @@ export const metadata: Metadata = {
   ...(googleVerification
     ? { verification: { google: googleVerification } }
     : {}),
+  other: {
+    "google-adsense-account": "ca-pub-2257905734584691",
+  },
   openGraph: {
     type: "website",
     locale: "bn_BD",

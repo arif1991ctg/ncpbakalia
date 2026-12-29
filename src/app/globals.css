@@ -148,7 +148,7 @@ body {
 .ncp-article-content {
   color: #1a2823;
   font-size: 1.03rem;
-  line-height: 1.85;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
@@ -157,8 +157,15 @@ body {
 }
 
 .ncp-article-content p {
-  margin-top: 0.85em;
-  margin-bottom: 0.85em;
+  margin-top: 0.65em;
+  margin-bottom: 0.65em;
+}
+
+.ncp-article-content mark {
+  background-color: #fef08a;
+  color: #0d1b16;
+  padding: 0.05em 0.28em;
+  border-radius: 0.28em;
 }
 
 .ncp-article-content h2 {

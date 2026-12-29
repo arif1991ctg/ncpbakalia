@@ -8,6 +8,7 @@
 
 const BLOCK_TAGS = new Set([
   "p",
+  "div",
   "h2",
   "h3",
   "blockquote",
@@ -32,6 +33,7 @@ const INLINE_TAGS = new Set([
   "u",
   "del",
   "s",
+  "mark",
   "a",
   "code",
   "br",
@@ -116,7 +118,7 @@ export function isSafeImageUrl(raw: string): boolean {
 }
 
 export function isRichHtmlContent(content: string): boolean {
-  return /<(p|h[1-6]|ul|ol|li|blockquote|figure|img|strong|em|b|i|u|del|s|br|hr|table|a)\b[^>]*>/i.test(
+  return /<(p|div|h[1-6]|ul|ol|li|blockquote|figure|img|strong|em|b|i|u|del|s|mark|br|hr|table|a)\b[^>]*>/i.test(
     content
   );
 }
@@ -146,13 +148,50 @@ function parseAttrValue(attrText: string, name: string): string | null {
   return (m[1] ?? m[2] ?? m[3] ?? "").trim();
 }
 
-function parseSafeTextAlign(attrText: string): string | null {
+function parseSafeEditorialStyle(attrText: string): string | null {
   const style = parseAttrValue(attrText, "style");
   if (!style) return null;
-  const alignMatch = style.match(/\btext-align\s*:\s*(left|center|right|justify)\b/i);
-  if (!alignMatch) return null;
-  const val = alignMatch[1]!.toLowerCase();
-  return val === "left" ? null : val;
+  const rules: string[] = [];
+
+  const alignMatch = style.match(
+    /\btext-align\s*:\s*(left|center|right|justify)\b/i
+  );
+  if (alignMatch) {
+    const val = alignMatch[1]!.toLowerCase();
+    if (val !== "left") rules.push(`text-align:${val}`);
+  }
+
+  const lhMatch = style.match(/\bline-height\s*:\s*([0-9]+(?:\.[0-9]+)?)\b/i);
+  if (lhMatch) {
+    const num = Number(lhMatch[1]);
+    if (Number.isFinite(num) && num >= 1.0 && num <= 3.0) {
+      rules.push(`line-height:${Number(num.toFixed(2))}`);
+    }
+  }
+
+  for (const prop of ["margin-top", "margin-bottom"] as const) {
+    const re = new RegExp(
+      `\\b${prop}\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)(em|rem|px)?\\b`,
+      "i"
+    );
+    const m = style.match(re);
+    if (m) {
+      const val = Number(m[1]);
+      const unit = (m[2] ?? "px").toLowerCase();
+      if (unit === "px" && Number.isFinite(val) && val >= 0 && val <= 48) {
+        rules.push(`${prop}:${Math.round(val)}px`);
+      } else if (
+        (unit === "em" || unit === "rem") &&
+        Number.isFinite(val) &&
+        val >= 0 &&
+        val <= 3
+      ) {
+        rules.push(`${prop}:${Number(val.toFixed(2))}${unit}`);
+      }
+    }
+  }
+
+  return rules.length > 0 ? rules.join(";") : null;
 }
 
 /**
@@ -178,9 +217,7 @@ export function sanitizeRichHtmlServer(dirtyHtml: string): string {
     .replace(/<b(\b[^>]*)>/gi, "<strong$1>")
     .replace(/<\/b>/gi, "</strong>")
     .replace(/<i(\b[^>]*)>/gi, "<em$1>")
-    .replace(/<\/i>/gi, "</em>")
-    .replace(/<div(\b[^>]*)>/gi, "<p$1>")
-    .replace(/<\/div>/gi, "</p>");
+    .replace(/<\/i>/gi, "</em>");
 
   const out: string[] = [];
   const tokenRe = /<\/?([a-zA-Z0-9:-]+)(\s[^>]*?)?\/?>|[^<]+/g;
@@ -244,9 +281,18 @@ export function sanitizeRichHtmlServer(dirtyHtml: string): string {
       continue;
     }
 
-    if (tagName === "p" || tagName === "h2" || tagName === "h3" || tagName === "blockquote") {
-      const align = parseSafeTextAlign(attrs);
-      out.push(align ? `<${tagName} style="text-align:${align}">` : `<${tagName}>`);
+    if (
+      tagName === "p" ||
+      tagName === "div" ||
+      tagName === "h2" ||
+      tagName === "h3" ||
+      tagName === "blockquote" ||
+      tagName === "ul" ||
+      tagName === "ol" ||
+      tagName === "li"
+    ) {
+      const safeStyle = parseSafeEditorialStyle(attrs);
+      out.push(safeStyle ? `<${tagName} style="${safeStyle}">` : `<${tagName}>`);
       continue;
     }
 
@@ -256,6 +302,7 @@ export function sanitizeRichHtmlServer(dirtyHtml: string): string {
   return out
     .join("")
     .replace(/<p(?:\s+style="[^"]*")?>\s*(?:<br\s*\/?>\s*)*<\/p>/gi, "")
+    .replace(/<div(?:\s+style="[^"]*")?>\s*(?:<br\s*\/?>\s*)*<\/div>/gi, "")
     .replace(/(?:<br\s*\/?>\s*){3,}/gi, "<br /><br />")
     .trim();
 }
@@ -483,7 +530,7 @@ export function preparePastedContentInBrowser(
       return inner.trim() ? `<del>${inner}</del>` : "";
     }
 
-    if (tag === "span" || tag === "font" || tag === "mark" || tag === "label") {
+    if (tag === "span" || tag === "font" || tag === "label") {
       const style = (el.getAttribute("style") ?? "").toLowerCase();
       let wrapped = inner;
       if (!wrapped) return "";
@@ -503,6 +550,8 @@ export function preparePastedContentInBrowser(
       }
       return wrapped;
     }
+
+    if (tag === "mark") return inner.trim() ? `<mark>${inner}</mark>` : "";
 
     if (tag === "br") return "<br />";
     if (tag === "hr") return "<hr />";
@@ -543,8 +592,10 @@ export function preparePastedContentInBrowser(
       if (!inner.replace(/<br\s*\/?>/gi, "").trim() && !/<img\b/i.test(inner)) {
         return "";
       }
-      const align = parseSafeTextAlign(el.getAttribute("style") ? `style="${el.getAttribute("style")}"` : "");
-      return align ? `<p style="text-align:${align}">${inner}</p>` : `<p>${inner}</p>`;
+      const safeStyle = parseSafeEditorialStyle(
+        el.getAttribute("style") ? `style="${el.getAttribute("style")}"` : ""
+      );
+      return safeStyle ? `<p style="${safeStyle}">${inner}</p>` : `<p>${inner}</p>`;
     }
 
     if (tag === "div" || tag === "section" || tag === "article" || tag === "main" || tag === "header") {
@@ -588,6 +639,26 @@ export function preparePastedContentInBrowser(
     return smartMarkdownOrTextToHtml(plain);
   }
   return sanitized;
+}
+
+/**
+ * Formats HTML nicely with line breaks between block elements for HTML source mode.
+ */
+export function formatHtmlPretty(html: string): string {
+  const clean = (html ?? "").trim();
+  if (!clean) return "";
+  return clean
+    .replace(/>\s*</g, ">\n<")
+    .replace(
+      /\n(<\/?(?:strong|em|u|del|s|mark|a|code)\b)/gi,
+      "$1"
+    )
+    .replace(
+      /(<\/(?:strong|em|u|del|s|mark|a|code)>)\n/gi,
+      "$1"
+    )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**
