@@ -196,7 +196,7 @@ export function DailyWisdomBanner({
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#033F2D] px-2.5 py-1 text-[11px] font-extrabold text-white shadow-xs sm:px-3 sm:text-xs">
                 <Sparkles className="h-3 w-3 text-amber-300" />
-                <span>{isEn ? "Daily Guidance" : "দৈনিক পাথেয়"}</span>
+                <span>{isEn ? "Daily Guidance" : "আজকের বাণী"}</span>
               </span>
 
               <span className="inline-flex items-center rounded-full border border-amber-200/90 bg-amber-50/90 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 sm:text-xs">
@@ -272,26 +272,31 @@ export function DailyWisdomBanner({
             </div>
           </div>
 
-          {/* 2–3 Line Clamped Bangla Text */}
+          {/* 2–3 Line Clamped Bangla Text (click text or Details pill to open popup) */}
           <div className="mt-3 sm:mt-3.5">
             <div className="border-l-[3px] border-[#006A4E] pl-3 sm:pl-3.5">
-              <p
-                ref={textRef}
-                className="line-clamp-3 text-[13.5px] leading-[1.7] font-semibold text-[#13261F] sm:text-[15px] lg:text-[15.5px] lg:leading-[1.75]"
+              <button
+                type="button"
+                onClick={() => setDetailOpen(true)}
+                aria-label={
+                  isEn ? "Open full text" : "বিস্তারিত পড়তে ক্লিক করুন"
+                }
+                className="group block w-full cursor-pointer rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#006A4E]/40"
               >
-                {current.bangla}
-              </p>
-
-              {isOverflowing && (
-                <button
-                  type="button"
-                  onClick={() => setDetailOpen(true)}
-                  className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-[#E9F6EF] px-2.5 py-1 text-[11.5px] font-extrabold text-[#00573F] transition hover:bg-[#006A4E] hover:text-white active:scale-95 sm:text-xs"
+                <p
+                  ref={textRef}
+                  className="line-clamp-3 text-[13.5px] leading-[1.7] font-semibold text-[#13261F] transition group-hover:text-[#004D38] sm:text-[15px] lg:text-[15.5px] lg:leading-[1.75]"
                 >
-                  <span>{isEn ? "Read full" : "বিস্তারিত পড়ুন"}</span>
-                  <span aria-hidden="true">→</span>
-                </button>
-              )}
+                  {current.bangla}
+                </p>
+
+                {isOverflowing && (
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-[#E9F6EF] px-2.5 py-1 text-[11.5px] font-extrabold text-[#00573F] transition group-hover:bg-[#006A4E] group-hover:text-white sm:text-xs">
+                    <span>{isEn ? "Read full" : "বিস্তারিত পড়ুন"}</span>
+                    <span aria-hidden="true">→</span>
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
