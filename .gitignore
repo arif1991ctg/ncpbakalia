@@ -41,8 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local voter list archives & scratch databases (never commit)
+# local voter list archives, personal design drafts & scratch databases (never commit)
 /Voter List/
+/Arif/
 *.rar
 *.sqlite*
 .tmp.driveupload/
