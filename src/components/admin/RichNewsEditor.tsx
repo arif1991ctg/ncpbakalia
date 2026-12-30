@@ -7,6 +7,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Camera,
   Check,
   Code2,
   Eraser,
@@ -56,8 +57,17 @@ interface RichNewsEditorProps {
   onChange: (html: string) => void;
   previewTitle?: string;
   previewExcerpt?: string;
+  previewThumbnailUrl?: string;
+  previewThumbnailCaption?: string;
   placeholder?: string;
 }
+
+const IMAGE_CREDIT_PRESETS = [
+  "সংগৃহীত",
+  "ফাইল ছবি",
+  "নিজস্ব প্রতিবেদক",
+  "প্রতীকী ছবি",
+];
 
 const BLOCK_SELECTOR = "p, h2, h3, blockquote, li, div";
 
@@ -71,6 +81,8 @@ export function RichNewsEditor({
   onChange,
   previewTitle = "",
   previewExcerpt = "",
+  previewThumbnailUrl = "",
+  previewThumbnailCaption = "",
   placeholder = "সম্পূর্ণ সংবাদ এখানে লিখুন বা ChatGPT / Gemini / Docs থেকে সরাসরি পেস্ট করুন...",
 }: RichNewsEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
@@ -391,6 +403,7 @@ export function RichNewsEditor({
   const handlePaste = async (e: React.ClipboardEvent<HTMLDivElement>) => {
     const dt = e.clipboardData;
     if (!dt) return;
+    isComposingRef.current = false;
 
     const items = Array.from(dt.items || []);
     const imgItem = items.find((item) => item.type.startsWith("image/"));
@@ -1051,6 +1064,12 @@ export function RichNewsEditor({
               type="url"
               value={imgUrlInput}
               onChange={(e) => setImgUrlInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleInsertImageConfirm();
+                }
+              }}
               placeholder="ছবির URL পেস্ট করুন অথবা পাশে আপলোড করুন..."
               className="rounded-xl border border-[#D7E4DE] bg-white px-3 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden"
             />
@@ -1077,23 +1096,53 @@ export function RichNewsEditor({
             </label>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              type="text"
-              value={imgCaptionInput}
-              onChange={(e) => setImgCaptionInput(e.target.value)}
-              placeholder="ছবির ক্যাপশন / বিবরণ (ঐচ্ছিক)"
-              className="flex-1 rounded-xl border border-[#D7E4DE] bg-white px-3 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden"
-            />
-            <button
-              type="button"
-              onClick={handleInsertImageConfirm}
-              disabled={uploadingImg}
-              className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#033F2D] px-4 py-2 text-xs font-bold text-white hover:bg-[#05513A] disabled:opacity-50"
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>কার্সারে ছবি বসান</span>
-            </button>
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-[#033F2D]">
+              ছবির শিরোনাম / ক্যাপশন / সূত্র (ঐচ্ছিক)
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={imgCaptionInput}
+                onChange={(e) => setImgCaptionInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleInsertImageConfirm();
+                  }
+                }}
+                placeholder="যেমন: সংগৃহীত, ফাইল ছবি বা ছবির বিবরণ"
+                className="flex-1 rounded-xl border border-[#D7E4DE] bg-white px-3 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden"
+              />
+              <button
+                type="button"
+                onClick={handleInsertImageConfirm}
+                disabled={uploadingImg}
+                className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#033F2D] px-4 py-2 text-xs font-bold text-white hover:bg-[#05513A] disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>কার্সারে ছবি বসান</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10.5px] font-semibold text-slate-500">
+                দ্রুত সূত্র:
+              </span>
+              {IMAGE_CREDIT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setImgCaptionInput(preset)}
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                    imgCaptionInput.trim() === preset
+                      ? "border-[#006A4E] bg-[#006A4E] text-white"
+                      : "border-[#D7E4DE] bg-white text-[#033F2D] hover:bg-emerald-50"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </div>
 
           {imgError && (
@@ -1123,6 +1172,12 @@ export function RichNewsEditor({
               type="text"
               value={linkTextInput}
               onChange={(e) => setLinkTextInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleInsertLinkConfirm();
+                }
+              }}
               placeholder="প্রদর্শিত লেখা"
               className="rounded-xl border border-[#D7E4DE] bg-white px-3 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden"
             />
@@ -1130,6 +1185,12 @@ export function RichNewsEditor({
               type="url"
               value={linkUrlInput}
               onChange={(e) => setLinkUrlInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleInsertLinkConfirm();
+                }
+              }}
               placeholder="https://ncpbakalia.site/..."
               className="rounded-xl border border-[#D7E4DE] bg-white px-3 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden"
             />
@@ -1171,18 +1232,36 @@ export function RichNewsEditor({
         <div
           data-testid="rich-news-preview"
           className={`${
-            isExpanded ? "flex-1" : "min-h-[300px] max-h-[480px]"
+            isExpanded ? "flex-1" : "min-h-[340px] max-h-[600px]"
           } overflow-y-auto bg-white px-4 py-5 sm:px-6`}
         >
-          {(previewTitle.trim() || previewExcerpt.trim()) && (
-            <div className="mb-5 border-b border-slate-200 pb-4">
+          {(previewTitle.trim() ||
+            previewThumbnailUrl.trim() ||
+            previewExcerpt.trim()) && (
+            <div className="mb-5 space-y-3 border-b border-slate-200 pb-4">
               {previewTitle.trim() && (
                 <h2 className="text-xl font-extrabold leading-snug text-[#0D1B16] sm:text-2xl">
                   {previewTitle}
                 </h2>
               )}
+              {previewThumbnailUrl.trim() && isSafeImageUrl(previewThumbnailUrl) && (
+                <figure className="space-y-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewThumbnailUrl}
+                    alt={previewThumbnailCaption.trim() || previewTitle || "প্রচ্ছদ ছবি"}
+                    className="max-h-72 w-full rounded-2xl border border-[#DBE7E1] object-cover"
+                  />
+                  {previewThumbnailCaption.trim() && (
+                    <figcaption className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                      <Camera className="h-3.5 w-3.5 shrink-0 text-[#006A4E]" />
+                      <span>{previewThumbnailCaption.trim()}</span>
+                    </figcaption>
+                  )}
+                </figure>
+              )}
               {previewExcerpt.trim() && (
-                <p className="mt-2.5 rounded-r-xl border-l-4 border-[#006A4E] bg-[#F4F8F6] px-3.5 py-2 text-sm font-medium text-slate-700">
+                <p className="rounded-r-xl border-l-4 border-[#006A4E] bg-[#F4F8F6] px-3.5 py-2 text-sm font-medium text-slate-700">
                   {previewExcerpt}
                 </p>
               )}
@@ -1217,7 +1296,7 @@ export function RichNewsEditor({
           placeholder="<p>এখানে সরাসরি HTML লিখুন অথবা পেস্ট করুন...</p>"
           spellCheck={false}
           className={`${
-            isExpanded ? "flex-1" : "min-h-[300px] max-h-[480px]"
+            isExpanded ? "flex-1" : "min-h-[340px] max-h-[600px]"
           } w-full resize-y bg-[#0B1C16] p-4 font-mono text-xs leading-relaxed text-emerald-100 placeholder:text-emerald-200/40 focus:outline-hidden sm:text-[13px]`}
         />
       )}
@@ -1251,7 +1330,7 @@ export function RichNewsEditor({
             onMouseUp={() => saveSelection()}
             onPaste={(e) => void handlePaste(e)}
             className={`ncp-article-content ${
-              isExpanded ? "h-full" : "min-h-[300px] max-h-[480px]"
+              isExpanded ? "h-full" : "min-h-[340px] max-h-[600px]"
             } overflow-y-auto px-4 py-3.5 focus:outline-hidden sm:px-5`}
           />
         </div>

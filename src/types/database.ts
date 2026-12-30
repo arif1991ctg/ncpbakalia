@@ -155,6 +155,7 @@ export interface NewsArticle extends SubmissionMeta, SeoFieldsMeta {
   content: string;
   category: NewsCategory;
   thumbnail_url: string | null;
+  thumbnail_caption?: string | null;
   is_featured: boolean;
   is_published: boolean;
   published_at: string | null;

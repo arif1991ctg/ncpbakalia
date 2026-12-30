@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { canApproveContent, requirePermission } from "@/lib/data/admin-auth";
 import {
   getAdminActiveTickerUrls,
-  getAdminNewsCategories,
   getAdminNewsList,
 } from "@/lib/data/admin-queries";
 import { NewsManagerClient } from "@/components/admin/NewsManagerClient";
@@ -16,14 +15,11 @@ async function NewsAdminContent() {
     getAdminNewsList(),
     canPublish ? getAdminActiveTickerUrls() : Promise.resolve([]),
   ]);
-  const savedCategories = await getAdminNewsCategories(articles);
   return (
     <NewsManagerClient
       articles={articles}
-      defaultAuthor={session.profile.full_name}
       canPublishDirectly={canPublish}
       activeTickerUrls={activeTickerUrls}
-      savedCategories={savedCategories}
     />
   );
 }

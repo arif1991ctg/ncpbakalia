@@ -199,6 +199,16 @@ export async function getAdminNewsList(): Promise<NewsArticle[]> {
     .sort((a, b) => sortDescDate(a.created_at, b.created_at));
 }
 
+export async function getAdminNewsById(id: string): Promise<NewsArticle | null> {
+  const cleanId = decodeURIComponent(id).trim();
+  if (!cleanId) return null;
+  const db = getAdminFirestore();
+  if (!db) return null;
+  const doc = await db.collection("news_articles").doc(cleanId).get();
+  if (!doc.exists) return null;
+  return { id: doc.id, ...(doc.data() as Omit<NewsArticle, "id">) };
+}
+
 /** Merges preset news categories, saved custom categories, and categories used in existing articles. */
 export async function getAdminNewsCategories(
   articles: Pick<NewsArticle, "category">[] = []

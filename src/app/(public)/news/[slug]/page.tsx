@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   Clock,
   Eye,
   User,
@@ -200,16 +201,28 @@ async function NewsArticleDetail({
 
       {/* 2. Featured Image */}
       {article.thumbnail_url ? (
-        <div className="relative mt-6 aspect-[16/9] w-full overflow-hidden rounded-3xl border border-[#DBE7E1] bg-slate-100 shadow-sm">
-          <SmartImage
-            src={article.thumbnail_url}
-            alt={article.title}
-            fill
-            priority
-            sizes="(max-width: 1024px) 100vw, 960px"
-            className="object-cover"
-          />
-        </div>
+        <figure className="mt-6">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-3xl border border-[#DBE7E1] bg-slate-100 shadow-sm">
+            <SmartImage
+              src={article.thumbnail_url}
+              alt={
+                article.thumbnail_caption
+                  ? `${article.title} — ${article.thumbnail_caption}`
+                  : article.title
+              }
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 960px"
+              className="object-cover"
+            />
+          </div>
+          {article.thumbnail_caption && (
+            <figcaption className="mt-2 flex items-center gap-1.5 px-1 text-xs font-medium text-slate-600 sm:text-[13px]">
+              <Camera className="h-3.5 w-3.5 shrink-0 text-[#006A4E]" />
+              <span>{article.thumbnail_caption}</span>
+            </figcaption>
+          )}
+        </figure>
       ) : (
         <div className="ncp-civic-pattern mt-6 flex h-44 items-center justify-center rounded-3xl bg-gradient-to-r from-[#004D38] to-[#006A4E] text-white">
           <div className="flex items-center gap-3">

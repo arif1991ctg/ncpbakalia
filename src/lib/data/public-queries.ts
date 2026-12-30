@@ -148,6 +148,7 @@ async function readCachedPublishedNews(): Promise<NewsArticle[]> {
       "excerpt",
       "category",
       "thumbnail_url",
+      "thumbnail_caption",
       "is_featured",
       "is_published",
       "published_at",

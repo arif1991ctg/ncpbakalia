@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useMemo, useRef, useState, useTransition } from "react";
+import React, { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Plus,
   Pencil,
@@ -11,28 +12,21 @@ import {
   Star,
   Search,
   ExternalLink,
-  X,
   Loader2,
   CheckCircle2,
   Clock,
   Sparkles,
   BellRing,
-  Globe,
-  Tag,
   Check,
   Newspaper,
 } from "lucide-react";
-import { NEWS_CATEGORIES, type NewsArticle, type NewsCategory } from "@/types/database";
+import type { NewsArticle } from "@/types/database";
 import {
   deleteNewsAction,
   reviewPendingContentAction,
   toggleNewsFeaturedAction,
   toggleNewsPublishAction,
-  upsertNewsAction,
 } from "@/app/actions/admin";
-import { ImageUploadField } from "@/components/admin/ImageUploadField";
-import { RichNewsEditor } from "@/components/admin/RichNewsEditor";
-import { stripHtmlToPlainText } from "@/lib/news/rich-content";
 import {
   PhotocardGeneratorModal,
   type PhotocardPayload,
@@ -41,66 +35,32 @@ import {
   SendToTickerButton,
   useActiveTickerUrls,
 } from "@/components/admin/SendToTickerButton";
+import {
+  NEWS_TAB_SYNC_CHANNEL,
+  NEWS_TAB_SYNC_PING_KEY,
+  openSameOriginEditorTab,
+  type NewsTabSyncMessage,
+} from "@/lib/news/editor-sync";
 import { formatBengaliDate, toBengaliDigits } from "@/lib/utils/bengali";
 import { useSiteLanguage } from "@/components/i18n/LanguageProvider";
 
-interface NewsFormState {
-  id?: string;
-  title: string;
-  slug: string;
-  excerpt: string;
-  content: string;
-  category: NewsCategory;
-  thumbnail_url: string;
-  is_featured: boolean;
-  is_published: boolean;
-  author_name: string;
-  seo_title_en: string;
-  seo_description_en: string;
-  seo_keywords_text: string;
-}
-
-const EMPTY_FORM = (defaultAuthor: string): NewsFormState => ({
-  title: "",
-  slug: "",
-  excerpt: "",
-  content: "",
-  category: "বাকলিয়া সংবাদ",
-  thumbnail_url: "",
-  is_featured: false,
-  is_published: true,
-  author_name: defaultAuthor,
-  seo_title_en: "",
-  seo_description_en: "",
-  seo_keywords_text: "",
-});
-
 export function NewsManagerClient({
   articles,
-  defaultAuthor,
   canPublishDirectly = true,
   activeTickerUrls = [],
-  savedCategories = [],
 }: {
   articles: NewsArticle[];
-  defaultAuthor: string;
   canPublishDirectly?: boolean;
   activeTickerUrls?: string[];
-  savedCategories?: string[];
 }) {
+  const router = useRouter();
   const [lang] = useSiteLanguage();
   const isEn = lang === "en";
   const fmt = (n: number) => (isEn ? String(n) : toBengaliDigits(n));
   const [isPending, startTransition] = useTransition();
   const { isUrlInTicker, applyTickerOverride } =
     useActiveTickerUrls(activeTickerUrls);
-  const [editingOpen, setEditingOpen] = useState(false);
-  const [editorSessionKey, setEditorSessionKey] = useState(0);
   const [photocard, setPhotocard] = useState<PhotocardPayload | null>(null);
-  const [form, setForm] = useState<NewsFormState>(() => EMPTY_FORM(defaultAuthor));
-  const [customAddedCategories, setCustomAddedCategories] = useState<string[]>([]);
-  const [manualCategoryMode, setManualCategoryMode] = useState(false);
-  const customCategoryInputRef = useRef<HTMLInputElement | null>(null);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
@@ -109,6 +69,76 @@ export function NewsManagerClient({
     "all" | "published" | "draft" | "featured"
   >("all");
   const [featuringBusyId, setFeaturingBusyId] = useState<string | null>(null);
+  const lastSyncedTsRef = useRef<number>(0);
+
+  // Receive live completion signal from the dedicated editor tab & refresh list cleanly
+  useEffect(() => {
+    const consumeSyncPayload = (payload: NewsTabSyncMessage | null) => {
+      if (!payload || payload.type !== "news_saved") return;
+      if (!Number.isFinite(payload.timestamp)) return;
+      if (payload.timestamp <= lastSyncedTsRef.current) return;
+      lastSyncedTsRef.current = payload.timestamp;
+      try {
+        window.localStorage.removeItem(NEWS_TAB_SYNC_PING_KEY);
+      } catch {}
+      setFeedback({
+        ok: true,
+        msg: payload.message || "সংবাদটি সফলভাবে সংরক্ষণ করা হয়েছে।",
+      });
+      router.refresh();
+    };
+
+    const readPendingPing = () => {
+      try {
+        const raw = window.localStorage.getItem(NEWS_TAB_SYNC_PING_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as NewsTabSyncMessage;
+        consumeSyncPayload(parsed);
+      } catch {
+        // Ignore storage read failure
+      }
+    };
+
+    const initialTimer = window.setTimeout(readPendingPing, 0);
+
+    let channel: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        channel = new BroadcastChannel(NEWS_TAB_SYNC_CHANNEL);
+        channel.onmessage = (event) => {
+          consumeSyncPayload(event.data as NewsTabSyncMessage);
+        };
+      }
+    } catch {
+      channel = null;
+    }
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === NEWS_TAB_SYNC_PING_KEY && e.newValue) {
+        try {
+          consumeSyncPayload(JSON.parse(e.newValue) as NewsTabSyncMessage);
+        } catch {}
+      }
+    };
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        readPendingPing();
+      }
+    };
+
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", readPendingPing);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", readPendingPing);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+      channel?.close();
+    };
+  }, [router]);
 
   const serverFeaturedSig = useMemo(
     () => articles.map((a) => `${a.id}:${a.is_featured ? "1" : "0"}`).join("|"),
@@ -127,95 +157,6 @@ export function NewsManagerClient({
     featuredOverride && featuredOverride.sig === serverFeaturedSig
       ? featuredOverride.featuredId
       : serverFeaturedId;
-
-  const categoryOptions = useMemo(() => {
-    const merged = new Set<string>(NEWS_CATEGORIES);
-    for (const c of savedCategories) {
-      if (c?.trim()) merged.add(c.trim());
-    }
-    for (const a of articles) {
-      if (a.category?.trim()) merged.add(a.category.trim());
-    }
-    for (const c of customAddedCategories) {
-      if (c?.trim()) merged.add(c.trim());
-    }
-    return Array.from(merged);
-  }, [savedCategories, articles, customAddedCategories]);
-
-  const enterManualCategoryMode = () => {
-    setManualCategoryMode(true);
-    setForm((prev) => ({ ...prev, category: "" }));
-    window.requestAnimationFrame(() => customCategoryInputRef.current?.focus());
-  };
-
-  const openCreate = () => {
-    setForm(EMPTY_FORM(defaultAuthor));
-    setEditorSessionKey((k) => k + 1);
-    setManualCategoryMode(false);
-    setFeedback(null);
-    setEditingOpen(true);
-  };
-
-  const openEdit = (article: NewsArticle) => {
-    setForm({
-      id: article.id,
-      title: article.title,
-      slug: article.slug,
-      excerpt: article.excerpt,
-      content: article.content,
-      category: article.category,
-      thumbnail_url: article.thumbnail_url ?? "",
-      is_featured: article.is_featured,
-      is_published: article.is_published,
-      author_name: article.author_name,
-      seo_title_en: article.seo_title_en ?? "",
-      seo_description_en: article.seo_description_en ?? "",
-      seo_keywords_text: Array.isArray(article.seo_keywords)
-        ? article.seo_keywords.join(", ")
-        : "",
-    });
-    setEditorSessionKey((k) => k + 1);
-    setManualCategoryMode(false);
-    setFeedback(null);
-    setEditingOpen(true);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanCategory = form.category.trim();
-    if (!cleanCategory) {
-      setFeedback({
-        ok: false,
-        msg: "অনুগ্রহ করে সংবাদের বিভাগ (Category) লিখুন বা নির্বাচন করুন।",
-      });
-      return;
-    }
-    const hasBodyContent =
-      stripHtmlToPlainText(form.content).length > 0 ||
-      /<img\b/i.test(form.content);
-    if (!hasBodyContent) {
-      setFeedback({
-        ok: false,
-        msg: "অনুগ্রহ করে বিস্তারিত সংবাদের মূল অংশ লিখুন।",
-      });
-      return;
-    }
-    startTransition(async () => {
-      const res = await upsertNewsAction({
-        ...form,
-        category: cleanCategory,
-        seo_manual: true,
-      });
-      setFeedback({ ok: res.success, msg: res.message });
-      if (res.success) {
-        setCustomAddedCategories((prev) =>
-          prev.includes(cleanCategory) ? prev : [...prev, cleanCategory]
-        );
-        setManualCategoryMode(false);
-        setEditingOpen(false);
-      }
-    });
-  };
 
   const handleToggleFeatured = (article: NewsArticle, currentlyFeatured: boolean) => {
     const nextFeatured = !currentlyFeatured;
@@ -298,14 +239,21 @@ export function NewsManagerClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
+        <Link
+          href="/admin/news/new"
+          target="_blank"
+          rel="opener"
+          data-testid="btn-add-new-article"
+          onClick={(e) => {
+            if (openSameOriginEditorTab("/admin/news/new")) {
+              e.preventDefault();
+            }
+          }}
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#004D38] active:scale-[0.99] sm:w-auto"
         >
           <Plus className="h-4 w-4" />
           <span>{isEn ? "Add New Article" : "নতুন সংবাদ যোগ করুন"}</span>
-        </button>
+        </Link>
       </div>
 
       {feedback && (
@@ -376,6 +324,7 @@ export function NewsManagerClient({
           filtered.map((article) => {
             const isFeaturedNow = activeFeaturedId === article.id;
             const isFeaturingThis = featuringBusyId === article.id;
+            const editHref = `/admin/news/${encodeURIComponent(article.id)}/edit`;
             return (
               <article
                 key={article.id}
@@ -393,7 +342,7 @@ export function NewsManagerClient({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={article.thumbnail_url}
-                        alt={article.title}
+                        alt={article.thumbnail_caption || article.title}
                         className="hidden h-16 w-24 shrink-0 rounded-xl border border-slate-200 object-cover sm:block"
                       />
                     ) : (
@@ -562,7 +511,7 @@ export function NewsManagerClient({
                       )}
                     </div>
 
-                    {/* Group 2: Photocard + Preview + Edit + Delete */}
+                    {/* Group 2: Photocard + Preview + Edit (New Tab) + Delete */}
                     <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-50/90 p-1 ring-1 ring-slate-200/70">
                       <button
                         type="button"
@@ -594,14 +543,20 @@ export function NewsManagerClient({
                         </Link>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => openEdit(article)}
+                      <Link
+                        href={editHref}
+                        target="_blank"
+                        rel="opener"
+                        onClick={(e) => {
+                          if (openSameOriginEditorTab(editHref)) {
+                            e.preventDefault();
+                          }
+                        }}
                         className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#006A4E]/10 px-2.5 text-xs font-bold text-[#006A4E] transition hover:bg-[#006A4E] hover:text-white"
                       >
                         <Pencil className="h-3 w-3" />
                         <span>সম্পাদনা</span>
-                      </button>
+                      </Link>
 
                       <button
                         type="button"
@@ -620,365 +575,6 @@ export function NewsManagerClient({
           })
         )}
       </div>
-
-      {/* Create / Edit Modal */}
-      {editingOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2.5 backdrop-blur-xs sm:p-4"
-        >
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-8">
-            <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-4">
-              <h3 className="text-xl font-bold text-[#0D1B16]">
-                {form.id ? "সংবাদ সম্পাদনা করুন" : "নতুন সংবাদ তৈরি করুন"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingOpen(false)}
-                className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                  সংবাদের শিরোনাম <span className="text-[#E63946]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="সংবাদের আকর্ষণীয় শিরোনাম লিখুন"
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#0D1B16] sm:text-sm">
-                      বিভাগ (Category) <span className="text-[#E63946]">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (manualCategoryMode) {
-                          setManualCategoryMode(false);
-                          setForm((prev) => ({
-                            ...prev,
-                            category: categoryOptions.includes(prev.category.trim())
-                              ? prev.category.trim()
-                              : (categoryOptions[0] ?? "বাকলিয়া সংবাদ"),
-                          }));
-                        } else {
-                          enterManualCategoryMode();
-                        }
-                      }}
-                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
-                    >
-                      {manualCategoryMode ? "তালিকা থেকে বাছুন" : "+ নতুন বিভাগ লিখুন"}
-                    </button>
-                  </div>
-
-                  {manualCategoryMode ? (
-                    <div className="space-y-1">
-                      <input
-                        ref={customCategoryInputRef}
-                        type="text"
-                        required
-                        maxLength={60}
-                        value={form.category}
-                        onChange={(e) =>
-                          setForm({ ...form, category: e.target.value })
-                        }
-                        placeholder="নতুন বিভাগ লিখুন (যেমন: শিক্ষা, অর্থনীতি, জরুরি বিবৃতি)"
-                        className="w-full rounded-xl border-2 border-[#006A4E]/45 bg-emerald-50/25 px-3.5 py-2.5 text-sm font-semibold focus:border-[#006A4E] focus:bg-white focus:outline-hidden"
-                      />
-                      <p className="text-[11px] text-emerald-800">
-                        সংবাদ সংরক্ষণের সাথে সাথেই এই বিভাগটি স্বয়ংক্রিয়ভাবে তালিকায় সেভ হয়ে যাবে।
-                      </p>
-                    </div>
-                  ) : (
-                    <select
-                      value={
-                        categoryOptions.includes(form.category)
-                          ? form.category
-                          : "__manual__"
-                      }
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === "__manual__") {
-                          enterManualCategoryMode();
-                        } else {
-                          setForm({ ...form, category: val });
-                        }
-                      }}
-                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2.5 text-sm font-semibold focus:border-[#006A4E] focus:outline-hidden"
-                    >
-                      {categoryOptions.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                      <option value="__manual__">+ ম্যানুয়াল / নতুন বিভাগ লিখুন...</option>
-                    </select>
-                  )}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                    প্রতিবেদক / লেখক
-                  </label>
-                  <input
-                    type="text"
-                    value={form.author_name}
-                    onChange={(e) =>
-                      setForm({ ...form, author_name: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2.5 text-sm focus:border-[#006A4E] focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                  URL স্লাগ (ঐচ্ছিক, ইংরেজি ছোট হাতের অক্ষরে)
-                </label>
-                <input
-                  type="text"
-                  value={form.slug}
-                  onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                  placeholder="যেমন: bakalia-committee-meeting-2026 (খালি রাখলে স্বয়ংক্রিয়ভাবে পরিচ্ছন্ন URL হবে)"
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-xs font-mono focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  শেয়ার লিংক হবে:{" "}
-                  <span className="font-mono text-[#004D38]">
-                    /news/{form.slug.trim() ? form.slug.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-") : "news-YYYYMMDD-xxxx"}
-                  </span>
-                </p>
-              </div>
-
-              <ImageUploadField
-                label="থাম্বনেইল ছবি"
-                folder="news"
-                value={form.thumbnail_url}
-                onChange={(url) => setForm({ ...form, thumbnail_url: url })}
-              />
-
-              <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-[#0D1B16] sm:text-sm">
-                    সংক্ষিপ্ত সারমর্ম (Excerpt) <span className="text-[#E63946]">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const plain = stripHtmlToPlainText(form.content)
-                        .replace(/\s+/g, " ")
-                        .trim();
-                      if (!plain) return;
-                      const snippet =
-                        plain.length > 180
-                          ? `${plain.slice(0, 177).trim()}...`
-                          : plain;
-                      setForm((prev) => ({ ...prev, excerpt: snippet }));
-                    }}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
-                  >
-                    বিস্তারিত থেকে সারমর্ম নিন
-                  </button>
-                </div>
-                <textarea
-                  rows={2}
-                  required
-                  value={form.excerpt}
-                  onChange={(e) => setForm({ ...form, excerpt: e.target.value })}
-                  placeholder="সংবাদ কার্ডে প্রদর্শিত সংক্ষিপ্ত বিবরণ..."
-                  className="w-full rounded-xl border border-[#DBE7E1] px-3.5 py-2 text-sm focus:border-[#006A4E] focus:outline-hidden"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-[#0D1B16] sm:text-sm">
-                  বিস্তারিত সংবাদ <span className="text-[#E63946]">*</span>
-                </label>
-                <RichNewsEditor
-                  value={form.content}
-                  syncKey={`${form.id ?? "new"}-${editorSessionKey}`}
-                  previewTitle={form.title}
-                  previewExcerpt={form.excerpt}
-                  onChange={(html) => setForm((prev) => ({ ...prev, content: html }))}
-                />
-              </div>
-
-              {/* Manual Tags & English Summary / Global Reference (SEO) */}
-              <div className="space-y-3 rounded-2xl border border-[#DBE7E1] bg-[#F8FBFA] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#004D38] sm:text-sm">
-                    <Globe className="h-4 w-4 text-[#006A4E]" />
-                    <span>সংশ্লিষ্ট বিষয় ও English Summary (ম্যানুয়াল SEO)</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const titleWords = form.title
-                          .replace(/[।,.:;!?'"()[\]{}—–-]+/g, " ")
-                          .split(/\s+/)
-                          .filter((w) => w.length >= 4)
-                          .slice(0, 4);
-                        const tags = Array.from(
-                          new Set(
-                            [form.category.trim(), ...titleWords].filter(Boolean)
-                          )
-                        );
-                        setForm((prev) => ({
-                          ...prev,
-                          seo_keywords_text: tags.join(", "),
-                        }));
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-[#006A4E] transition hover:bg-emerald-100"
-                    >
-                      <Tag className="h-3 w-3" />
-                      <span>শিরোনাম থেকে ট্যাগ নিন</span>
-                    </button>
-                    {(form.seo_title_en ||
-                      form.seo_description_en ||
-                      form.seo_keywords_text) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setForm((prev) => ({
-                            ...prev,
-                            seo_title_en: "",
-                            seo_description_en: "",
-                            seo_keywords_text: "",
-                          }))
-                        }
-                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                      >
-                        সব মুছুন
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {(form.seo_title_en.startsWith("NCP Bakalia News Update:") ||
-                  form.seo_description_en.startsWith(
-                    "Official news update from National Citizen Party"
-                  )) && (
-                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
-                    পূর্বের অটো-জেনারেটেড কমন লেখা দেখা যাচ্ছে — চাইলে নিজস্ব ইংরেজি সারসংক্ষেপ লিখুন অথবা &ldquo;সব মুছুন&rdquo; ক্লিক করে খালি রাখুন।
-                  </p>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
-                    সংশ্লিষ্ট বিষয় / ট্যাগ (কমা দিয়ে লিখুন)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.seo_keywords_text}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        seo_keywords_text: e.target.value,
-                      }))
-                    }
-                    placeholder="যেমন: জাতীয় রাজনীতি, প্রত্যর্পণ চুক্তি, Bangladesh Foreign Policy"
-                    className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-                  />
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
-                      English Title (Global Reference)
-                    </label>
-                    <input
-                      type="text"
-                      value={form.seo_title_en}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          seo_title_en: e.target.value,
-                        }))
-                      }
-                      placeholder="Concise English headline (ঐচ্ছিক)"
-                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-bold text-[#0D1B16]">
-                      English Summary (Meta Description)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={form.seo_description_en}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          seo_description_en: e.target.value,
-                        }))
-                      }
-                      placeholder="Short English summary for global readers & SEO (ঐচ্ছিক)"
-                      className="w-full rounded-xl border border-[#DBE7E1] bg-white px-3.5 py-2 text-xs focus:border-[#006A4E] focus:outline-hidden sm:text-sm"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F4F8F6] p-3.5">
-                {canPublishDirectly ? (
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#0D1B16]">
-                    <input
-                      type="checkbox"
-                      checked={form.is_published}
-                      onChange={(e) =>
-                        setForm({ ...form, is_published: e.target.checked })
-                      }
-                      className="h-4 w-4 accent-[#006A4E]"
-                    />
-                    <span>ওয়েবসাইটে প্রকাশ করুন</span>
-                  </label>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900">
-                    <Clock className="h-3.5 w-3.5" />
-                    সংরক্ষণ করলে সংবাদটি এডমিনের অনুমোদনের জন্য পাঠানো হবে
-                  </span>
-                )}
-                <span className="text-[11px] font-medium text-slate-500">
-                  প্রকাশিত সংবাদের তালিকায় ১ ক্লিকে &ldquo;প্রধান সংবাদ&rdquo; নির্বাচন করতে পারবেন
-                </span>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#006A4E] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#004D38] disabled:opacity-60"
-                >
-                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>সংরক্ষণ করুন</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       <PhotocardGeneratorModal
         payload={photocard}

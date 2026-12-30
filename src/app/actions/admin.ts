@@ -676,6 +676,7 @@ export async function upsertNewsAction(payload: {
   content: string;
   category: NewsCategory;
   thumbnail_url: string;
+  thumbnail_caption?: string;
   is_featured: boolean;
   is_published: boolean;
   author_name: string;
@@ -702,6 +703,8 @@ export async function upsertNewsAction(payload: {
   const plainBody = stripHtmlToPlainText(content);
   const hasImageInBody = /<img\b/i.test(content);
   const category = (payload.category ?? "").trim().slice(0, 60);
+  const thumbnailCaption =
+    (payload.thumbnail_caption ?? "").trim().slice(0, 180) || null;
   if (!title || !excerpt || (!plainBody && !hasImageInBody)) {
     return {
       success: false,
@@ -776,6 +779,7 @@ export async function upsertNewsAction(payload: {
         content,
         category,
         thumbnail_url: payload.thumbnail_url.trim() || null,
+        thumbnail_caption: thumbnailCaption,
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
         author_name: payload.author_name.trim() || session.profile.full_name,
@@ -799,6 +803,7 @@ export async function upsertNewsAction(payload: {
         content,
         category,
         thumbnail_url: payload.thumbnail_url.trim() || null,
+        thumbnail_caption: thumbnailCaption,
         is_featured: payload.is_featured,
         is_published: approval.isPublished,
         published_at: approval.isPublished ? now : null,
